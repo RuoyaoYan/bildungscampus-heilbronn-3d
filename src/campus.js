@@ -11,6 +11,7 @@ const STYLES = {
   grey:     { wall: '#a39c94', bay: 2.8, pier: 0.8, band: 1.3, shift: 0.4 },
   concrete: { wall: '#bdb9b1', bay: 3.6, pier: 0.5, band: 1.2 },
   glass:    { wall: '#dfe9ea', bay: 1.5, pier: 0.09, band: 0.32, glass: '#7fa6ad' },
+  steel:    { wall: '#8c8f84', bay: 4.2, pier: 0.18, band: 0.5, glass: '#6f8f96' },
   parking:  { wall: '#c9c7c0', bay: 1.2, pier: 0.1, band: 1.15, glass: '#2b2d2f', unlit: true },
 };
 const GROUND = {
@@ -196,6 +197,21 @@ export function buildCampus(data, mats = makeMaterials()) {
       const sky = scaled(south, 0.42, s).map(q => [q[0]-s[0]+far[0], q[1]-s[1]+far[1]]);
       m.lit.prism(sky, [], 3*b.h, 3*b.h + 1.1, col('#9fbcc0'));
       anchor = s;
+    } else if (b.style === 'steel') {
+      // Staggered storeys with planted terraces. That the levels are offset is documented; the
+      // offsets below are a schematic arrangement of our own inside the mapped footprint.
+      const [A, B, C, E] = b.poly, at2 = (u, v) => lerp(lerp(A, B, u), lerp(E, C, u), v);
+      const box = ([u0, u1, v0, v1]) => [at2(u0, v0), at2(u1, v0), at2(u1, v1), at2(u0, v1)];
+      const steps = [[.08, .92, .1, .9], [0, .84, .06, 1], [.14, 1, 0, .86], [.05, .8, .12, .92]], per = b.levels / steps.length;
+      steps.forEach((s, i) => {
+        const p = box(s), y = i*per*b.h; volume(m, b, p, [], y, per, st, r, i === steps.length - 1);
+        if (!i) return;
+        m.wall.cap(p, [], y, col('#b99d78'), -1);                                      // timber soffit
+        const q = steps[i-1], beds = [];                                              // planting on the roof left free below
+        if (s[0] > q[0]) beds.push([q[0]+.02, s[0]-.03, q[2]+.05, q[3]-.05]);
+        if (s[1] < q[1]) beds.push([s[1]+.03, q[1]-.02, q[2]+.05, q[3]-.05]);
+        for (const d of beds) if (d[1] - d[0] > .02) m.wall.prism(box(d), [], y, y + 0.7, col('#86a058'));
+      });
     } else volume(m, b, b.poly, b.holes, 0, b.levels, st, r);
     const grp = new THREE.Group(); grp.name = `${b.key} ${b.name}`;
     grp.add(m.wall.mesh(mats.wall, `${b.key} wall`), m.glass.mesh(mats.glass, `${b.key} glass`), m.lit.mesh(mats.lit, `${b.key} glass-lit`));

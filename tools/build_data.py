@@ -12,7 +12,7 @@ KY = 111250
 X0, X1, Y0, Y1 = -250, 330, -262, 300   # edge of the model base
 
 # Facts per building. levels = storeys above ground, h = storey height in m.
-# Storeys: OSM, except L (Auer Weber: ten storeys). gfa/year/spaces: DHBW site plan, Dec 2018.
+# Storeys: OSM, except L (ten) and O (eight), both as stated by the architects Auer Weber. gfa/year/spaces: DHBW site plan, Dec 2018.
 CAMPUS = {
  'r2593757':  dict(key='A', name='Forum', no='1', use='论坛楼', levels=2, h=4.4, style='stone', year=2011, gfa=3357, zone='Ost'),
  'w130362423':dict(key='D', name='D-Bau', no='2', use='教学楼（2018 年平面图标注 TUM / GGS）', levels=5, h=3.8, style='stone', year=2011, gfa=5163, zone='Ost'),
@@ -28,7 +28,7 @@ CAMPUS = {
  'w721224007':dict(key='T', name='HHN', no='14', use='海尔布隆应用技术大学', levels=4, h=3.9, style='sand', year=2019, gfa=11145, zone='Nord'),
  'w721195956':dict(key='R', name='LIV Bibliothek', no='15', use='图书馆，双层玻璃幕墙', levels=6, h=3.9, style='glass', year=2019, gfa=8172, zone='Nord'),
  'w721224006':dict(key='S', name='HHN', no='17', use='海尔布隆应用技术大学', levels=4, h=3.9, style='grey', year=2019, gfa=7973, zone='Nord'),
- 'w53308947': dict(key='O', name='Campus Founders', no='Weipertstraße 49/5', use='创业中心', levels=7, h=3.7, style='light', zone='Mitte'),
+ 'w53308947': dict(key='O', name='GRAVITY – Campus Founders', no='11', use='Campus Founders 创业与创新中心，错层体量，带绿化露台', levels=8, h=3.7, style='steel', year=2025, gfa=7000, approx=True, zone='Mitte'),
  'w443802901':dict(key='K', name='Parkhaus Mitte', no='Weipertstraße 51', use='停车楼，520 个车位', levels=7, h=2.9, style='parking', year=2016, gfa=14777, zone='Mitte'),
 }
 MOUNDS = {'w517420284': 3.4, 'w901597808': 2.4}

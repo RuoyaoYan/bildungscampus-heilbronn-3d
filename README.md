@@ -31,19 +31,23 @@ npm run export    # campus.json → .glb
 ## 哪些是实测，哪些是估算
 
 - **平面轮廓、位置、道路、轨道**：来自 OpenStreetMap（2026-12-23 提取）。
-- **层数**：来自 OpenStreetMap。L 楼例外：OSM 记 9 层，建筑事务所 Auer Weber 写 10 层，这里用 10 层。
+- **层数**：来自 OpenStreetMap。两处例外按建筑事务所 Auer Weber 的说法：L 楼 10 层（OSM 记 9 层），O 楼 GRAVITY 8 层（OSM 记 7 层）。
 - **高度**：只有 V 楼（23 m）有数据。其余按层数 × 2.9–4.4 m 估算。
-- **建成年份、建筑面积、车位**：来自 DHBW 公布的校区平面图（2018 年 12 月），之后的变化没有体现。
+- **建成年份、建筑面积、车位**：来自 DHBW 公布的校区平面图（2018 年 12 月），O 楼除外。
 - **立面**：简化示意。颜色参照照片和资料的大致色调，窗户排布是程序生成的，不是真实开窗。
+- **O 楼 GRAVITY**（Campus Founders，2025 年 12 月启用）：8 层、楼层错位、绿化露台、钢与玻璃有公开资料；每层具体错开多少是示意，不是实测。
 - **N 楼**高出的三层放在南半部是推测；屋顶机房、草丘高度和灌木也是示意。
 - 地形按平地处理，没有室内。
-- F 楼（Hofkammer）在 OSM 提取数据中没有对应的建筑名称，所以没有单独建模。
+- F 楼（Hofkammer）没有建模。有报道称该处计划改建一栋最高 15 层的新楼，OSM 在东区东南角标的是施工用地，模型里也按空地处理。
 
 ## 数据来源
 
 地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，许可为 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。`data/` 中的文件是其衍生数据库，适用同一许可；使用模型时请保留署名。
 
 - [DHBW 校区平面图](https://www.dhbw.de/fileadmin/user_upload/Lageplan_BC_20181215.pdf)
+- [Auer Weber：GRAVITY – Campus Founders](https://www.auer-weber.de/en/projects/details/bildungscampus-campus-founders.html)
+- [Dieter Schwarz Stiftung：GRAVITY 启用](https://www.dieter-schwarz-stiftung.de/aktuelles/campus-founders-gravity-eroeffnet-in-heilbronn-eine-neue-adresse-fuer-entrepreneurship-und-co-innovation-in-europa.html)
+- [wissensstadt.hn：Hofkammer 地块新高楼计划](https://www.wissensstadt.hn/backstage/heilbronn-plant-in-die-hoehe-neues-hochhaus-fuer-den-bildungscampus/)
 - [Auer Weber：Bildungscampus 总体规划](https://www.auer-weber.de/en/projects/details/bildungscampus-masterplan-und-staedtebau.html)
 
 这是非官方项目，与校区运营方无关。

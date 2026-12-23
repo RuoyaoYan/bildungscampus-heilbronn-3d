@@ -80,7 +80,7 @@ async function start() {
     if (!b) { add('h2', `${buildings.size} 栋建筑`); add('p', '点击模型或列表中的建筑查看详情。'); return; }
     add('h2', `${b.key} ${b.name}`); add('p', b.use); const dl = add('dl', '');
     const rows = [['地址', /^\d+$/.test(b.no) ? `Bildungscampus ${b.no}` : b.no], ['分区', ZONE[b.zone]], ['地上层数', `${b.levels}`],
-      ['高度', b.surveyed ? `${Math.round(b.height)} m` : `约 ${Math.round(b.height)} m（按层数估算）`], ['建成', b.year], ['总建筑面积', b.gfa && `${b.gfa.toLocaleString('de-DE')} m²`]];
+      ['高度', b.surveyed ? `${Math.round(b.height)} m` : `约 ${Math.round(b.height)} m（按层数估算）`], ['建成', b.year], ['总建筑面积', b.gfa && `${b.approx ? '约 ' : ''}${b.gfa.toLocaleString('de-DE')} m²`]];
     for (const [t, d] of rows) if (d) { add('dt', t, dl); add('dd', d, dl); }
   }
   function pick(key, move) {
@@ -90,7 +90,8 @@ async function start() {
     const b = key && buildings.get(key); describe(b); redraw(); if (!b) return;
     b.group.children.forEach(m => { glow.set(m, m.material); if (m.material === mats.wall) { m.material = m.material.clone(); m.material.emissive.set('#c2410c'); m.material.emissiveIntensity = 0.32; } });
     marks.get(key).row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    if (move) { const a = b.anchor, dir = cam.position.clone().sub(ctl.target).setY(0).normalize(), d = 105 + b.height;
+    if (move) { const a = b.anchor, dir = (key === 'O' ? new THREE.Vector3(-0.3, 0, -1) : cam.position.clone().sub(ctl.target)).setY(0).normalize()   // O is hidden behind L from the south
+        , d = 105 + b.height;
       goto([a.x + dir.x*d, b.height + 60, a.z + dir.z*d], [a.x, b.height*0.4, a.z]); }
   }
   const ray = new THREE.Raycaster(); let down = null;
