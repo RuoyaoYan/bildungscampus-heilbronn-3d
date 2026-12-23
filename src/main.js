@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildCampus } from './campus.js';
+
+const $ = id => document.getElementById(id);
+const ZONE = { Ost: '东区', Mitte: '中区', Nord: '北区' };
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+async function start() {
+  const res = await fetch('data/campus.json');
+  if (!res.ok) throw new Error(`campus.json: HTTP ${res.status}`);
+  const campus = buildCampus(await res.json()), { buildings, mats } = campus;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  $('view').append(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(); scene.add(campus.root);
+  const cam = new THREE.PerspectiveCamera(38, 1, 4, 3000);
+  const ctl = new OrbitControls(cam, renderer.domElement);
+  Object.assign(ctl, { enableDamping: !calm, dampingFactor: 0.09, maxPolarAngle: 1.52, minDistance: 25, maxDistance: 1100 });
+
+  const sun = new THREE.DirectionalLight('#fff', 3), sky = new THREE.HemisphereLight('#fff', '#b79c80', 1);
+  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.25;
+  Object.assign(sun.shadow.camera, { left: -400, right: 400, top: 330, bottom: -330, near: 100, far: 1500 });
+  scene.add(sun, sun.target, sky);
+
+  let dirty = true, fly = null, picked = null;
+  const redraw = () => { dirty = true; };
+  ctl.addEventListener('change', redraw);
+  ctl.addEventListener('start', () => { fly = null; });
+
+  // --- sun: position for 21 June at the campus, Central European Summer Time
+  const mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t);
+  function setHour(h) {
+    const lat = 49.149*Math.PI/180, dec = 23.44*Math.PI/180, ha = (h - 2 + 9.2164/15 - 0.03 - 12)*Math.PI/12;
+    const alt = Math.asin(Math.sin(lat)*Math.sin(dec) + Math.cos(lat)*Math.cos(dec)*Math.cos(ha));
+    const e = -Math.cos(dec)*Math.sin(ha), n = Math.cos(lat)*Math.sin(dec) - Math.sin(lat)*Math.cos(dec)*Math.cos(ha);
+    const day = THREE.MathUtils.smoothstep(alt, -0.1, 0.25), up = Math.max(alt, 0.07), k = Math.cos(up)/Math.hypot(e, n);
+    sun.position.set(e*k, Math.sin(up), -n*k).multiplyScalar(750);
+    sun.intensity = 3.4*THREE.MathUtils.smoothstep(alt, -0.02, 0.2); sun.color = mix('#ff9a55', '#fff3e0', THREE.MathUtils.smoothstep(alt, 0, 0.6));
+    sky.intensity = 1.5 + 0.1*day; sky.color = mix('#8496cc', '#eaf1fb', day); sky.groundColor = mix('#4a4658', '#b79c80', day);
+    scene.background = mix('#1f2338', '#d9c9b4', day);
+    if (alt > -0.12 && alt < 0.2) scene.background.lerp(new THREE.Color('#d98a66'), 0.45*(1 - Math.abs(alt - 0.04)/0.16));
+    mats.lit.emissiveIntensity = 1.5*(1 - day);
+    const m = Math.round(h*60); $('clock').value = `${String(Math.floor(m/60)).padStart(2, '0')}:${String(m%60).padStart(2, '0')}`;
+    renderer.shadowMap.needsUpdate = true; redraw();
+  }
+  $('hour').oninput = e => setHour(+e.target.value);
+
+  // --- camera moves
+  function goto(pos, target) {
+    const portrait = cam.aspect < 1 ? 1.55 : 1;
+    const t1 = new THREE.Vector3(...target), p1 = new THREE.Vector3(...pos).sub(t1).multiplyScalar(portrait).add(t1);
+    if (calm) { cam.position.copy(p1); ctl.target.copy(t1); ctl.update(); redraw(); return; }
+    fly = { t: 0, p0: cam.position.clone(), t0: ctl.target.clone(), p1, t1 };
+  }
+  const VIEWS = {
+    '全景': [[-335, 300, 430], [35, 0, 15]],
+    '中央广场': [[-75, 38, 105], [-8, 8, -8]],
+    '北区主轴': [[-16, 15, 42], [27, 8, -62]],
+    '校园桥与东区': [[-55, 62, 215], [80, 0, 135]],
+    '俯视': [[30, 900, 21], [30, 0, 20]],
+  };
+  for (const [name, v] of Object.entries(VIEWS)) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { pick(null); goto(...v); }; $('views').append(b);
+  }
+
+  // --- buildings: list, labels, details
+  const marks = new Map(), glow = new Map();
+  for (const b of [...buildings.values()].sort((a, c) => a.key.localeCompare(c.key))) {
+    const li = document.createElement('li'), row = document.createElement('button'), k = document.createElement('b'), s = document.createElement('span'), tag = document.createElement('button');
+    row.type = tag.type = 'button'; k.textContent = tag.textContent = b.key; s.textContent = b.name; row.append(k, s); li.append(row); $('list').append(li);
+    row.title = tag.title = b.name; tag.setAttribute('aria-label', `${b.key} ${b.name}`);
+    row.onclick = tag.onclick = () => pick(b.key, true); $('labels').append(tag); marks.set(b.key, { row, tag, b });
+  }
+  function describe(b) {
+    const box = $('info'); box.replaceChildren();
+    const add = (tag, text, to = box) => { const e = document.createElement(tag); e.textContent = text; to.append(e); return e; };
+    if (!b) { add('h2', `${buildings.size} 栋建筑`); add('p', '点击模型或列表中的建筑查看详情。'); return; }
+    add('h2', `${b.key} ${b.name}`); add('p', b.use); const dl = add('dl', '');
+    const rows = [['地址', /^\d+$/.test(b.no) ? `Bildungscampus ${b.no}` : b.no], ['分区', ZONE[b.zone]], ['地上层数', `${b.levels}`],
+      ['高度', b.surveyed ? `${Math.round(b.height)} m` : `约 ${Math.round(b.height)} m（按层数估算）`], ['建成', b.year], ['总建筑面积', b.gfa && `${b.gfa.toLocaleString('de-DE')} m²`]];
+    for (const [t, d] of rows) if (d) { add('dt', t, dl); add('dd', d, dl); }
+  }
+  function pick(key, move) {
+    if (picked) buildings.get(picked).group.children.forEach(m => { m.material = glow.get(m); });
+    picked = key;
+    for (const [k, m] of marks) for (const e of [m.row, m.tag]) e.setAttribute('aria-pressed', k === key);
+    const b = key && buildings.get(key); describe(b); redraw(); if (!b) return;
+    b.group.children.forEach(m => { glow.set(m, m.material); if (m.material === mats.wall) { m.material = m.material.clone(); m.material.emissive.set('#c2410c'); m.material.emissiveIntensity = 0.32; } });
+    marks.get(key).row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (move) { const a = b.anchor, dir = cam.position.clone().sub(ctl.target).setY(0).normalize(), d = 105 + b.height;
+      goto([a.x + dir.x*d, b.height + 60, a.z + dir.z*d], [a.x, b.height*0.4, a.z]); }
+  }
+  const ray = new THREE.Raycaster(); let down = null;
+  renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+    ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2), cam);
+    const hit = ray.intersectObject(campus.root, true).find(h => h.object.visible);
+    pick(hit?.object.userData.key ?? null);
+  });
+  $('ctx').onchange = e => { campus.context.visible = e.target.checked; renderer.shadowMap.needsUpdate = true; redraw(); };
+  $('lab').onchange = e => { $('labels').hidden = !e.target.checked; };
+
+  // --- draw only when something changed
+  function resize() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth/innerHeight;
+    // shift the picture so the panels do not cover the middle of the model
+    const wide = innerWidth > 700; cam.setViewOffset(innerWidth, innerHeight, wide ? -145 : 0, wide ? 30 : -30, innerWidth, innerHeight);
+    document.documentElement.style.setProperty('--barh', `${$('bar').offsetHeight}px`); redraw();
+  }
+  addEventListener('resize', resize);
+  const v = new THREE.Vector3();
+  function frame(dt) {
+    if (fly) { fly.t = Math.min(1, fly.t + dt/1.1); const s = fly.t*fly.t*(3 - 2*fly.t);
+      cam.position.lerpVectors(fly.p0, fly.p1, s); ctl.target.lerpVectors(fly.t0, fly.t1, s); if (fly.t === 1) fly = null; dirty = true; }
+    ctl.update(); if (!dirty) return; dirty = false; renderer.render(scene, cam);
+    for (const { tag, b } of marks.values()) { v.copy(b.anchor).project(cam);
+      tag.style.visibility = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 ? 'visible' : 'hidden';
+      tag.style.transform = `translate(${(v.x + 1)*innerWidth/2 - 15}px,${(1 - v.y)*innerHeight/2 - 15}px)`; }
+  }
+  resize(); setHour(+$('hour').value); describe(null);
+  cam.position.set(-335, 300, 430); ctl.target.set(35, 0, 15);
+  if (cam.aspect < 1) cam.position.sub(ctl.target).multiplyScalar(1.55).add(ctl.target);
+  ctl.update(); $('msg').remove();
+  let last = performance.now();
+  const loop = now => { frame(Math.min(0.05, (now - last)/1000)); last = now; if (!window.__still) requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  window.__campus = { goto, frame, pick, setHour, VIEWS, redraw };
+}
+start().catch(err => { console.error(err); const m = $('msg'); if (m) m.textContent = '模型没有加载成功。请刷新页面，或换用支持 WebGL 的浏览器。'; });

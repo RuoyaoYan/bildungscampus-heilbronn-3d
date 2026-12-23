@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bildungscampus Heilbronn 3D</title>
+<meta name="claude:search" content="Interactive 3D model of the Bildungscampus Heilbronn, with a Chinese interface. Orbit the campus, pick a building to see its number, storeys and use, jump between viewpoints and move the time of day to see sun, shadows and lit windows. Looks like an architectural site model with a dark red base.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&display=swap">
+<style>
+:root{--clinker:#8c3b26;--ink:#2a211d;--paper:#fffdf9;--line:#e2d8cb;--soft:#6a5c53}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{overflow:hidden;background:#d9c9b4;color:var(--ink);font:16px/1.5 Archivo,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #1f6fd1;outline-offset:2px}
+#view{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#labels[hidden]{display:none}
+#labels{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#labels button{position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--paper);font-weight:700;font-size:15px;line-height:30px;padding:0;pointer-events:auto;box-shadow:0 1px 4px #2a211d66;will-change:transform}
+#labels button[aria-pressed=true]{background:var(--clinker);color:#fff}
+.panel{position:fixed;background:var(--paper);border-radius:6px;box-shadow:0 2px 14px #2a211d40}
+#side{left:16px;top:16px;width:290px;max-height:calc(100% - 112px);display:flex;flex-direction:column;overflow:hidden}
+header{background:var(--clinker);color:#fff;padding:14px 16px}
+h1{font-size:21px;line-height:1.15;margin:0}
+header p{margin:4px 0 0;font-size:14px;color:#f6dfd6}
+#info{padding:14px 16px;border-bottom:1px solid var(--line)}
+#info h2{margin:0;font-size:19px;line-height:1.25}
+#info p{margin:4px 0 0;font-size:15px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:10px 0 0;font-size:15px}
+dt{color:var(--soft)}dd{margin:0}
+#list{overflow-y:auto;margin:0;padding:6px;list-style:none}
+#list button{display:flex;gap:10px;align-items:center;width:100%;min-height:40px;padding:4px 10px;text-align:left;border-radius:4px;font-size:15px}
+#list b{flex:none;width:18px;color:var(--clinker)}
+#list button:hover{background:#f3ebe0}
+#list button[aria-pressed=true]{background:var(--clinker);color:#fff}#list button[aria-pressed=true] b{color:#fff}
+#bar{left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:6px 14px}
+#bar .set{display:flex;flex-wrap:wrap;gap:2px}
+#bar button,#bar label{min-height:40px;padding:0 10px;border-radius:4px;font-size:15px;display:flex;align-items:center;gap:7px}
+#bar button:hover{background:#f3ebe0}
+#time{flex:1 1 230px}#time input{flex:1;accent-color:var(--clinker)}#time output{width:3.2em;font-variant-numeric:tabular-nums}
+#bar input[type=checkbox]{width:18px;height:18px;accent-color:var(--clinker)}
+#credit{position:fixed;right:16px;top:16px;font-size:13px;background:#fffdf9d9;padding:3px 8px;border-radius:4px}
+#credit a{color:inherit}
+#msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;font-size:18px;pointer-events:none}
+@media(max-width:700px){
+ #side{left:8px;right:8px;top:8px;width:auto;max-height:none}
+ header{padding:10px 14px}h1{font-size:18px}header p{display:none}
+ #info{padding:10px 14px}#info dl{display:none}
+ #list{display:flex;overflow-x:auto}#list li{flex:none}#list span{display:none}#list button{width:40px;justify-content:center;padding:0}#list b{width:auto}
+ #bar{left:8px;right:8px;bottom:8px;padding:4px 8px;gap:0 6px}#views{flex-wrap:nowrap!important;overflow-x:auto;width:100%}#views button{flex:none}#time{flex-basis:100%}#credit{top:auto;right:8px;bottom:calc(var(--barh,150px) + 14px)}
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="labels"></div>
+<section id="side" class="panel" aria-label="建筑">
+  <header><h1>Bildungscampus Heilbronn</h1><p>拖动旋转，滚轮缩放，右键平移</p></header>
+  <div id="info" aria-live="polite"></div>
+  <ul id="list"></ul>
+</section>
+<div id="bar" class="panel">
+  <div class="set" id="views"></div>
+  <label id="time">时间 <input id="hour" type="range" min="4" max="23" step="0.25" value="17"><output id="clock" for="hour"></output></label>
+  <label><input id="ctx" type="checkbox" checked>周边建筑</label>
+  <label><input id="lab" type="checkbox" checked>字母标签</label>
+</div>
+<div id="credit">地图数据 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>
+<div id="msg">正在加载模型…</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

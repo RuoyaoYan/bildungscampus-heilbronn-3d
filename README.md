@@ -1,0 +1,49 @@
+# Bildungscampus Heilbronn 3D
+
+海尔布隆 Bildungscampus 的可交互 3D 模型：16 栋校园建筑、草丘下的食堂、跨铁路的校园桥、轨道、道路和周边街区，按真实尺寸（1 单位 = 1 米）建模。
+
+## 查看
+
+```bash
+python3 -m http.server 8000
+```
+
+然后打开 <http://localhost:8000>。需要联网，three.js 从 jsDelivr 加载。
+
+`model/bildungscampus-heilbronn.glb` 可以直接导入 Blender、Unity、Godot 等软件。
+
+## 修改
+
+| 想改什么 | 在哪里 |
+|---|---|
+| 建筑名称、层数、层高、用途 | `tools/build_data.py` 里的 `CAMPUS` |
+| 立面颜色、开间、窗间墙宽度 | `src/campus.js` 里的 `STYLES` |
+| 视角、光照、界面 | `src/main.js`、`index.html` |
+
+改完数据后重新生成：
+
+```bash
+npm install
+npm run data      # osm-extract.json → campus.json
+npm run export    # campus.json → .glb
+```
+
+## 哪些是实测，哪些是估算
+
+- **平面轮廓、位置、道路、轨道**：来自 OpenStreetMap（2026-12-23 提取）。
+- **层数**：来自 OpenStreetMap。L 楼例外：OSM 记 9 层，建筑事务所 Auer Weber 写 10 层，这里用 10 层。
+- **高度**：只有 V 楼（23 m）有数据。其余按层数 × 2.9–4.4 m 估算。
+- **建成年份、建筑面积、车位**：来自 DHBW 公布的校区平面图（2018 年 12 月），之后的变化没有体现。
+- **立面**：简化示意。颜色参照照片和资料的大致色调，窗户排布是程序生成的，不是真实开窗。
+- **N 楼**高出的三层放在南半部是推测；屋顶机房、草丘高度和灌木也是示意。
+- 地形按平地处理，没有室内。
+- F 楼（Hofkammer）在 OSM 提取数据中没有对应的建筑名称，所以没有单独建模。
+
+## 数据来源
+
+地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，许可为 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。`data/` 中的文件是其衍生数据库，适用同一许可；使用模型时请保留署名。
+
+- [DHBW 校区平面图](https://www.dhbw.de/fileadmin/user_upload/Lageplan_BC_20181215.pdf)
+- [Auer Weber：Bildungscampus 总体规划](https://www.auer-weber.de/en/projects/details/bildungscampus-masterplan-und-staedtebau.html)
+
+这是非官方项目，与校区运营方无关。

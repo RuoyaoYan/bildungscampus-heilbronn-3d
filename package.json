@@ -1,0 +1,12 @@
+{
+  "name": "bildungscampus-heilbronn-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "python3 tools/build_data.py",
+    "export": "node tools/export_glb.mjs",
+    "start": "python3 -m http.server 8000"
+  },
+  "devDependencies": { "three": "0.180.0" }
+}
