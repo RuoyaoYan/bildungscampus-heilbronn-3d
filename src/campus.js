@@ -12,11 +12,15 @@ const STYLES = {
   concrete: { wall: '#bdb9b1', bay: 3.6, pier: 0.5, band: 1.2 },
   glass:    { wall: '#dfe9ea', bay: 1.5, pier: 0.09, band: 0.32, glass: '#7fa6ad' },
   steel:    { wall: '#8c8f84', bay: 4.2, pier: 0.18, band: 0.5, glass: '#6f8f96' },
+  hall:     { wall: '#9b5d47', bay: 4.6, pier: 1.3, band: 1.5, gable: 4.2 },
+  retail:   { plain: true, wall: '#d3ccc0', bay: 5.5, pier: 1.3, band: 2.1 },
+  tower:    { wall: '#dddad3', bay: 3.2, pier: 0.4, band: 1.1 },
+  housing:  { wall: '#e8d9c0', bay: 3.3, pier: 1.3, band: 1.2, shift: 0.3 },
   parking:  { wall: '#c9c7c0', bay: 1.2, pier: 0.1, band: 1.15, glass: '#2b2d2f', unlit: true },
 };
 const GROUND = {
   ballast: ['#a59a8c', 0.03], dirt: ['#bfa27c', 0.05], campus: ['#cfc6b8', 0.06], asphalt: ['#8f8c88', 0.09],
-  grass: ['#8fa65f', 0.12], scrub: ['#7d9455', 0.12], pitch: ['#b5744f', 0.13], platform: ['#b9b4ab', 0.5], water: ['#5fa3b5', 0.3],
+  grass: ['#8fa65f', 0.12], scrub: ['#7d9455', 0.12], pitch: ['#b5744f', 0.13], platform: ['#b9b4ab', 0.5], water: ['#5fa3b5', 0.3], river: ['#6f9fae', 0.14],
 };
 
 function rng(seed) {            // small seeded generator, so every build is identical
@@ -128,9 +132,20 @@ function volume(m, b, poly, holes, y0, levels, st, rnd, roofPlant = true) {
     }
   };
   edges(poly).forEach(e => face(e, 1)); holes.forEach(h => edges(h).forEach(e => face(e, -1)));
-  if (roofPlant && !holes.length && !st.unlit) {                      // plant room, simplified
+  if (roofPlant && !holes.length && !st.unlit && !st.plain) {                      // plant room, simplified
     const s = scaled(poly, 0.36); m.wall.prism(s, [], top, top + 2.2, new THREE.Color('#8d8a85'), new THREE.Color('#9b9892'));
   }
+}
+
+// Pitched roof over the long rectangular part of a hall.
+function gable(m, poly, y, rise) {
+  const [e, f] = edges(poly).sort((a, b) => b.len - a.len), c = new THREE.Color('#7c5145');
+  const along = p => (p[0]-e.a[0])*e.u[0] + (p[1]-e.a[1])*e.u[1], [t0, t1] = [along(f.a), along(f.b)].sort((a, b) => a - b);
+  const from = Math.max(0, t0), to = Math.min(e.len, t1), w = Math.abs((f.a[0]-e.a[0])*e.n[0] + (f.a[1]-e.a[1])*e.n[1]), o = 0.4;
+  const P = (u, d, h) => at(e, u, d, h), r0 = P(from, -w/2, y+rise), r1 = P(to, -w/2, y+rise);
+  const a = P(from, o, y), b = P(to, o, y), g = P(from, -w-o, y), h = P(to, -w-o, y);
+  m.quad(a, b, r1, r0, [e.n[0], 1, -e.n[1]], c); m.quad(g, h, r1, r0, [-e.n[0], 1, e.n[1]], c);
+  m.tri(a, g, r0, [-e.u[0], 0, e.u[1]], c); m.tri(b, h, r1, [e.u[0], 0, -e.u[1]], c);
 }
 
 function mound(g, poly, h) {
@@ -183,7 +198,7 @@ export function buildCampus(data, mats = makeMaterials()) {
   // campus buildings
   const buildings = new Map();
   for (const b of data.buildings) {
-    const m = { wall: new Mesher(), glass: new Mesher(), lit: new Mesher() }, st = STYLES[b.style], r = rng(b.key.charCodeAt(0)*991);
+    const m = { wall: new Mesher(), glass: new Mesher(), lit: new Mesher() }, st = STYLES[b.style], r = rng([...b.key].reduce((s, c) => s*31 + c.charCodeAt(0), 0)*991);
     let anchor = centroid(b.poly);
     if (b.key === 'M' || b.key === 'N') {
       // Three-storey base with an atrium, three more storeys on the southern part.
@@ -212,13 +227,17 @@ export function buildCampus(data, mats = makeMaterials()) {
         if (s[1] < q[1]) beds.push([s[1]+.03, q[1]-.02, q[2]+.05, q[3]-.05]);
         for (const d of beds) if (d[1] - d[0] > .02) m.wall.prism(box(d), [], y, y + 0.7, col('#86a058'));
       });
-    } else volume(m, b, b.poly, b.holes, 0, b.levels, st, r);
+    } else if (b.parts) {
+      b.parts.forEach(p => volume(m, b, p, [], 0, b.levels, st, r, false));
+      anchor = lerp([0, 0], b.parts.map(p => centroid(p)).reduce((s, c) => [s[0]+c[0], s[1]+c[1]]), 1/b.parts.length);
+    } else volume(m, b, b.poly, b.holes, 0, b.levels, st, r, !st.gable);
+    if (st.gable) gable(m.wall, b.poly, b.levels*b.h + 0.76, st.gable);
     const grp = new THREE.Group(); grp.name = `${b.key} ${b.name}`;
     grp.add(m.wall.mesh(mats.wall, `${b.key} wall`), m.glass.mesh(mats.glass, `${b.key} glass`), m.lit.mesh(mats.lit, `${b.key} glass-lit`));
     grp.children.forEach(k => { k.userData.key = b.key; if (!k.geometry.attributes.position.count) grp.remove(k); });
     grp.userData = { key: b.key }; root.add(grp);
-    const height = b.levels*b.h;
-    buildings.set(b.key, { ...b, height, group: grp, anchor: new THREE.Vector3(anchor[0], height + 5, -anchor[1]) });
+    const height = b.levels*b.h, radius = Math.max(...(b.parts || [b.poly]).flat().map(p => Math.hypot(p[0]-anchor[0], p[1]-anchor[1])));
+    buildings.set(b.key, { ...b, height, radius, group: grp, anchor: new THREE.Vector3(anchor[0], height + (st.gable || 0) + 5, -anchor[1]) });
   }
 
   // footbridge over the railway, its stairs, and the glazed link between S and T
@@ -251,5 +270,5 @@ export function buildCampus(data, mats = makeMaterials()) {
     for (let i = 0; i < Math.min(500, w*h/45); i++) { const x = Math.min(...xs)+rnd()*w, y = Math.min(...ys)+rnd()*h; if (inPoly(x, y, a.poly)) tree(t, x, y, 0.45 + rnd()*0.4, rnd, false); }
   }
   root.add(t.mesh(mats.plants, 'Bäume'));
-  return { root, buildings, context, mats };
+  return { root, buildings, context, mats, base: data.base };
 }

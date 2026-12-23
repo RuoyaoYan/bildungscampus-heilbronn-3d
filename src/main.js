@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCampus } from './campus.js';
 
 const $ = id => document.getElementById(id);
-const ZONE = { Ost: '东区', Mitte: '中区', Nord: '北区' };
+const ZONE = { Ost: '东区', Mitte: '中区', Nord: '北区', Extern: '核心区以外的校园建筑', Wohnen: '学生公寓' };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 async function start() {
@@ -16,14 +16,15 @@ async function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   $('view').append(renderer.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(); scene.add(campus.root);
-  const cam = new THREE.PerspectiveCamera(38, 1, 4, 3000);
+  const cam = new THREE.PerspectiveCamera(38, 1, 5, 4500);
   const ctl = new OrbitControls(cam, renderer.domElement);
-  Object.assign(ctl, { enableDamping: !calm, dampingFactor: 0.09, maxPolarAngle: 1.52, minDistance: 25, maxDistance: 1100 });
+  Object.assign(ctl, { enableDamping: !calm, dampingFactor: 0.09, maxPolarAngle: 1.52, minDistance: 25, maxDistance: 1900 });
 
   const sun = new THREE.DirectionalLight('#fff', 3), sky = new THREE.HemisphereLight('#fff', '#b79c80', 1);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.25;
-  Object.assign(sun.shadow.camera, { left: -400, right: 400, top: 330, bottom: -330, near: 100, far: 1500 });
-  scene.add(sun, sun.target, sky);
+  Object.assign(sun.shadow.camera, { left: -660, right: 660, top: 560, bottom: -560, near: 100, far: 2400 });
+  const [bx0, bx1, by0, by1] = campus.base, mid = new THREE.Vector3((bx0 + bx1)/2, 0, -(by0 + by1)/2);
+  sun.target.position.copy(mid); scene.add(sun, sun.target, sky);
 
   let dirty = true, fly = null, picked = null;
   const redraw = () => { dirty = true; };
@@ -37,7 +38,7 @@ async function start() {
     const alt = Math.asin(Math.sin(lat)*Math.sin(dec) + Math.cos(lat)*Math.cos(dec)*Math.cos(ha));
     const e = -Math.cos(dec)*Math.sin(ha), n = Math.cos(lat)*Math.sin(dec) - Math.sin(lat)*Math.cos(dec)*Math.cos(ha);
     const day = THREE.MathUtils.smoothstep(alt, -0.1, 0.25), up = Math.max(alt, 0.07), k = Math.cos(up)/Math.hypot(e, n);
-    sun.position.set(e*k, Math.sin(up), -n*k).multiplyScalar(750);
+    sun.position.set(e*k, Math.sin(up), -n*k).multiplyScalar(1200).add(mid);
     sun.intensity = 3.4*THREE.MathUtils.smoothstep(alt, -0.02, 0.2); sun.color = mix('#ff9a55', '#fff3e0', THREE.MathUtils.smoothstep(alt, 0, 0.6));
     sky.intensity = 1.5 + 0.1*day; sky.color = mix('#8496cc', '#eaf1fb', day); sky.groundColor = mix('#4a4658', '#b79c80', day);
     scene.background = mix('#1f2338', '#d9c9b4', day);
@@ -56,11 +57,12 @@ async function start() {
     fly = { t: 0, p0: cam.position.clone(), t0: ctl.target.clone(), p1, t1 };
   }
   const VIEWS = {
-    '全景': [[-335, 300, 430], [35, 0, 15]],
+    '全景': [[-560, 700, 720], [-20, 0, -165]],
+    '核心校区': [[-335, 300, 430], [35, 0, 15]],
     '中央广场': [[-75, 38, 105], [-8, 8, -8]],
     '北区主轴': [[-16, 15, 42], [27, 8, -62]],
     '校园桥与东区': [[-55, 62, 215], [80, 0, 135]],
-    '俯视': [[30, 900, 21], [30, 0, 20]],
+    '俯视': [[-40, 1640, -186], [-40, 0, -187]],
   };
   for (const [name, v] of Object.entries(VIEWS)) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { pick(null); goto(...v); }; $('views').append(b);
@@ -68,7 +70,7 @@ async function start() {
 
   // --- buildings: list, labels, details
   const marks = new Map(), glow = new Map();
-  for (const b of [...buildings.values()].sort((a, c) => a.key.localeCompare(c.key))) {
+  for (const b of [...buildings.values()].sort((a, c) => (a.key.length > 1) - (c.key.length > 1) || a.key.localeCompare(c.key))) {
     const li = document.createElement('li'), row = document.createElement('button'), k = document.createElement('b'), s = document.createElement('span'), tag = document.createElement('button');
     row.type = tag.type = 'button'; k.textContent = tag.textContent = b.key; s.textContent = b.name; row.append(k, s); li.append(row); $('list').append(li);
     row.title = tag.title = b.name; tag.setAttribute('aria-label', `${b.key} ${b.name}`);
@@ -79,8 +81,8 @@ async function start() {
     const add = (tag, text, to = box) => { const e = document.createElement(tag); e.textContent = text; to.append(e); return e; };
     if (!b) { add('h2', `${buildings.size} 栋建筑`); add('p', '点击模型或列表中的建筑查看详情。'); return; }
     add('h2', `${b.key} ${b.name}`); add('p', b.use); const dl = add('dl', '');
-    const rows = [['地址', /^\d+$/.test(b.no) ? `Bildungscampus ${b.no}` : b.no], ['分区', ZONE[b.zone]], ['地上层数', `${b.levels}`],
-      ['高度', b.surveyed ? `${Math.round(b.height)} m` : `约 ${Math.round(b.height)} m（按层数估算）`], ['建成', b.year], ['总建筑面积', b.gfa && `${b.approx ? '约 ' : ''}${b.gfa.toLocaleString('de-DE')} m²`]];
+    const rows = [['地址', /^\d+$/.test(b.no) ? `Bildungscampus ${b.no}` : b.no], ['分区', ZONE[b.zone]], ['地上层数', b.sketch ? `约 ${b.levels}（估算）` : `${b.levels}`],
+      ['高度', b.surveyed ? `${b.surveyed === 'ca' ? '约 ' : ''}${Math.round(b.height)} m` : `约 ${Math.round(b.height)} m（按层数估算）`], ['建成', b.year], ['总建筑面积', b.gfa && `${b.approx ? '约 ' : ''}${b.gfa.toLocaleString('de-DE')} m²`]];
     for (const [t, d] of rows) if (d) { add('dt', t, dl); add('dd', d, dl); }
   }
   function pick(key, move) {
@@ -91,8 +93,8 @@ async function start() {
     b.group.children.forEach(m => { glow.set(m, m.material); if (m.material === mats.wall) { m.material = m.material.clone(); m.material.emissive.set('#c2410c'); m.material.emissiveIntensity = 0.32; } });
     marks.get(key).row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (move) { const a = b.anchor, dir = (key === 'O' ? new THREE.Vector3(-0.3, 0, -1) : cam.position.clone().sub(ctl.target)).setY(0).normalize()   // O is hidden behind L from the south
-        , d = 105 + b.height;
-      goto([a.x + dir.x*d, b.height + 60, a.z + dir.z*d], [a.x, b.height*0.4, a.z]); }
+        , d = 80 + b.height + b.radius;
+      goto([a.x + dir.x*d, b.height + 42 + b.radius*0.7, a.z + dir.z*d], [a.x, b.height*0.4, a.z]); }
   }
   const ray = new THREE.Raycaster(); let down = null;
   renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
@@ -120,10 +122,10 @@ async function start() {
     ctl.update(); if (!dirty) return; dirty = false; renderer.render(scene, cam);
     for (const { tag, b } of marks.values()) { v.copy(b.anchor).project(cam);
       tag.style.visibility = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 ? 'visible' : 'hidden';
-      tag.style.transform = `translate(${(v.x + 1)*innerWidth/2 - 15}px,${(1 - v.y)*innerHeight/2 - 15}px)`; }
+      tag.style.transform = `translate(${(v.x + 1)*innerWidth/2}px,${(1 - v.y)*innerHeight/2}px) translate(-50%,-50%)`; }
   }
   resize(); setHour(+$('hour').value); describe(null);
-  cam.position.set(-335, 300, 430); ctl.target.set(35, 0, 15);
+  cam.position.set(...VIEWS['全景'][0]); ctl.target.set(...VIEWS['全景'][1]);
   if (cam.aspect < 1) cam.position.sub(ctl.target).multiplyScalar(1.55).add(ctl.target);
   ctl.update(); $('msg').remove();
   let last = performance.now();

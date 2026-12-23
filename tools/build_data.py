@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ORIGIN = (9.2164, 49.1487)
 KX = 111320 * math.cos(math.radians(ORIGIN[1]))
 KY = 111250
-X0, X1, Y0, Y1 = -250, 330, -262, 300   # edge of the model base
+X0, X1, Y0, Y1 = -480, 400, -275, 670   # edge of the model base
 
 # Facts per building. levels = storeys above ground, h = storey height in m.
 # Storeys: OSM, except L (ten) and O (eight), both as stated by the architects Auer Weber. gfa/year/spaces: DHBW site plan, Dec 2018.
@@ -30,7 +30,17 @@ CAMPUS = {
  'w721224006':dict(key='S', name='HHN', no='17', use='海尔布隆应用技术大学', levels=4, h=3.9, style='grey', year=2019, gfa=7973, zone='Nord'),
  'w53308947': dict(key='O', name='GRAVITY – Campus Founders', no='11', use='Campus Founders 创业与创新中心，错层体量，带绿化露台', levels=8, h=3.7, style='steel', year=2025, gfa=7000, approx=True, zone='Mitte'),
  'w443802901':dict(key='K', name='Parkhaus Mitte', no='Weipertstraße 51', use='停车楼，520 个车位', levels=7, h=2.9, style='parking', year=2016, gfa=14777, zone='Mitte'),
+
+ # Campus sites outside the core
+ 'w35710237': dict(key='OS', name='OpenSpace · 42', no='Weipertstraße 8–10', use='OpenSpace 活动空间、编程学校 42 Heilbronn，TUM 也在这里', levels=2, h=4.5, style='hall', zone='Extern'),
+ 'w89070893': dict(key='E38', name='TUM Etzelstraße', no='Etzelstraße 38', use='TUM 教室在二楼，楼下是 REWE、dm 等商店', levels=2, h=5, style='retail', zone='Extern'),
+ 'w33874755': dict(key='E3', name='TUM Edisonstraße', no='Edisonstraße 3', use='TUM 场地', levels=3, h=4, style='retail', zone='Extern'),
+ 'w1457907541': dict(key='HIP', name='hip-Turm', no='Edisonstraße 15', use='ETH Zürich 与 TUM', levels=9, h=35/9, style='tower', year=2025, gfa=8000, approx=True, surveyed='ca', zone='Extern'),
 }
+# i Live Campus Living: three blocks with 180 flats, not yet drawn in OSM. The outlines OSM
+# still holds for these addresses stand in for them; four storeys is an estimate from the flat count.
+ILIVE = dict(id='ilive', key='iL', name='i Live Campus Living', no='Paulinenstraße 23–25', use='学生公寓，三栋楼共 180 套', levels=4, h=3.0, style='housing', zone='Wohnen', sketch=True)
+ILIVE_PARTS = {51366518, 51366515, 51366562, 289011673}
 MOUNDS = {'w517420284': 3.4, 'w901597808': 2.4}
 SKIP = {'w1257181560', 'w1257181561', 'w901597809'}
 WIDTH = dict(primary=9, secondary=8, residential=6, unclassified=6, living_street=6, service=4,
@@ -105,13 +115,16 @@ def building(uid, t, outer, holes=()):
     out['context'].append(dict(poly=ring(outer), h=round(num(t.get('height'), max(lv, 1)*3), 1),
         roof=2.6 if t.get('roof:shape') in ('gabled', 'hipped') and num(t.get('roof:levels'), 0) else 0))
 
+ilive = []
 for w in raw['ways']:
     t, p, uid = w['t'], [loc(q) for q in w['p']], f"w{w['id']}"
     if len(p) < 2: continue
     closed = p[0] == p[-1] and len(p) > 3
-    if 'building' in t or 'building:part' in t: building(uid, t, p); continue
+    if w['id'] in ILIVE_PARTS: ilive.append(ring(p)); continue
+    if 'building' in t: building(uid, t, p); continue
+    if 'building:part' in t: continue
     kind = {'grass': 'grass', 'meadow': 'grass', 'construction': 'dirt', 'brownfield': 'dirt', 'allotments': 'grass',
-            'railway': 'ballast'}.get(t.get('landuse')) or {'scrub': 'scrub'}.get(t.get('natural')) \
+            'railway': 'ballast'}.get(t.get('landuse')) or {'scrub': 'scrub', 'water': 'river'}.get(t.get('natural')) \
         or {'park': 'grass', 'pitch': 'pitch'}.get(t.get('leisure')) \
         or {'university': 'campus', 'fountain': 'water', 'parking': 'asphalt'}.get(t.get('amenity')) \
         or ('platform' if t.get('railway') == 'platform' else None)
@@ -133,13 +146,24 @@ for w in raw['ways']:
         soft = hw in ('footway', 'path', 'pedestrian', 'steps', 'cycleway', 'living_street')
         out['roads'] += [dict(kind='path' if soft else 'road', w=WIDTH[hw], line=l) for l in clip_line(p)]
 
+assert len(ilive) == len(ILIVE_PARTS)
+out['buildings'].append(dict(**ILIVE, poly=ilive[0], parts=ilive, holes=[]))
+
 for r in raw['rels']:
+    if r['t'].get('natural') == 'water':
+        for m in r['m']:
+            q = [loc(k) for k in m['p']]
+            if m['role'] == 'outer' and q[0] == q[-1]:
+                q = clip_poly(ring(q))
+                if len(q) > 2: out['areas'].append(dict(kind='river', poly=q, name=r['t'].get('name', '')))
     if 'building' not in r['t']: continue
     o = [[loc(q) for q in m['p']] for m in r['m'] if m['role'] == 'outer']
     i = [[loc(q) for q in m['p']] for m in r['m'] if m['role'] == 'inner']
     if len(o) == 1: building(f"r{r['id']}", r['t'], o[0], i)
 out['trees'] += [q for n in raw['nodes'] if n['t'].get('natural') == 'tree' for q in [loc(n['p'])] if inside(q)]
 
+# Large areas first, so that small ones are drawn on top of them.
+out['areas'].sort(key=lambda a: -area(a['poly']))
 missing = set(CAMPUS)-{b['id'] for b in out['buildings']}
 assert not missing, f'campus buildings missing from the extract: {missing}'
 (ROOT/'data/campus.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
