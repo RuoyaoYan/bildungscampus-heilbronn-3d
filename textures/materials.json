@@ -1,0 +1,11 @@
+{
+  "brick":    {"polyhaven": "brick_wall_001",         "size": 2.0, "metal": 0, "use": "Klinker facades"},
+  "concrete": {"polyhaven": "concrete_wall_008",      "size": 3.0, "metal": 0, "use": "concrete, render, context buildings"},
+  "paving":   {"polyhaven": "concrete_pavers_02",     "size": 2.4, "metal": 0, "use": "stone paving"},
+  "asphalt":  {"polyhaven": "asphalt_02",             "size": 2.0, "metal": 0, "use": "streets, car parks"},
+  "gravel":   {"polyhaven": "gravel_floor_02",        "size": 1.5, "metal": 0, "use": "track ballast, flat roofs"},
+  "grass":    {"polyhaven": "leafy_grass",            "size": 2.0, "metal": 0, "use": "lawns"},
+  "wood":     {"polyhaven": "weathered_brown_planks", "size": 1.2, "metal": 0, "use": "benches, soffits, table tops"},
+  "fabric":   {"polyhaven": "rough_linen",            "size": 0.3, "metal": 0, "use": "parasols, deck chairs"},
+  "steel":    {"polyhaven": null,                     "size": 1.0, "metal": 1, "use": "frames, copings, railings, rails"}
+}

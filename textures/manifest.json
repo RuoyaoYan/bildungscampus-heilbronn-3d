@@ -1,0 +1,59 @@
+{
+ "base": 0.72,
+ "materials": {
+  "brick": {
+   "size": 2.0,
+   "height": 0.01135,
+   "metal": 0,
+   "source": "procedural (tools/make_textures.py)"
+  },
+  "concrete": {
+   "size": 3.0,
+   "height": 0.00454,
+   "metal": 0,
+   "source": "procedural (tools/make_textures.py)"
+  },
+  "paving": {
+   "size": 2.4,
+   "height": 0.00591,
+   "metal": 0,
+   "source": "procedural (tools/make_textures.py)"
+  },
+  "asphalt": {
+   "size": 2.0,
+   "height": 0.00645,
+   "metal": 0,
+   "source": "procedural (tools/make_textures.py)"
+  },
+  "gravel": {
+   "size": 1.5,
+   "height": 0.03063,
+   "metal": 0,
+   "source": "procedural (tools/make_textures.py)"
+  },
+  "grass": {
+   "size": 2.0,
+   "height": 0.024,
+   "metal": 0,
+   "source": "procedural (tools/make_textures.py)"
+  },
+  "wood": {
+   "size": 1.2,
+   "height": 0.0064,
+   "metal": 0,
+   "source": "procedural (tools/make_textures.py)"
+  },
+  "fabric": {
+   "size": 0.3,
+   "height": 0.0004,
+   "metal": 0,
+   "source": "procedural (tools/make_textures.py)"
+  },
+  "steel": {
+   "size": 1.0,
+   "height": 0.00043,
+   "metal": 1,
+   "source": "procedural (tools/make_textures.py)"
+  }
+ }
+}

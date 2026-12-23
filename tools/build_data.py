@@ -12,23 +12,23 @@ KY = 111250
 X0, X1, Y0, Y1 = -480, 400, -275, 670   # edge of the model base
 
 # Facts per building. levels = storeys above ground, h = storey height in m.
-# Storeys: OSM, except L (ten) and O (eight), both as stated by the architects Auer Weber. gfa/year/spaces: DHBW site plan, Dec 2018.
+# Storeys: OSM, except L (ten, as stated by the architects Auer Weber). gfa/year/spaces: DHBW site plan, Dec 2018.
 CAMPUS = {
- 'r2593757':  dict(key='A', name='Forum', no='1', use='论坛楼', levels=2, h=4.4, style='stone', year=2011, gfa=3357, zone='Ost'),
- 'w130362423':dict(key='D', name='D-Bau', no='2', use='教学楼（2018 年平面图标注 TUM / GGS）', levels=5, h=3.8, style='stone', year=2011, gfa=5163, zone='Ost'),
- 'w130362357':dict(key='B', name='DHBW', no='4', use='巴符州双元制大学', levels=4, h=3.8, style='stone', year=2011, gfa=5963, zone='Ost'),
- 'w130362412':dict(key='C', name='DHBW', no='5', use='巴符州双元制大学', levels=3, h=3.8, style='stone', year=2011, gfa=3324, zone='Ost'),
+ 'r2593757':  dict(key='A', name='Forum', no='1', use='论坛楼', levels=2, h=4.4, style='ost', year=2011, gfa=3357, zone='Ost'),
+ 'w130362423':dict(key='D', name='D-Bau', no='2', use='教学楼（2018 年平面图标注 TUM / GGS）', levels=5, h=3.8, style='ost', year=2011, gfa=5163, zone='Ost'),
+ 'w130362357':dict(key='B', name='DHBW', no='4', use='巴符州双元制大学', levels=4, h=3.8, style='ost', year=2011, gfa=5963, zone='Ost'),
+ 'w130362412':dict(key='C', name='DHBW', no='5', use='巴符州双元制大学', levels=3, h=3.8, style='ost', year=2011, gfa=3324, zone='Ost'),
  'w192491951':dict(key='G', name='Parkhaus Ost', no='Dammstraße 1', use='停车楼，332 个车位', levels=3, h=3.0, style='parking', year=2011, gfa=8018, zone='Ost'),
- 'w317145745':dict(key='H', name='Aula', no='6', use='礼堂与活动中心', levels=3, h=4.4, style='dark', year=2015, gfa=4700, zone='Mitte'),
- 'w317145744':dict(key='I', name='aim', no='7', use='创新教育与管理学院 aim', levels=4, h=3.9, style='dark', year=2015, gfa=6770, zone='Mitte'),
- 'w443802898':dict(key='L', name='TUM', no='9', use='慕尼黑工业大学与 Dieter Schwarz 基金会，校园地标高楼', levels=10, h=3.8, style='light', year=2018, zone='Mitte'),
- 'w53308944': dict(key='V', name='Josef-Schwarz-Schule', no='10', use='学校', levels=6, h=23/6, style='concrete', year=2012, gfa=3783, zone='Mitte', surveyed=True),
- 'w443802900':dict(key='N', name='HHN', no='12', use='海尔布隆应用技术大学', levels=6, h=3.8, style='sand', year=2016, gfa=9324, zone='Nord'),
- 'w443802899':dict(key='M', name='DHBW CAS', no='13', use='双元制大学高等研究中心，底层有咖啡厅', levels=6, h=3.8, style='grey', year=2016, gfa=12920, zone='Nord'),
- 'w721224007':dict(key='T', name='HHN', no='14', use='海尔布隆应用技术大学', levels=4, h=3.9, style='sand', year=2019, gfa=11145, zone='Nord'),
+ 'w317145745':dict(key='H', name='Aula', no='6', use='礼堂与活动中心', levels=3, h=4.4, style='aula', year=2015, gfa=4700, zone='Mitte'),
+ 'w317145744':dict(key='I', name='aim', no='7', use='创新教育与管理学院 aim', levels=4, h=3.9, style='aim', year=2015, gfa=6770, zone='Mitte'),
+ 'w443802898':dict(key='L', name='TUM', no='9', use='慕尼黑工业大学与 Dieter Schwarz 基金会，校园地标高楼', levels=10, h=3.8, style='tower10', year=2018, zone='Mitte'),
+ 'w53308944': dict(key='V', name='Josef-Schwarz-Schule', no='10', use='学校', levels=6, h=23/6, style='red', year=2012, gfa=3783, zone='Mitte', surveyed=True),
+ 'w443802900':dict(key='N', name='HHN', no='12', use='海尔布隆应用技术大学', levels=6, h=3.8, style='grey', year=2016, gfa=9324, zone='Nord'),
+ 'w443802899':dict(key='M', name='DHBW CAS', no='13', use='双元制大学高等研究中心，底层有咖啡厅', levels=6, h=3.8, style='greige', year=2016, gfa=12920, zone='Nord'),
+ 'w721224007':dict(key='T', name='HHN', no='14', use='海尔布隆应用技术大学', levels=4, h=3.9, style='stone', year=2019, gfa=11145, zone='Nord'),
  'w721195956':dict(key='R', name='LIV Bibliothek', no='15', use='图书馆，双层玻璃幕墙', levels=6, h=3.9, style='glass', year=2019, gfa=8172, zone='Nord'),
- 'w721224006':dict(key='S', name='HHN', no='17', use='海尔布隆应用技术大学', levels=4, h=3.9, style='grey', year=2019, gfa=7973, zone='Nord'),
- 'w53308947': dict(key='O', name='GRAVITY – Campus Founders', no='11', use='Campus Founders 创业与创新中心，错层体量，带绿化露台', levels=8, h=3.7, style='steel', year=2025, gfa=7000, approx=True, zone='Mitte'),
+ 'w721224006':dict(key='S', name='HHN', no='17', use='海尔布隆应用技术大学', levels=4, h=3.9, style='beige', year=2019, gfa=7973, zone='Nord'),
+ 'w53308947': dict(key='O', name='GRAVITY – Campus Founders', no='11', use='Campus Founders 创业与创新中心，钢框架错层，带绿化露台', levels=7, h=3.95, style='gravity', year=2025, gfa=10930, zone='Mitte'),
  'w443802901':dict(key='K', name='Parkhaus Mitte', no='Weipertstraße 51', use='停车楼，520 个车位', levels=7, h=2.9, style='parking', year=2016, gfa=14777, zone='Mitte'),
 
  # Campus sites outside the core

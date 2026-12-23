@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildCampus } from './campus.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { buildCampus, PBR } from './campus.js';
 
 const $ = id => document.getElementById(id);
 const ZONE = { Ost: '东区', Mitte: '中区', Nord: '北区', Extern: '核心区以外的校园建筑', Wohnen: '学生公寓' };
@@ -9,7 +10,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 async function start() {
   const res = await fetch('data/campus.json');
   if (!res.ok) throw new Error(`campus.json: HTTP ${res.status}`);
-  const campus = buildCampus(await res.json()), { buildings, mats } = campus;
+  const campus = buildCampus(await res.json()), { buildings, mats } = campus, wide0 = innerWidth > 700;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -26,7 +27,18 @@ async function start() {
   const [bx0, bx1, by0, by1] = campus.base, mid = new THREE.Vector3((bx0 + bx1)/2, 0, -(by0 + by1)/2);
   sun.target.position.copy(mid); scene.add(sun, sun.target, sky);
 
-  let dirty = true, fly = null, picked = null;
+  let picked = null;
+  // Reflections come from a physical sky that follows the time of day.
+  const pmrem = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene(), dome = new Sky(); let env = null;
+  dome.scale.setScalar(1000); Object.assign(dome.material.uniforms.turbidity, { value: 9 }); dome.material.uniforms.rayleigh.value = 0.45;
+  dome.material.uniforms.mieCoefficient.value = 0.004; dome.material.uniforms.mieDirectionalG.value = 0.75; skyScene.add(dome);
+  function updateSky(day) {
+    dome.material.uniforms.sunPosition.value.copy(sun.position).sub(mid).normalize();
+    const next = pmrem.fromScene(skyScene, 0.02, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear']) { mats[k].envMap = next.texture; mats[k].envMapIntensity = (k === 'steel' ? 0.4 : 0.26)*(0.06 + 0.94*day); }      // matt surfaces keep the plain sky light
+    env?.dispose(); env = next; if (picked) pick(picked);
+  }
+
+  let dirty = true, fly = null;
   const redraw = () => { dirty = true; };
   ctl.addEventListener('change', redraw);
   ctl.addEventListener('start', () => { fly = null; });
@@ -45,7 +57,7 @@ async function start() {
     if (alt > -0.12 && alt < 0.2) scene.background.lerp(new THREE.Color('#d98a66'), 0.45*(1 - Math.abs(alt - 0.04)/0.16));
     mats.lit.emissiveIntensity = 1.5*(1 - day);
     const m = Math.round(h*60); $('clock').value = `${String(Math.floor(m/60)).padStart(2, '0')}:${String(m%60).padStart(2, '0')}`;
-    renderer.shadowMap.needsUpdate = true; redraw();
+    updateSky(day); renderer.shadowMap.needsUpdate = true; redraw();
   }
   $('hour').oninput = e => setHour(+e.target.value);
 
@@ -90,7 +102,7 @@ async function start() {
     picked = key;
     for (const [k, m] of marks) for (const e of [m.row, m.tag]) e.setAttribute('aria-pressed', k === key);
     const b = key && buildings.get(key); describe(b); redraw(); if (!b) return;
-    b.group.children.forEach(m => { glow.set(m, m.material); if (m.material === mats.wall) { m.material = m.material.clone(); m.material.emissive.set('#c2410c'); m.material.emissiveIntensity = 0.32; } });
+    b.group.children.forEach(m => { glow.set(m, m.material); if (m.material !== mats.glass && m.material !== mats.lit) { m.material = m.material.clone(); m.material.emissive.set('#c2410c'); m.material.emissiveIntensity = 0.09; } });
     marks.get(key).row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (move) { const a = b.anchor, dir = (key === 'O' ? new THREE.Vector3(-0.3, 0, -1) : cam.position.clone().sub(ctl.target)).setY(0).normalize()   // O is hidden behind L from the south
         , d = 80 + b.height + b.radius;
@@ -107,9 +119,29 @@ async function start() {
   $('ctx').onchange = e => { campus.context.visible = e.target.checked; renderer.shadowMap.needsUpdate = true; redraw(); };
   $('lab').onchange = e => { $('labels').hidden = !e.target.checked; };
 
+  // --- level of detail: window frames, sills, sleepers, furniture only near the camera
+  const near = [];
+  campus.root.traverse(o => { if (o.userData.detail) { const g = o.isInstancedMesh ? o : o.geometry; g.computeBoundingBox(); near.push([o, g.boundingBox]); } });
+  const LOD = wide0 ? 330 : 200;
+  const lod = () => { for (const [o, box] of near) o.visible = box.distanceToPoint(cam.position) < LOD; };
+
+  // --- PBR textures: loaded after the first picture is on screen
+  async function textures() {
+    const man = await (await fetch('textures/manifest.json')).json(), load = new THREE.TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const get = async (name, map, size, srgb) => { const t = await load.loadAsync(`textures/web/${name}_${map}.webp`);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(1/size); t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; renderer.initTexture(t); return t; };
+    await Promise.all(PBR.map(async k => {
+      const { size } = man.materials[k], [diff, orm, nor] = await Promise.all([get(k, 'diff', size, true), get(k, 'orm', size), get(k, 'nor', size)]), m = mats[k];
+      m.map = diff; m.roughnessMap = m.metalnessMap = orm; m.normalMap = nor; m.roughness = m.metalness = 1; m.color.setScalar(1/man.base); m.needsUpdate = true;
+      for (const c of glow.values()) if (c === m) pick(picked);        // refresh the highlighted copy
+      redraw();
+    }));
+  }
+
   // --- draw only when something changed
+  let scale = Math.min(devicePixelRatio, 2), slow = 0;
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth/innerHeight;
+    renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth/innerHeight;
     // shift the picture so the panels do not cover the middle of the model
     const wide = innerWidth > 700; cam.setViewOffset(innerWidth, innerHeight, wide ? -145 : 0, wide ? 30 : -30, innerWidth, innerHeight);
     document.documentElement.style.setProperty('--barh', `${$('bar').offsetHeight}px`); redraw();
@@ -119,7 +151,7 @@ async function start() {
   function frame(dt) {
     if (fly) { fly.t = Math.min(1, fly.t + dt/1.1); const s = fly.t*fly.t*(3 - 2*fly.t);
       cam.position.lerpVectors(fly.p0, fly.p1, s); ctl.target.lerpVectors(fly.t0, fly.t1, s); if (fly.t === 1) fly = null; dirty = true; }
-    ctl.update(); if (!dirty) return; dirty = false; renderer.render(scene, cam);
+    ctl.update(); if (!dirty) return; dirty = false; lod(); renderer.render(scene, cam);
     for (const { tag, b } of marks.values()) { v.copy(b.anchor).project(cam);
       tag.style.visibility = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 ? 'visible' : 'hidden';
       tag.style.transform = `translate(${(v.x + 1)*innerWidth/2}px,${(1 - v.y)*innerHeight/2}px) translate(-50%,-50%)`; }
@@ -129,8 +161,13 @@ async function start() {
   if (cam.aspect < 1) cam.position.sub(ctl.target).multiplyScalar(1.55).add(ctl.target);
   ctl.update(); $('msg').remove();
   let last = performance.now();
-  const loop = now => { frame(Math.min(0.05, (now - last)/1000)); last = now; if (!window.__still) requestAnimationFrame(loop); };
+  const loop = now => {
+    const drew = dirty || fly; frame(Math.min(0.05, (now - last)/1000));
+    if (drew && now - last < 400 && document.visibilityState === 'visible') { slow = now - last > 30 ? slow + 1 : Math.max(0, slow - 1);      // lower the resolution if frames stay slow
+      if (slow > 24 && scale > 1) { scale = Math.max(1, scale - 0.25); slow = 0; resize(); } }
+    last = now; if (!window.__still) requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
-  window.__campus = { goto, frame, pick, setHour, VIEWS, redraw };
+  textures().catch(err => console.warn('Textures not loaded, showing plain colours.', err));
+  window.__campus = { goto, frame, pick, setHour, VIEWS, redraw, renderer, mats };
 }
 start().catch(err => { console.error(err); const m = $('msg'); if (m) m.textContent = '模型没有加载成功。请刷新页面，或换用支持 WebGL 的浏览器。'; });

@@ -8,5 +8,5 @@
     "export": "node tools/export_glb.mjs",
     "start": "python3 -m http.server 8000"
   },
-  "devDependencies": { "three": "0.180.0" }
+  "devDependencies": { "three": "0.180.0", "@gltf-transform/core": "4.5.1", "@gltf-transform/extensions": "4.5.1" }
 }
