@@ -19,7 +19,7 @@ CAMPUS = {
  'w130362357':dict(key='B', name='DHBW', no='4', use='巴符州双元制大学', levels=4, h=3.8, style='ost', year=2011, gfa=5963, zone='Ost'),
  'w130362412':dict(key='C', name='DHBW', no='5', use='巴符州双元制大学', levels=3, h=3.8, style='ost', year=2011, gfa=3324, zone='Ost'),
  'w192491951':dict(key='G', name='Parkhaus Ost', no='Dammstraße 1', use='停车楼，332 个车位', levels=3, h=3.0, style='parking', year=2011, gfa=8018, zone='Ost'),
- 'w317145745':dict(key='H', name='Aula', no='6', use='礼堂与活动中心', levels=3, h=4.4, style='aula', year=2015, gfa=4700, zone='Mitte'),
+ 'w317145745':dict(key='H', name='Aula', no='6', use='礼堂与活动中心', levels=3, h=5.0, style='aula', year=2015, gfa=4700, zone='Mitte'),
  'w317145744':dict(key='I', name='aim', no='7', use='创新教育与管理学院 aim', levels=4, h=3.9, style='aim', year=2015, gfa=6770, zone='Mitte'),
  'w443802898':dict(key='L', name='TUM', no='9', use='慕尼黑工业大学与 Dieter Schwarz 基金会，校园地标高楼', levels=10, h=3.8, style='tower10', year=2018, zone='Mitte'),
  'w53308944': dict(key='V', name='Josef-Schwarz-Schule', no='10', use='学校', levels=6, h=23/6, style='red', year=2012, gfa=3783, zone='Mitte', surveyed=True),

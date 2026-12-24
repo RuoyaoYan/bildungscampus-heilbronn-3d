@@ -55,13 +55,21 @@ export function bridge(kit, data) {
   const E = main.at(-1), W = main[0]; flat([[43.4,-118.7],[50.9,-118.5],[50.9,-114.15],[43.4,-114.6]], LOW + .012); railing(kit, [[47.2,LOW,118.6],[49,LOW,118.55],[50.8,LOW,118.5],[50.8,LOW,116.4],[50.8,LOW,114.2]]);
   lift(kit, [49.35, -112.7], [0, -1], LOW); flat([[7.3,-58.2],[10.1,-59.6],[13.05,-58.35],[14.0,-55.8],[9.6,-54.1]], LOW + .012); railing(kit, [[7.6,LOW,57.7],[9.6,LOW,54.2],[11.7,LOW,55],[13.6,LOW,55.7]]); lift(kit, [15.25, -56.9], [-.934, .356], LOW);
   stair(kit, E, [42.16, -144.4], LOW, .7); stair(kit, W, [-10.56, -52.51], LOW, 0);
-  for (const [c, d] of [[[45.3,-116.9], [1,0]], [[6.9,-58.9], [.36,.93]]]) for (const s of [-1, 1]) { const x = c[0] + d[0]*s*.95, y = c[1] + d[1]*s*.95; M.prism([[x-.2,y-.28],[x+.2,y-.28],[x+.2,y+.28],[x-.2,y+.28]], [], 0, LOW - .4, col('#5f6265')); }
+  const nav = { floors: [], walls: [], lifts: [{ name: '东侧电梯', low: [49.35, -115.3, .1], high: [49.35, -115.2, LOW] }, { name: '西侧电梯', low: [12.8, -56, .1], high: [12.6, -56, LOW] }] };
+  { const L = O(1.92), R = O(-1.92); for (let i = 0; i < n; i++) { const a = line[i], b = line[i+1], l2 = (b[0]-a[0])**2 + (b[1]-a[1])**2, h0 = H(i), h1 = H(i+1); nav.floors.push({ poly: [R[i], R[i+1], L[i+1], L[i]], z: (x, y) => h0 + (h1-h0)*Math.min(1, Math.max(0, ((x-a[0])*(b[0]-a[0]) + (y-a[1])*(b[1]-a[1]))/l2)) }); }
+    for (const poly of [[[43.4,-118.7],[50.8,-118.5],[50.8,-114.15],[43.4,-114.6]], [[7.3,-58.2],[10.1,-59.6],[13.05,-58.35],[13.9,-55.8],[9.6,-54.1]]]) nav.floors.push({ poly, z: () => LOW + .012 });
+    for (const [p, q, land] of [[E, [42.16, -144.4], .7], [W, [-10.56, -52.51], 0]]) { const T = len(p, q), u = [(q[0]-p[0])/T, (q[1]-p[1])/T], m = [u[1], -u[0]], c = (s, d) => [p[0] + u[0]*s + m[0]*d, p[1] + u[1]*s + m[1]*d], N = Math.round(LOW/.165), r = LOW/N, flat = land ? 1.6 : 0, g = (T - flat)/N, cut = land ? Math.round(N*land) : N, z = s => s < cut*g ? LOW - s/g*r : s < cut*g + flat ? LOW - cut*r : LOW - (s - flat)/g*r;
+      nav.floors.push({ poly: [c(-.8, -1.42), c(T + .1, -1.42), c(T + .1, 1.42), c(-.8, 1.42)], z: (x, y) => Math.max(.05, Math.min(LOW, z((x-p[0])*u[0] + (y-p[1])*u[1]))) }); for (const d of [-1.5, 1.5]) for (let s = 0; s < T; s += .7) { const y = z(s); nav.walls.push([c(s, d), c(Math.min(T, s + .7), d), y - 1, y + 1.4]); } }
+    for (const [x, y] of [[49.35, -112.7], [15.25, -56.9]]) nav.walls.push(...[[-1.4,-1.4],[1.4,-1.4],[1.4,1.4],[-1.4,1.4]].map(([a, b], i, all) => { const [c, d] = all[(i+1)%4]; return [[x+a, y+b], [x+c, y+d], 0, 14]; })); }
+  for (const [c, d] of [[[45.3,-116.9], [1,0]], [[6.9,-58.9], [.36,.93]]]) for (const s of [-1, 1]) { const x = c[0] + d[0]*s*.95, y = c[1] + d[1]*s*.95; M.prism([[x-.2,y-.28],[x+.2,y-.28],[x+.2,y+.28],[x-.2,y+.28]], [], 0, LOW - .4, col('#6d6762')); }
+  { const c = [45.3, -116.9]; block(local(M, { a: c, u: [1, 0], n: [0, -1] }), -.76, .76, 4.3, 5.9, -.24, .24, .006, col('#6d6762')); }      // plate that joins the eastern pair, after a photograph by the user
   // mast, five stays to the outer edge of the deck, two back stays, foundation
   const foot = [63.3, .5, 80.9], head = [55.7, 30.9, 76.6], edge = O(2.05), white = '#d5d8d9';
   kit.put('pylon', [white], span(foot, head), { far: 5000 });
   for (let k = 0; k < 5; k++) { const i = Math.round(n*(.3 + .105*k)), a = mixP(foot, head, .985 - .018*k), b = P(edge, i, .05); kit.put('rail', [.032, white], span(a, b), { near: 200, far: 5000 }); kit.put('rail', [.06, DARK], span(b, mixP(b, a, 1.3/Math.hypot(...a.map((v, j) => v-b[j])))), { far: 300 }); }
   for (const [x, y] of [[74, -76.8], [75.1, -83.4]]) { kit.put('rail', [.045, white], span(mixP(foot, head, .99), [x, .5, -y]), { near: 200, far: 5000 }); D.box({ a: [x, y], u: [1, 0], n: [0, -1] }, -.55, .55, 0, .75, -.55, .55, col('#aeaca7')); }
   const F = [[62.2,-80],[63.2,-82.2],[68.5,-81.9],[74.6,-84.3],[76,-83.6],[74.6,-80],[74.8,-76],[73.4,-75.8],[69,-79.4]]; D.prism(F, [], 0, .5, col('#b1afaa')); for (let k = 0; k < 26; k++) { const x = 66 + (k*3.7)%7.5, y = -80.4 - ((k*1.9)%2.4) + .6; kit.put('shrub', [k % 3], spot(x, y, .5, [Math.cos(k), Math.sin(k)], .28 + (k%4)*.06), { near: 40, far: 260 }); }
+  return nav;
 }
 
 export function street(kit, data) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildCampus, PBR } from './campus.js';
+import { makeWalk } from './walk.js';
 
 const $ = id => document.getElementById(id);
 const ZONE = { Ost: '东区', Mitte: '中区', Nord: '北区', Extern: '核心区以外的校园建筑', Wohnen: '学生公寓' };
@@ -38,17 +39,23 @@ async function start() {
   const [bx0, bx1, by0, by1] = campus.base, mid = new THREE.Vector3((bx0 + bx1)/2, 0, -(by0 + by1)/2);
   sun.target.position.copy(mid); scene.add(sun, sun.target, sky);
 
-  let picked = null;
+  const wideShadow = { left: -660, right: 660, top: 560, bottom: -560 }, sunDir = new THREE.Vector3(0, 1, 0);
+  function aimShadow(p) {      // the whole campus, or a sharp patch around the walking figure
+    const k = p ? 62 : 0; Object.assign(sun.shadow.camera, p ? { left: -k, right: k, top: k, bottom: -k } : wideShadow); sun.shadow.normalBias = p ? .035 : .25; sun.shadow.bias = p ? -.00012 : -.0004; spotAt = p; const c = p ? new THREE.Vector3(p[0], 0, -p[1]) : mid; sun.target.position.copy(c); sun.position.copy(sunDir).multiplyScalar(1200).add(c); sun.shadow.camera.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; redraw();
+  }
+  let picked = null, spotAt = null;
   // Reflections come from a physical sky that follows the time of day.
   const pmrem = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene(), dome = new Sky(); let env = null;
   dome.scale.setScalar(1000); Object.assign(dome.material.uniforms.turbidity, { value: 9 }); dome.material.uniforms.rayleigh.value = 0.45;
   dome.material.uniforms.mieCoefficient.value = 0.004; dome.material.uniforms.mieDirectionalG.value = 0.75; skyScene.add(dome);
   function updateSky(day) {
-    dome.material.uniforms.sunPosition.value.copy(sun.position).sub(mid).normalize();
-    const next = pmrem.fromScene(skyScene, 0.02, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane', 'frost', 'polished']) { mats[k].envMap = next.texture; mats[k].envMapIntensity = (k === 'steel' ? 0.4 : k === 'glass' || k === 'lit' ? 0.42 : 0.3)*(0.06 + 0.94*day); }      // matt surfaces keep the plain sky light
+    dome.material.uniforms.sunPosition.value.copy(sunDir);
+    const next = pmrem.fromScene(skyScene, 0.02, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane', 'frost', 'polished']) { mats[k].envMap = next.texture; mats[k].envMapIntensity = (k === 'steel' ? 0.4 : k === 'glass' || k === 'lit' ? 0.42 : 0.3)*(0.06 + 0.94*day); base[k] = mats[k].envMapIntensity; }      // matt surfaces keep the plain sky light
     env?.dispose(); env = next; if (picked) pick(picked);
   }
 
+  const base = { color: new THREE.Color(), ground: new THREE.Color(), power: 1 }, shiny = ['steel', 'polished', 'glass', 'lit']; let indoor = 0;
+  function roomLight(k, warm, tone) { if (k === indoor && k === 0) return; indoor = k; sky.color.copy(base.color); sky.groundColor.copy(base.ground); if (k) { sky.color.lerp(warm, k); sky.groundColor.lerp(tone, k); } sky.intensity = base.power*(1 - k) + 2.15*k; mats.plaster.emissiveIntensity = .2 - .12*k; for (const m of shiny) mats[m].envMapIntensity = base[m]*(1 - .62*k); }
   let dirty = true, fly = null;
   const redraw = () => { dirty = true; };
   ctl.addEventListener('change', redraw);
@@ -61,11 +68,11 @@ async function start() {
     const alt = Math.asin(Math.sin(lat)*Math.sin(dec) + Math.cos(lat)*Math.cos(dec)*Math.cos(ha));
     const e = -Math.cos(dec)*Math.sin(ha), n = Math.cos(lat)*Math.sin(dec) - Math.sin(lat)*Math.cos(dec)*Math.cos(ha);
     const day = THREE.MathUtils.smoothstep(alt, -0.1, 0.25), up = Math.max(alt, 0.07), k = Math.cos(up)/Math.hypot(e, n);
-    sun.position.set(e*k, Math.sin(up), -n*k).multiplyScalar(1200).add(mid);
+    sunDir.set(e*k, Math.sin(up), -n*k).normalize(); sun.position.copy(sunDir).multiplyScalar(1200).add(sun.target.position);
     sun.intensity = 3.4*THREE.MathUtils.smoothstep(alt, -0.02, 0.2); sun.color = mix('#ff9a55', '#fff3e0', THREE.MathUtils.smoothstep(alt, 0, 0.6));
-    sky.intensity = 1.5 + 0.1*day; sky.color = mix('#8496cc', '#eaf1fb', day); sky.groundColor = mix('#4a4658', '#8f8d84', day);
+    sky.intensity = 1.5 + 0.1*day; sky.color = mix('#8496cc', '#eaf1fb', day); sky.groundColor = mix('#4a4658', '#8f8d84', day); base.color.copy(sky.color); base.ground.copy(sky.groundColor); base.power = sky.intensity;
     const U = vault.material.uniforms, dusk = alt > -0.12 && alt < 0.24 ? 1 - Math.abs(alt - 0.05)/0.19 : 0; U.day.value = day; U.top.value.copy(mix('#0d1530', '#3f78bd', day)); U.low.value.copy(mix('#2a3350', '#c9dbea', day)).lerp(new THREE.Color('#eba77c'), .6*Math.max(0, dusk));
-    U.sunDir.value.copy(sun.position).sub(mid).normalize(); U.sunCol.value.copy(sun.color).multiplyScalar(THREE.MathUtils.smoothstep(alt, -0.02, 0.1)); scene.background = U.low.value.clone(); scene.fog.color.copy(U.low.value);
+    U.sunDir.value.copy(sunDir); U.sunCol.value.copy(sun.color).multiplyScalar(THREE.MathUtils.smoothstep(alt, -0.02, 0.1)); scene.background = U.low.value.clone(); scene.fog.color.copy(U.low.value);
     mats.lit.emissiveIntensity = 1.5*(1 - day);
     const m = Math.round(h*60); $('clock').value = `${String(Math.floor(m/60)).padStart(2, '0')}:${String(m%60).padStart(2, '0')}`;
     updateSky(day); renderer.shadowMap.needsUpdate = true; redraw();
@@ -127,7 +134,7 @@ async function start() {
   const ray = new THREE.Raycaster(); let down = null;
   renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', e => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+    if (walk.on || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2), cam);
     const hit = ray.intersectObject(campus.root, true).find(h => h.object.visible);
     pick(hit?.object.userData.key ?? null);
@@ -139,7 +146,8 @@ async function start() {
   const near = [];
   campus.root.traverse(o => { if (o.userData.detail) { const g = o.isInstancedMesh || o.isBatchedMesh ? o : o.geometry; g.computeBoundingBox(); near.push([o, g.boundingBox]); } });
   const LOD = wide0 ? 330 : 200;
-  const lod = () => { for (const [o, box] of near) { o.visible = box.distanceToPoint(cam.position) < (o.isBatchedMesh ? 1500 : LOD); if (o.visible) o.userData.lod?.(cam.position); } };
+  const middle = r => r.shell.reduce((s, p) => [s[0] + p[0]/r.shell.length, s[1] + p[1]/r.shell.length], [0, 0]), halls = campus.walk.rooms.filter(r => r.object).map(r => { const c = middle(r); return [r, c, Math.max(...r.shell.map(p => Math.hypot(p[0]-c[0], p[1]-c[1])))]; });
+  const lod = () => { for (const [r, c, R] of halls) r.object.visible = Math.hypot(cam.position.x - c[0], cam.position.z + c[1]) < R + 190; for (const [o, box] of near) { o.visible = box.distanceToPoint(cam.position) < (o.isBatchedMesh ? 1500 : LOD); if (o.visible) o.userData.lod?.(cam.position); } };
 
   // --- PBR textures: loaded after the first picture is on screen
   async function textures() {
@@ -160,12 +168,13 @@ async function start() {
   function resize() {
     renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth/innerHeight;
     // shift the picture so the panels do not cover the middle of the model
-    const wide = innerWidth > 700; cam.setViewOffset(innerWidth, innerHeight, wide ? -145 : 0, wide ? 30 : -30, innerWidth, innerHeight);
+    const wide = innerWidth > 700; if (walk.on) { cam.clearViewOffset(); cam.updateProjectionMatrix(); } else cam.setViewOffset(innerWidth, innerHeight, wide ? -145 : 0, wide ? 30 : -30, innerWidth, innerHeight);
     document.documentElement.style.setProperty('--barh', `${$('bar').offsetHeight}px`); redraw();
   }
   addEventListener('resize', resize);
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), seen = new THREE.Vector3(1e9, 0, 0); let skip = 0;
   function frame(dt) {
+    if (walk.on) { const lively = walk.update(dt); if (!lively && !dirty && ++skip % 4) return; dirty = false; if (cam.position.distanceTo(seen) > 1.5) { seen.copy(cam.position); lod(); } vault.position.copy(cam.position); renderer.render(scene, cam); return; }
     if (fly) { fly.t = Math.min(1, fly.t + dt/1.1); const s = fly.t*fly.t*(3 - 2*fly.t);
       cam.position.lerpVectors(fly.p0, fly.p1, s); ctl.target.lerpVectors(fly.t0, fly.t1, s); if (fly.t === 1) fly = null; dirty = true; }
     ctl.update(); const n = Math.min(5, Math.max(0.4, cam.position.distanceTo(ctl.target)*0.06)); if (Math.abs(n - cam.near) > 0.02) { cam.near = n; cam.updateProjectionMatrix(); dirty = true; }
@@ -174,18 +183,22 @@ async function start() {
       tag.style.visibility = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 ? 'visible' : 'hidden';
       tag.style.transform = `translate(${(v.x + 1)*innerWidth/2}px,${(1 - v.y)*innerHeight/2}px) translate(-50%,-50%)`; }
   }
+  const walk = makeWalk({ campus, scene, cam, ctl, canvas: renderer.domElement, light: roomLight, shadow: aimShadow, touch: matchMedia('(pointer:coarse)').matches, load: async () => (await fetch('data/student.json')).json() });
+  const enter = async place => { fly = null; pick(null); for (const b of document.querySelectorAll('.walkin')) b.disabled = true; try { await walk.start(place); mats.lit.emissiveIntensity ||= 0; resize(); seen.set(1e9, 0, 0); for (const b of $('places').children) b.setAttribute('aria-pressed', b.textContent === place); } finally { for (const b of document.querySelectorAll('.walkin')) b.disabled = false; } };
+  for (const name of walk.places) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { enter(name); b.blur(); }; $('places').append(b); }
+  $('walkin').onclick = () => enter('食堂门口'); $('leave').onclick = () => { walk.stop(); resize(); redraw(); };
   resize(); setHour(+$('hour').value); describe(null);
   cam.position.set(...VIEWS['全景'][0]); ctl.target.set(...VIEWS['全景'][1]);
   if (cam.aspect < 1) cam.position.sub(ctl.target).multiplyScalar(1.55).add(ctl.target);
   ctl.update(); $('msg').remove();
   let last = performance.now();
   const loop = now => {
-    const drew = dirty || fly; frame(Math.min(0.05, (now - last)/1000));
+    const drew = dirty || fly || walk.on; frame(Math.min(0.05, (now - last)/1000));
     if (drew && now - last < 400 && document.visibilityState === 'visible') { slow = now - last > 30 ? slow + 1 : Math.max(0, slow - 1);      // lower the resolution if frames stay slow
       if (slow > 24 && scale > 1) { scale = Math.max(1, scale - 0.25); slow = 0; resize(); } }
     last = now; if (!window.__still) requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   textures().catch(err => console.warn('Textures not loaded, showing plain colours.', err));
-  window.__campus = { goto, frame, pick, setHour, VIEWS, redraw, renderer, mats };
+  window.__campus = { goto, frame, pick, setHour, VIEWS, redraw, renderer, mats, walk, campus, enter, cam };
 }
 start().catch(err => { console.error(err); const m = $('msg'); if (m) m.textContent = '模型没有加载成功。请刷新页面，或换用支持 WebGL 的浏览器。'; });

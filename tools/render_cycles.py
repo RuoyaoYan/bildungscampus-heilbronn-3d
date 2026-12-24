@@ -26,12 +26,24 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'court':    ((-60.4, -2.6, 0.95), (-86, 1.2, 0.35), 22, 0, 0),
     'lift':     ((86, -146, 9.5), (45, -113, 6.0), 34, 0, 0),
     'entrance': ((-26.83, -69.84, 1.83), (-26.83+20*0.42101, -69.84+20*0.89272, 1.83+20*0.17631), 27.7, 0, 30),      # same place and lens as Kiliansmännle's photograph, solved from 25 points
+    'hall':     ((-29.6, -23.4, -2.2), (-41, -34.4, -1.9), 20, 0, 0),
+    'hall_lift': ((-37.5, -49.5, -2.35), (-45.5, -35.5, -1.2), 20, 0, 0),
+    'openspace': ((-91.4, 258.5, 1.55), (-78.5, 292, 2.6), 21, 0, 0),
     'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
+# Positions, headings (rad), focal lengths, lens shifts and formats of photographs by Roland Halbe, solved from the facades. For comparison.
+SHIFT = {
+    'halbe_ne': (1.50, -15.43, 1.65, -2.0970, 27.72, 0.0005, 0.2208, 0.7503),
+    'halbe_sw': (-56.30, -63.47, 1.56, 0.3697, 25.47, 0.0834, 0.1941, 0.7503),
+    'halbe_e': (-5.24, -44.68, 1.59, -1.1815, 24.73, -0.0847, 0.1253, 0.7503),
+    'halbe_well': (-10.18, -33.07, 1.47, -1.1845, 16.65, -0.0448, 0.0516, 0.7497),
+    'halbe_bridge': (8.24, -62.43, 10.43, -1.1893, 25.29, 0.0681, -0.0607, 0.7497),
+}
+for k, v in SHIFT.items(): SHOTS[k] = (v[:3], (v[0]+20*math.sin(v[3]), v[1]+20*math.cos(v[3]), v[2]), v[4], 0, 24 if v[2] < 3 else 0)
 ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
-EXPOSURE = {'lobby': 1.75, 'court': 1.0}
-SPRING = {'entrance'}      # taken in April: thin young leaves
-MORNING = {'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+EXPOSURE = {'hall': .75, 'hall_lift': .75, 'openspace': 1.0, 'lobby': 1.75, 'court': 1.0}
+SPRING = {'entrance', *SHIFT}      # taken in April: thin young leaves
+MORNING = {'hall': (200, 44), 'hall_lift': (200, 44), 'openspace': (150, 24), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
 MIST = {'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
         'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}
@@ -138,6 +150,9 @@ def clear(mat):                                             # thin balustrade gl
     geo, ior = node('NewGeometry'), node('MapRange'); ior.inputs['To Min'].default_value = 1.5; ior.inputs['To Max'].default_value = 1/1.5; link(geo.outputs['Backfacing'], ior.inputs[0]); link(ior.outputs[0], f.inputs[0])      # panes have two sides; the back must not turn into a mirror
     link(f.outputs[0], mix.inputs[0]); link(a.outputs[0], mix.inputs[1]); link(g.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
 
+def lamp(mat):                                              # lamps: shine, but the light in the rooms comes mainly from area lights
+    t, node, link = graph(mat); tint, em, out = node('VertexColor'), node('Emission'), node('OutputMaterial'); em.inputs[1].default_value = 3.2; link(tint.outputs[0], em.inputs[0]); link(em.outputs[0], out.inputs[0]); mat.cycles.emission_sampling = 'NONE'
+
 def frosted(mat):                                           # etched, slightly green glass: half see-through, half scattering
     t, node, link = graph(mat); tint, a, d, g, m1, m2, out = node('VertexColor'), node('BsdfTransparent'), node('BsdfTranslucent'), node('BsdfAnisotropic', Roughness=0.12), node('MixShader'), node('MixShader'), node('OutputMaterial')
     a.inputs[0].default_value = (.84, .92, .89, 1); link(tint.outputs[0], d.inputs[0]); m1.inputs[0].default_value = .38; m2.inputs[0].default_value = .08; link(a.outputs[0], m1.inputs[1]); link(d.outputs[0], m1.inputs[2]); link(m1.outputs[0], m2.inputs[1]); link(g.outputs[0], m2.inputs[2]); link(m2.outputs[0], out.inputs[0])
@@ -149,6 +164,8 @@ for m in bpy.data.materials:
     elif n in ('clear', 'pane'): clear(m)
     elif n == 'frost': frosted(m)
     elif n == 'polished': simple(m, 0.16, 0.9)
+    elif n == 'glow': lamp(m)
+    elif n == 'plaster': simple(m, 0.8)
     elif n == 'paint': simple(m, 0.42)
     elif n == 'water': simple(m, 0.04, 0.35)
     elif n in ('leaves', 'plants'): simple(m, 0.6, 1.9 if n == 'leaves' else 0.6, leaf=True)
@@ -233,6 +250,9 @@ def light(azimuth, elevation):
     az, el = math.radians(azimuth), math.radians(elevation); spin.inputs['Rotation'].default_value[2] = SUN_AT-(math.pi/2-az); w = min(1, max(0, (elevation-18)/30)); sun.data.color = (1, .84+.12*w, .66+.25*w); sun.data.energy = 4.2+1.2*w
     sun.rotation_euler = Vector((math.sin(az)*math.cos(el), math.cos(az)*math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
 
+def area(at, w, d, power, colour):
+    l = bpy.data.lights.new('Panel', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = w, d; l.energy = power; l.color = colour; o = bpy.data.objects.new('Panel', l); scene.collection.objects.link(o); o.location = at; o.visible_camera = o.visible_glossy = False; return o
+
 def lamps(name):
     """The foyer has large light panels; area lights stand in for them."""
     out = []
@@ -240,6 +260,12 @@ def lamps(name):
         for u, d in ((20.5, 3.2), (21.7, 5.4), (21.5, 7.6), (30, 3.8), (31.7, 6.6), (12, 6), (28, 12), (18, 14)):
             l = bpy.data.lights.new('Panel', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = 6, 1; l.energy = 300; l.color = (1, .95, .88); o = bpy.data.objects.new('Panel', l); scene.collection.objects.link(o)
             o.location = (-102.89+.92365*u+.38324*d, 17.24-.38324*u+.92365*d, 6.55); o.rotation_euler = (0, 0, -.393); o.visible_camera = o.visible_glossy = False; out.append(o)
+    if name.startswith('hall'):
+        for x, y, z, w in ((-46, -33, 1.2, 9), (-36, -29, 1.6, 7), (-31, -46, -.65, 9), (-24, -38, -.65, 8), (-45, -45, -.65, 6), (-52, -32, -.65, 6), (-22, -30, -.65, 6)): out.append(area((x, y, z), w, w, 42*w, (1, .87, .7)))
+    if name == 'openspace':
+        for s in range(6, 90, 7):
+            for d in (3.4, 20.2): out.append(area((-106.75+.3771*s+.9262*d, 250.2+.9262*s-.3771*d, 3.36), 5, 4, 120, (1, .95, .88)))
+            out.append(area((-106.75+.3771*s+.9262*11.8, 250.2+.9262*s-.3771*11.8, 10), 5, 5, 60, (.55, .4, 1)))
     return out
 
 def mist(name):
@@ -256,6 +282,7 @@ def blades(cam, radius):
     for x, y in zip(cam[0]+q*np.cos(a), cam[1]+q*np.sin(a)):
         hit = tree.ray_cast(Vector((x, y, 30)), Vector((0, 0, -1)))
         if hit[0]: pts.append(hit[0][:])
+    if not pts: return None
     p = np.array(pts, np.float32); n = len(p); a = r.random(n)*2*np.pi; d = np.linalg.norm(p[:, :2]-np.array(cam[:2]), axis=1)
     w = (0.0022+0.00022*d)*(0.7+0.6*r.random(n)); h = 0.035+0.04*r.random(n); lean = r.normal(0, 0.022, (n, 2)); s = np.stack([np.cos(a)*w, np.sin(a)*w, 0*w], 1)
     v = np.stack([p-s, p+s, p+np.column_stack([lean, h])], 1).reshape(-1, 3).astype(np.float32)
@@ -282,10 +309,11 @@ def shoot(path, depth, lift=0):
     scene.render.filepath = str(path); bpy.ops.render.render(write_still=True)
 
 import cv2
-for name in A.shots or SHOTS:
+for name in A.shots or [k for k in SHOTS if k not in SHIFT]:
     pos, target, lens, stop, grass = SHOTS[name]; light(*MORNING.get(name, (A.azimuth, A.sun))); cam.location = pos; aim = Vector(target)-Vector(pos); cam.rotation_euler = aim.to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens
+    cam.data.shift_x, cam.data.shift_y = SHIFT[name][5:7] if name in SHIFT else (0, 0)
     if name in ROLL: cam.rotation_euler = (cam.rotation_euler.to_matrix() @ Matrix.Rotation(ROLL[name][0], 3, 'Z')).to_euler()
-    scene.render.resolution_y = round(A.width*ROLL[name][1]) if name in ROLL else round(A.width*9/16)
+    scene.render.resolution_y = round(A.width*ROLL[name][1]) if name in ROLL else round(A.width*SHIFT[name][7]) if name in SHIFT else round(A.width*9/16)
     cam.data.dof.use_dof = stop > 0; cam.data.dof.focus_distance = aim.length; cam.data.dof.aperture_fstop = stop or 8
     swap = [o for o in bpy.data.objects if o.type == 'MESH' and o.data.name.startswith('Crown')] if name in SPRING else []; keep = [o.data for o in swap]; bare = {d: spring(40+i) for i, d in enumerate(dict.fromkeys(keep))}
     for o in swap: o.data = bare[o.data]

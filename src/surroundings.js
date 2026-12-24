@@ -39,7 +39,7 @@ function flags(kit) {
 function steps(kit) {               // two broad flights with a ramp that cuts through the lower one
   const e = STEPS, z = e.low, r = 0.163, C = kit.get('concrete'), G = local(kit.get('stone'), e), P = kit.get('paving'), dark = col('#8d8a86'), pale = col('#8d8b87'), b = z - 0.5, X = k => -1 + 18*(k-0.5)/5;
   for (let k = 1; k <= 5; k++) {
-    block(G, X(k), 21, b, z + k*r, -2, -(k-1)*0.4, .009, dark, 'bk'); block(G, -1, X(k), b, z + k*r, -6.4, -4.2 - (k-1)*0.4, .009, dark, 'bk');
+    block(G, X(k), 21, b, z + k*r, -2, -(k-1)*0.4, .009, dark, 'bk'); block(G, -1, X(k), b, z + k*r, -6.4, -4.2 - (k-1)*0.4, .009, dark, 'bk'); if (k < 5) block(G, X(k), X(k+1), b, z + k*r, -4.2 - k*0.4, -4.2, .009, dark, 'bk');
   }
   const q = (u, d, y) => at(e, u, d, y), h = 5*r;
   P.quad(q(-1, -4.2, z + .01), q(17, -4.2, z + h), q(17, -2, z + h), q(-1, -2, z + .01), [0,1,0], pale); for (const [d, g] of [[-2, 1], [-4.2, -1]]) C.quad(q(-1, d, b), q(17, d, b), q(17, d, z + h), q(-1, d, z + .01), [e.n[0]*g, 0, -e.n[1]*g], dark);      // cheeks of the ramp

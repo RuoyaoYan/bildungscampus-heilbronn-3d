@@ -12,13 +12,30 @@ python3 -m http.server 8000
 
 `model/bildungscampus-heilbronn.glb` 可以直接导入 Blender、Unity、Godot 等软件。
 
+## 走进校园
+
+点「走进校园」，操控一个背双肩包的学生在校园里走。
+
+- 电脑：W A S D 或方向键走路，Shift 跑，拖动鼠标转视角，滚轮调远近，E 坐电梯或坐下。手机：左侧摇杆走路，拖动画面转视角。
+- 能进去的地方：食堂地下大厅、OpenSpace、GRAVITY 大厅；还能走校园桥、入口台阶、行人隧道和草丘顶。门会自动打开。其他楼没有室内资料，进不去。
+- 可行走的地面、墙和电梯在 `src/nav.js`，操控和镜头在 `src/walk.js`，人物由 `tools/make_student.py` 生成，室内在 `src/interior.js`。
+
+| 食堂地下大厅 | OpenSpace |
+|---|---|
+| ![](render/hall.jpg) | ![](render/openspace.jpg) |
+
+| 室内 | 依据照片 | 估算的部分 |
+|---|---|---|
+| 食堂 | 入口平台、木楼梯、玻璃电梯、卵石形吊灯、白色细柱、绿红米灰色椅子、木地板、玻璃庭院（Roland Halbe，2020） | 层高 3.9 m、大厅范围、柱网、桌椅数量和摆法；取餐台与菜单屏是示意 |
+| OpenSpace | 铆接钢柱和灯带、二层平台与垂挂植物、白砖墙、吸音板、紫色顶光、沙发和圆桌、活动屏幕、橙色地贴（用户实拍） | 门的位置、柱距、平台宽度、家具摆法；照片以外的区域按同样做法延续 |
+
 ## 材质与渲染
 
 ![](render/gravity.jpg)
 
 **真实感（Cycles 渲染图）**：天空是 Poly Haven 的实拍 HDRI [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)（CC0，8K），玻璃反射的就是这片云；窗后是 `tools/rooms.osl` 算出的有进深的房间，桌子、屏幕、灯和门都是示意；墙面、铺地和草地叠加了大片色差、雨痕和墙角积灰。这三项只在渲染图里有，网页版没有。
 
-**PBR 贴图**：14 种材质（条砖、旧砖、混凝土、铺装、沥青、碎石、草、木、织物、旗面、石材、两种树皮、钢），每种有基础色、粗糙度、法线、高度四张图。UV 以米为单位，纹理按真实尺寸重复，例如砖墙贴图一张对应 2.01 m。
+**PBR 贴图**：14 种材质（条砖、旧砖、混凝土、铺装、沥青、碎石、草、木、织物、旗面、石材、两种树皮、钢），每种有基础色、粗糙度、法线、高度四张图。UV 以米为单位，纹理按真实尺寸重复，例如条砖贴图一张对应 3.02 m。
 
 - 11 种来自 [Poly Haven](https://polyhaven.com) 的扫描材质（CC0），真实尺寸从官方 API 读取：
 
@@ -70,9 +87,9 @@ python tools/render_cycles.py lift court flags lobby entrance steps flag_detail 
 npm run check     # 核对没有两份相同的网格数据
 ```
 
-当前结果：947 份网格，28,269 个副本；存储 60 万个三角面，显示 556 万个；几何数据 39.1 MB，不共享则为 327.0 MB。网页版按距离切换精细和简化两种形状。
+当前结果：977 份网格，29,435 个副本；存储 73 万个三角面，显示 587 万个；几何数据 48.7 MB，不共享则为 346.8 MB。网页版按距离切换精细和简化两种形状。
 
-GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网栏杆的夹层和绿色钢梁依据设计方照片，房间尺寸是从照片估读的，接待台后面的部分为示意。其他楼没有室内，窗帘是随机分布的。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
+GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网栏杆的夹层和绿色钢梁依据设计方照片，房间尺寸是从照片估读的，接待台后面的部分为示意。食堂和 OpenSpace 的室内见上文。其他楼没有室内，窗帘是随机分布的。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
 
 **网页性能**：窗框、窗台、枕木、家具、树叶只在镜头靠近时绘制；看不见的面已删除；贴图为 1K WebP，在首帧之后加载；帧率低时自动降低分辨率。网页版不用高度图，Cycles 才用。
 
@@ -124,7 +141,7 @@ npm run export    # campus.json → .glb
 | 建筑 | 依据照片确定的特征 | 仍是示意的部分 |
 |---|---|---|
 | O GRAVITY | 两层木框玻璃基座；三个绿灰色钢框架盒子与两个缩进露台层交替；西侧悬挑 | 每层错开的距离由照片目测；北面没有照片 |
-| L | 白砖；四面的长窗位置量自照片；底部两层高柱廊 | 总高 40 m 由照片比例推算；北面和西面底层；柱廊的柱数 |
+| L | 白砖；四面的长窗位置量自照片；底部两层高柱廊 | 总高 43 m 由照片反算；北面和西面底层；柱廊的柱数 |
 | M | 南面、东面的窗位和层高量自照片；东南角两层高玻璃厅；高起部分长 19.6 m | 西面、北面的窗位 |
 | N | 西面的窗位和层高量自照片；西北角玻璃厅；高起部分长 19 m | 东面、北面的窗位，南面中段 |
 | S、T | 浅色砖、落地大窗 | 窗的数量 |
@@ -133,7 +150,7 @@ npm run export    # campus.json → .glb
 | H、D | 砖墙、横向长窗 | 窗位；A、B、C 没有找到照片，按 D 处理 |
 | K | 横向金属百叶 | G 没有找到照片，按 K 处理 |
 | R | 双层玻璃幕墙 | 分格 |
-| 食堂 | 两座相对切开的草丘；切口边缘从东北端贴地升起、到西南端最高；弧形玻璃立面、金属檐带、玻璃栏板、蛋形下沉庭院和椭圆采光井 | 最高点 3.7 m 和 3.2 m、庭院与采光井的位置和大小按照片目测；地下餐厅室内没有建 |
+| 食堂 | 两座相对切开的草丘；切口边缘从东北端贴地升起、到西南端最高；弧形玻璃立面、金属檐带、玻璃栏板、蛋形下沉庭院和椭圆采光井 | 最高点 4.84 m 和 4.05 m，由五张 Roland Halbe 的照片反算；庭院的位置和大小按照片目测 |
 | iL | 白墙、连续阳台、退台顶层（依据建筑师效果图，不是实景照片） | 平面、层数 |
 | OS、HIP、E3、E38 | 没有核对到外观照片 | 整个立面 |
 
@@ -147,7 +164,7 @@ npm run export    # campus.json → .glb
 - iL：三栋新楼还没有画进 OSM，用这几个地址留下的旧轮廓代替，4 层是估算。
 - E38 按 2 层处理；E3 的地址点落在标为 Fügerstraße 1 的建筑内，按同一栋处理。
 - 遮阳伞、桌椅、灯杆、自行车架、屋顶设备、车道线都是示意；松树的位置依据照片目测。
-- 除南侧和西侧街面外，地形按平地处理；除 GRAVITY 底层的示意室内外，没有室内。F 楼（Hofkammer）没有建模，那里计划改建高楼。
+- 除南侧和西侧街面外，地形按平地处理；除食堂、OpenSpace 和 GRAVITY 底层外，没有室内。F 楼（Hofkammer）没有建模，那里计划改建高楼。
 
 ## 数据来源
 
@@ -162,6 +179,7 @@ npm run export    # campus.json → .glb
 - [Baumeister：Gravity](https://www.baumeister.de/neubau-bildungscampus-heilbronn/)
 - [MicroShade：Heilbronn Gravity](https://microshade.com/location/germany/)
 - [Wikimedia Commons：Bildungscampus Heilbronn 照片](https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search=Bildungscampus+Heilbronn)
+- [Roland Halbe：Mensa Bildungscampus Heilbronn](https://rolandhalbe.eu/invisible/mensa-bildungscampus-heilbronn-by-auer-weber/)（高度和室内对照，照片不收录）
 - [Dieter Schwarz Stiftung：GRAVITY 启用](https://www.dieter-schwarz-stiftung.de/aktuelles/campus-founders-gravity-eroeffnet-in-heilbronn-eine-neue-adresse-fuer-entrepreneurship-und-co-innovation-in-europa.html)
 - [wissensstadt.hn：Hofkammer 地块新高楼计划](https://www.wissensstadt.hn/backstage/heilbronn-plant-in-die-hoehe-neues-hochhaus-fuer-den-bildungscampus/)
 - Auer Weber 各楼项目页：[13 号 M 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-cooperative-state-university-bw.html)、[12 号 N 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-hochschule-hn-gebaeude-n.html)、[9 号 L 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-instituts-und-buerohochhaus.html)（立面尺寸量自这些照片，照片本身不收录）

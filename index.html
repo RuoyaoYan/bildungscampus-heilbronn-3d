@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bildungscampus Heilbronn 3D</title>
-<meta name="claude:search" content="Interactive 3D model of the Bildungscampus Heilbronn, with a Chinese interface. Covers the core campus, OpenSpace, the TUM sites on Etzelstrasse and Edisonstrasse, the hip tower and the i Live student flats. Orbit the campus, pick a building to see its number, storeys and use, jump between viewpoints and move the time of day to see sun, shadows and lit windows. Looks like an architectural site model with a dark red base.">
+<meta name="claude:search" content="Interactive 3D model of the Bildungscampus Heilbronn, with a Chinese interface. Covers the core campus, OpenSpace, the TUM sites on Etzelstrasse and Edisonstrasse, the hip tower and the i Live student flats. Orbit the campus or walk through it as a student, enter the underground canteen, OpenSpace and the GRAVITY lobby, pick a building to see its number, storeys and use, jump between viewpoints and move the time of day to see sun, shadows and lit windows. Looks like an architectural site model with a dark red base.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&display=swap">
 <style>
 :root{--clinker:#8c3b26;--ink:#2a211d;--paper:#fffdf9;--line:#e2d8cb;--soft:#6a5c53}
@@ -44,6 +44,21 @@ dt{color:var(--soft)}dd{margin:0}
 #credit{position:fixed;right:16px;top:16px;font-size:13px;background:#fffdf9d9;padding:3px 8px;border-radius:4px}
 #credit a{color:inherit}
 #msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;font-size:18px;pointer-events:none}
+#bar #walkin{background:var(--clinker);color:#fff;font-weight:700;padding:0 16px}#bar #walkin:hover{background:#742f1d}#walkin:disabled{opacity:.6}
+#walkbar{left:16px;top:16px;right:16px;display:none;flex-wrap:wrap;gap:2px;align-items:center;padding:6px 8px;width:fit-content;max-width:calc(100% - 32px)}
+#walkbar button{min-height:40px;padding:0 12px;border-radius:4px;font-size:15px}#walkbar button:hover{background:#f3ebe0}
+#places{display:flex;flex-wrap:wrap;gap:2px}#places button[aria-pressed=true]{color:var(--clinker);font-weight:700}
+#walkbar #leave{background:var(--ink);color:#fff;margin-left:6px}#walkbar #leave:hover{background:#463a34}
+#hint{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:none;font-size:14px;background:#fffdf9e6;padding:6px 14px;border-radius:4px;white-space:nowrap}
+#act{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);min-height:48px;padding:0 22px;border-radius:24px;background:var(--clinker);color:#fff;font-weight:700;box-shadow:0 2px 14px #2a211d66}#act[hidden]{display:none}
+#stick,#run{position:fixed;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#stick{left:22px;bottom:calc(26px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#fffdf966;border:2px solid #fffdf9b3}
+#stick i{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:#fffdf9e6;box-shadow:0 1px 6px #2a211d66}
+#run{right:26px;bottom:calc(52px + env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;background:#fffdf9cc;font-weight:700}#run[aria-pressed=true]{background:var(--clinker);color:#fff}
+#fade{position:fixed;inset:0;background:#14110f;opacity:0;pointer-events:none;transition:opacity .35s}#fade.on{opacity:1}
+.walking #side,.walking #bar,.walking #labels{display:none}.walking #walkbar{display:flex}.walking #hint{display:block}.walking #credit{top:auto;bottom:16px}
+@media(pointer:coarse){.walking #stick,.walking #run{display:block}.walking #hint{display:none}#act{bottom:190px}}
+@media(max-width:700px){#walkbar{left:8px;right:8px;top:8px;max-width:none;width:auto;flex-wrap:nowrap}#places{flex-wrap:nowrap;overflow-x:auto}#places button{flex:none}#walkbar #leave{flex:none}.walking #credit{bottom:4px;right:4px;font-size:11px}#hint{display:none!important}}
 @media(max-width:700px){
  #side{left:8px;right:8px;top:8px;width:auto;max-height:none}
  header{padding:10px 14px}h1{font-size:18px}header p{display:none}
@@ -63,11 +78,17 @@ dt{color:var(--soft)}dd{margin:0}
   <ul id="list"></ul>
 </section>
 <div id="bar" class="panel">
+  <button type="button" id="walkin" class="walkin">走进校园</button>
   <div class="set" id="views"></div>
   <label id="time">时间 <input id="hour" type="range" min="4" max="23" step="0.25" value="17"><output id="clock" for="hour"></output></label>
   <label><input id="ctx" type="checkbox" checked>周边建筑</label>
   <label><input id="lab" type="checkbox" checked>字母标签</label>
 </div>
+<div id="walkbar" class="panel"><div id="places"></div><button type="button" id="leave">退出步行</button></div>
+<div id="hint">W A S D 或方向键走路，按住 Shift 跑，拖动鼠标转视角，滚轮调远近</div>
+<button type="button" id="act" hidden></button>
+<div id="stick" aria-label="移动摇杆"><i></i></div><button type="button" id="run" aria-pressed="false">跑</button>
+<div id="fade"></div>
 <div id="credit">地图数据 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>
 <div id="msg">正在加载模型…</div>
 <script type="module" src="src/main.js"></script>
