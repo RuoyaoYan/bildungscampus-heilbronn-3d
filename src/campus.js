@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { COURT, drape, ground, toXY } from './terrain.js';
 import { FACADES, HEADS } from './facades.js';
+import { mensa, plan } from './mensa.js';
 import { surroundings } from './surroundings.js';
 import { bridge, resample, street } from './street.js';
 import { Library, block, local, place, span, spot } from './parts.js';
@@ -292,7 +293,7 @@ function furniture(kit, terrace, racks) {
     for (let k = 0; k < 4; k++) { const a = k*Math.PI/2 + .6 + i, r = .74 + .07*Math.sin(i*5 + k*3), b = a + Math.PI + .22*Math.sin(i*3 + k*7); kit.put('chair', [], spot(tx + r*Math.cos(a), ty + r*Math.sin(a), .05, [Math.cos(b), Math.sin(b)]), { near: 30, far: 160 }); }
   });
   for (let i = 0; i < 9; i++) kit.put('hoop', [], spot(...xy(racks, 3 + i*.95, 3), .05, racks.n), { far: 160 });
-  for (const [x, y] of [[12, 13], [17.5, 26], [23, 39], [-57, -20], [-66, -46], [-6, -30], [-48, -58]]) kit.put('lamp', [], spot(x, y, ground(x, y) + .045, [.92, -.39]), { far: 420 });
+  for (const [x, y] of [[12, 13], [17.5, 26], [23, 39], [-66, -46], [-6, -30], [-48, -58]]) kit.put('lamp', [], spot(x, y, ground(x, y) + .045, [.92, -.39]), { far: 420 });
   [[-20, -25.5, .2], [-19.6, -23, .1], [-19.8, -20.5, 0], [-20.4, -18, -.2]].forEach(([x, y, a], i) => kit.put('deck', [['#a8452f', '#efe6d6', '#5f7f86', '#d3a24c'][i]], spot(x, y, .045, [Math.cos(a), Math.sin(a)]), { far: 160 }));
   // bollards and signs beside the bridge stair, positions solved from Kiliansmännle's photograph
   for (const [x, y] of [[-13.11,-53.52],[-13.47,-54.61],[-14.61,-56.59],[-15.44,-58.2],[-16.13,-59.67],[-16.66,-61.01],[-17.32,-62.48],[-17.79,-63.85]]) kit.put('bollard', [], spot(x, y, .045), { far: 220 });
@@ -390,44 +391,23 @@ function dashes(line, on, off, f) {   // calls f(a, b) for each dash along a pol
     if (next < s + l) next = s + l; s += l; }
 }
 
-// The canteen roof: two lawns that rise towards each other and end in a glazed cut.
-function mound(kit, poly, h, other, eye) {
-  const c = centroid(poly), o = centroid(other), l = Math.hypot(o[0]-c[0], o[1]-c[1]), f = [(o[0]-c[0])/l, (o[1]-c[1])/l], G = kit.get('grass'), a = col('#8aa65a'), b = col('#a4bd70');
-  const dense = poly.flatMap((p, i) => [0, 1, 2].map(k => lerp(p, poly[(i+1) % poly.length], k/3))), along = p => (p[0]-c[0])*f[0] + (p[1]-c[1])*f[1], ext = Math.max(...dense.map(along));
-  const edge = dense.map(p => h*0.92*THREE.MathUtils.smoothstep(along(p)/ext, 0.25, 0.85)), crest = [c[0] + f[0]*ext*0.35, c[1] + f[1]*ext*0.35], N = 10;
-  const P = (i, k) => { const t = k/N, w = 0.5 - 0.5*Math.cos(Math.PI*t), p = lerp(dense[i], crest, t); return [p[0], 0.03 + edge[i]*(1 - w) + h*w, -p[1]]; };
-  const glass = kit.get('glass'), sheet = kit.get('clear'), rim = kit.get('concrete'), pale = col('#d8d5cd'), clear = col('#a9c0c2'), n = dense.length;
-  for (let i = 0; i < n; i++) { const j = (i+1) % n;
-    for (let k = 0; k < N; k++) G.quad(P(i, k), P(j, k), P(j, k+1), P(i, k+1), [0,1,0], a.clone().lerp(b, k/N));
-    const p = P(i, 0), q = P(j, 0), up = [dense[i][0]-c[0], 0, -(dense[i][1]-c[1])], low = (v, y) => [v[0], y, v[2]], g = v => Math.max(0, v[1] - 0.45);
-    if (Math.max(edge[i], edge[j]) > 0.05) { glass.quad(low(p, 0), low(q, 0), low(q, g(q)), low(p, g(p)), up, col('#4d6169')); rim.quad(low(p, g(p)), low(q, g(q)), low(q, q[1] + 0.12), low(p, p[1] + 0.12), up, pale);
-      for (const s of [1, -1]) sheet.quad(low(p, p[1] + 0.12), low(q, q[1] + 0.12), low(q, q[1] + 1.1), low(p, p[1] + 1.1), up.map(v => v*s), clear); } }
-  if (eye) well(kit, [c[0] + eye[0], c[1] + eye[1]], 4.6, 2.7, 0.5, h*0.72);
-}
-function well(kit, [x, y], rx, ry, ang, z) {          // oval light well: pale rim, dark glass, clear balustrade
-  const E = (k, r) => Array.from({ length: 28 }, (_, i) => { const t = i*Math.PI/14, a = rx*k*Math.cos(t), b = ry*k*Math.sin(t)*r; return [x + a*Math.cos(ang) - b*Math.sin(ang), y + a*Math.sin(ang) + b*Math.cos(ang)]; });
-  const out = E(1.06, 1), inn = E(0.98, 1); kit.get('concrete').prism(out, [], Math.max(0, z - 1.6), z + 0.25, col('#e3e0d8')); kit.get('glass').cap(inn, [], z + 0.27, col('#3f4d52'));
-  kit.get('clear').walls(out, z + 0.25, z + 1.25, col('#a9c0c2')); kit.get('clear').walls(out, z + 0.25, z + 1.25, col('#a9c0c2'), -1);
-  const e = { a: inn[0], u: [Math.cos(ang), Math.sin(ang)], len: 1, n: [Math.sin(ang), -Math.cos(ang)] }; kit.get('concrete').box({ ...e, a: [x - rx*0.95*Math.cos(ang), y - rx*0.95*Math.sin(ang)] }, 0, rx*1.9, z + 0.27, z + 0.45, -0.16, 0.16, col('#e3e0d8'));
-}
-
 export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   mats.mode = opt.mode; mats.shared = new Map(); const root = new THREE.Group(); root.name = 'Bildungscampus Heilbronn';
   const [X0, X1, Y0, Y1] = data.base, rnd = rng(74076);
 
   // ground, streets, tracks
   const gk = new Kit(), rk = new Kit(), slab = [[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]];
-  gk.get('concrete').walls(slab, -5, 0, col('#8c4a36')); gk.get('concrete').cap(slab, [], 0, col('#a29f98'));
+  gk.get('concrete').walls(slab, -5, 0, col('#8c4a36')); const canteen = plan(data.mounds), within = p => canteen.holes.filter(h => h.every(q => inPoly(...q, p))).map(h => h.slice().reverse()); gk.get('concrete').cap(slab, within(slab), 0, col('#a29f98'));
   let step = 0; const lift = () => (step = (step + 1) % 13)*0.0008;      // overlapping pieces never share a plane
-  for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat); g.prism(a.poly, [], 0, y, col(c)); }
+  for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat); g.walls(a.poly, 0, y, col(c)); g.cap(a.poly, within(a.poly), y, col(c)); }
   // the delivery road ends at the bollards; paths across the paved squares are not visible there, so only those across lawns are drawn
-  const lawns = data.areas.filter(a => ['grass', 'scrub'].includes(a.kind)).map(a => a.poly), squares = data.areas.filter(a => a.kind === 'campus').map(a => a.poly), shown = l => resample(l, 2).some(q => lawns.some(g => inPoly(...q, g)) || !squares.some(g => inPoly(...q, g)));
+  const lawns = data.areas.filter(a => ['grass', 'scrub'].includes(a.kind)).map(a => a.poly), squares = data.areas.filter(a => a.kind === 'campus').map(a => a.poly), shown = q => !(q[0] > -100 && q[0] < -38 && q[1] > -22 && q[1] < 45) && lawns.some(g => inPoly(...q, g)) || !squares.some(g => inPoly(...q, g)), runs = l => { const out = []; let r = []; for (const q of resample(l, 1)) if (shown(q)) r.push(q); else { if (r.length > 8) out.push(r); r = []; } if (r.length > 8) out.push(r); return out; };
   for (const r of data.roads) if (r.kind === 'road') {
     if (Math.hypot(r.line[0][0] + 23.81, r.line[0][1] + 62.41) < .1) r.line = [[-16.6, -64.98], ...r.line.slice(2)];
     gk.get('asphalt').ribbon(r.line, r.w, 0.082 + lift(), col('#7f7f80'), 0, 0.09);
     if (r.w >= 8) dashes(r.line, 3, 6, (a, b) => gk.get('concrete', true).ribbon([a, b], 0.14, 0.098, col('#efece4')));      // lane marking, schematic
   }
-  for (const r of data.roads) if (r.kind === 'path' && shown(r.line)) gk.get('paving').ribbon(r.line, r.w, 0.105 + lift(), col('#b0aeaa'), 0, 0.11);
+  for (const r of data.roads) if (r.kind === 'path') for (const l of r.line.every(shown) ? [r.line] : runs(r.line)) gk.get('paving').ribbon(l, r.w, 0.105 + lift(), col('#b0aeaa'), 0, 0.11);
   gk.get('grass').prism([[-12.21,-54.15],[-12.52,-56.19],[-12.69,-57.8],[-11.71,-58.06],[-9.48,-58.61],[-5.43,-56.04],[-9.18,-52.04]], [], 0, .115, col('#75894a')); gk.get('asphalt').cap([[-13.3,-54.4],[-17.5,-62.9],[-17.3,-67.2],[-2.84,-72],[6,-68],[-5.4,-56]], [], .066, col('#7f7f80'));      // small lawn and yard beside the bridge stair
   gk.get('grass').cap([[-150,-78],[-60,-152],[-36,-177],[-9,-203],[14,-217],[14,-245],[-9,-252],[-60,-219],[-98,-186],[-134,-146],[-152,-118],[-150,-112]].reverse(), [], 0.055, col('#75894a'));      // verges and central strip
   gk.get('paving').ribbon([-24, -9, 3, 14, 26].map(t => toXY(21, t)), 6.9, 0.118, col('#a19f9b'), 0, 0.1);      // slabs of the footpath under the bridge
@@ -445,7 +425,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
         D.quad([Q[i][0], .3, -Q[i][1]], [Q[i+1][0], .3, -Q[i+1][1]], [Q[i+1][0], .45, -Q[i+1][1]], [Q[i][0], .45, -Q[i][1]], [(L[i][0]-R[i][0])*k, 0, -(L[i][1]-R[i][1])*k], c);
     }
   }
-  { const [m1, m2] = [...data.mounds].sort((a, b) => b.h - a.h); mound(gk, m1.poly, m1.h, m2.poly, [-6, 0.5]); mound(gk, m2.poly, m2.h, m1.poly); well(gk, [-18.5, -31], 3.4, 1.7, -0.5, 0.05); }
+  const ck = new Kit(); mensa(ck, canteen); root.add(ck.group(mats, 'Mensa'));      // apart from the draped ground, which would lose the smooth shading
   data.benches.forEach(q => { gk.get('concrete').prism(scaled(q, 0.92), [], 0.06, 0.4, col('#a9a59d')); const W = gk.get('wood'), t = offset([...q, q[0], q[1]], -.012).slice(1, q.length + 1), top = [t.at(-1), ...t.slice(0, -1)], c = col('#c08a5a');      // seat with a chamfered rim
     W.walls(q, 0.4, 0.468, c); W.cap(q, [], 0.4, c, -1); W.cap(top, [], 0.48, c); q.forEach((a, i) => { const j = (i+1) % q.length, b = q[j]; W.quad([a[0], .468, -a[1]], [b[0], .468, -b[1]], [top[j][0], .48, -top[j][1]], [top[i][0], .48, -top[i][1]], [0,1,0], c); }); });
   gk.parts.forEach(drape);      // lower street level and underpass

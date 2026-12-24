@@ -15,6 +15,8 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'axis':     ((-13, -39, 2.2), (27, 62, 9.5), 30, 5.6, 0),
     'bridge':   ((21, -112, 7.5), (49, -38, 6.4), 32, 8, 0),
     'terrace':  ((-31.2, -10.4, 1.5), (-25.6, -9.6, 1.05), 40, 2.8, 0),
+    'mensa':    ((-9.5, -27, 13), (-44, -33, 0.6), 24, 0, 0),
+    'mensa_edge': ((-21.5, -35.2, 1.7), (-44, -44.6, 2.3), 24, 0, 22),
     'gravity':  ((-33, -31, 9), (-77, 15, 12.2), 27, 0, 0),
     'flags':    ((-171, -62.5, 1.0), (-137, -66.5, 3.4), 24, 0, 0),
     'steps':    ((-83, -130, -0.1), (-81, -102, 1.7), 24, 0, 0),
@@ -29,7 +31,7 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
 ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
 EXPOSURE = {'lobby': 1.1, 'court': 1.5}
 SPRING = {'entrance'}      # taken in April: thin young leaves
-MORNING = {'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+MORNING = {'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
 MIST = {'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
         'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}
@@ -200,8 +202,9 @@ def mist(name):
 
 def blades(cam, radius):
     """Real grass blades on the lawns close to the camera."""
-    src = next(o for o in bpy.data.objects if o.name.startswith('Gelände grass')); mw = src.matrix_world
-    tree = BVHTree.FromPolygons([mw @ v.co for v in src.data.vertices], [p.vertices[:] for p in src.data.polygons])
+    V, F = [], []
+    for src in [o for o in bpy.data.objects if o.name.startswith(('Gelände grass', 'Mensa grass'))]: b = len(V); V += [src.matrix_world @ v.co for v in src.data.vertices]; F += [[b+i for i in p.vertices] for p in src.data.polygons]
+    tree = BVHTree.FromPolygons(V, F)
     r = np.random.default_rng(3); n = 520000; q = radius*r.random(n)**0.62; a = r.random(n)*2*np.pi; pts = []
     for x, y in zip(cam[0]+q*np.cos(a), cam[1]+q*np.sin(a)):
         hit = tree.ray_cast(Vector((x, y, 30)), Vector((0, 0, -1)))

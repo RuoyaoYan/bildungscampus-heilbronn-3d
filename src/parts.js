@@ -9,7 +9,7 @@ const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]], cross = (a, b) => [a[1]
 export const hex = c => new THREE.Color(c);
 
 // Smooth face: every corner has its own normal.
-function smooth(m, P, N, T, c) {
+export function smooth(m, P, N, T, c) {
   const base = m.p.length/3, n = cross(sub(P[1], P[0]), sub(P[2], P[0])), a = n[0]*N[0][0]+n[1]*N[0][1]+n[2]*N[0][2], q = Math.hypot(...n) < 1e-10 ? cross(sub(P[2], P[0]), sub(P[3], P[0])) : n, flip = (Math.hypot(...n) < 1e-10 ? q[0]*N[0][0]+q[1]*N[0][1]+q[2]*N[0][2] : a) < 0;
   P.forEach((p, i) => { m.p.push(...p); m.n.push(...N[i]); m.t.push(...T[i]); m.c.push(c.r, c.g, c.b); });
   for (let k = 2; k < P.length; k++) m.i.push(base, base + (flip ? k : k-1), base + (flip ? k-1 : k));
