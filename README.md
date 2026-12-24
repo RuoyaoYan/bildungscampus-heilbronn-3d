@@ -2,7 +2,15 @@
 
 海尔布隆 Bildungscampus 的可交互 3D 模型：核心校区 16 栋建筑，加上 OpenSpace / 42 Heilbronn、TUM 在 Etzelstraße 38 和 Edisonstraße 3 的场地、hip-Turm、i Live 学生公寓，以及草丘下的食堂、校园桥、轨道、道路和周边街区，按真实尺寸（1 单位 = 1 米）建模。
 
-## 查看
+## 在线玩
+
+**[▶ 打开就能玩：走进 Bildungscampus Heilbronn](https://claude.ai/artifact/VRJuyFeT7HS7ucy9m4XzsQ)**
+
+[![食堂地下大厅](render/hall.jpg)](https://claude.ai/artifact/VRJuyFeT7HS7ucy9m4XzsQ)
+
+电脑和手机的浏览器都能打开，不用安装。点「走进校园」就可以操控学生到处走。
+
+## 本地查看
 
 ```bash
 python3 -m http.server 8000
