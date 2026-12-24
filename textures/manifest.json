@@ -2,52 +2,52 @@
  "base": 0.72,
  "materials": {
   "brick": {
-   "size": 2.0,
-   "height": 0.01135,
+   "size": 2.01,
+   "height": 0.012,
    "metal": 0,
-   "source": "procedural (tools/make_textures.py)"
+   "source": "https://polyhaven.com/a/brick_wall_09 (CC0)"
   },
   "concrete": {
-   "size": 3.0,
-   "height": 0.00454,
+   "size": 2.71,
+   "height": 0.006,
    "metal": 0,
-   "source": "procedural (tools/make_textures.py)"
+   "source": "https://polyhaven.com/a/concrete_wall_008 (CC0)"
   },
   "paving": {
-   "size": 2.4,
-   "height": 0.00591,
+   "size": 1.8,
+   "height": 0.008,
    "metal": 0,
-   "source": "procedural (tools/make_textures.py)"
+   "source": "https://polyhaven.com/a/concrete_pavement (CC0)"
   },
   "asphalt": {
-   "size": 2.0,
-   "height": 0.00645,
+   "size": 4.04,
+   "height": 0.006,
    "metal": 0,
-   "source": "procedural (tools/make_textures.py)"
+   "source": "https://polyhaven.com/a/asphalt_04 (CC0)"
   },
   "gravel": {
-   "size": 1.5,
-   "height": 0.03063,
+   "size": 2.0,
+   "height": 0.03,
    "metal": 0,
-   "source": "procedural (tools/make_textures.py)"
+   "source": "https://polyhaven.com/a/gravel_floor_02 (CC0)"
   },
   "grass": {
    "size": 2.0,
-   "height": 0.024,
+   "height": 0.04,
    "metal": 0,
-   "source": "procedural (tools/make_textures.py)"
+   "source": "https://polyhaven.com/a/leafy_grass (CC0)"
   },
   "wood": {
    "size": 1.2,
-   "height": 0.0064,
+   "height": 0.003,
    "metal": 0,
-   "source": "procedural (tools/make_textures.py)"
+   "source": "https://polyhaven.com/a/oak_wood_planks (CC0)"
   },
   "fabric": {
-   "size": 0.3,
-   "height": 0.0004,
+   "size": 0.2707,
+   "height": 0.0008,
    "metal": 0,
-   "source": "procedural (tools/make_textures.py)"
+   "source": "https://polyhaven.com/a/rough_linen (CC0)"
   },
   "steel": {
    "size": 1.0,

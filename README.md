@@ -16,20 +16,33 @@ python3 -m http.server 8000
 
 ![](render/gravity.jpg)
 
-**PBR 贴图**：9 种材质（砖、混凝土、铺装、沥青、碎石、草、木、织物、钢），每种有基础色、粗糙度、法线、高度四张图。UV 以米为单位，纹理按真实尺寸重复，例如砖为 240 × 71 mm、灰缝 10 mm。
+**PBR 贴图**：9 种材质（砖、混凝土、铺装、沥青、碎石、草、木、织物、钢），每种有基础色、粗糙度、法线、高度四张图。UV 以米为单位，纹理按真实尺寸重复，例如砖墙贴图一张对应 2.01 m。
 
-- 目前用的是 `tools/make_textures.py` 生成的 2K 程序化贴图，**还不是 Poly Haven 扫描贴图**：制作时的环境访问不了 Poly Haven。
-- 换成 Poly Haven（CC0），在能访问 `api.polyhaven.com` 和 `dl.polyhaven.org` 的电脑上运行：
+- 8 种来自 [Poly Haven](https://polyhaven.com) 的扫描材质（CC0），真实尺寸从官方 API 读取：
+
+| 用途 | 材质 | 实际尺寸 | 分辨率 |
+|---|---|---|---|
+| 砖墙 | [brick_wall_09](https://polyhaven.com/a/brick_wall_09) | 2.01 m | 4K |
+| 铺装 | [concrete_pavement](https://polyhaven.com/a/concrete_pavement) | 1.80 m | 4K |
+| 木材 | [oak_wood_planks](https://polyhaven.com/a/oak_wood_planks) | 1.20 m | 4K |
+| 混凝土 | [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008) | 2.71 m | 2K |
+| 沥青 | [asphalt_04](https://polyhaven.com/a/asphalt_04) | 4.04 m | 2K |
+| 碎石 | [gravel_floor_02](https://polyhaven.com/a/gravel_floor_02) | 2.00 m | 2K |
+| 草地 | [leafy_grass](https://polyhaven.com/a/leafy_grass) | 2.00 m | 2K |
+| 织物 | [rough_linen](https://polyhaven.com/a/rough_linen) | 0.27 m | 2K |
+
+- 钢材用 `tools/make_textures.py` 生成的贴图。
+- 基础色去掉了平均色和大块明暗，建筑颜色由 `src/campus.js` 的色调决定，贴图只提供纹理变化。
+- 高度图的起伏深度（`textures/materials.json` 里的 `height`）是估计值。
+- 2K/4K 原图不进仓库，重新获取：
 
 ```bash
 pip install numpy scipy opencv-python-headless
-python3 tools/make_textures.py          # 先生成全套；钢材没有对应的 Poly Haven 材质，一直用这一套
-python3 tools/fetch_polyhaven.py 2k     # 或 4k；选用的材质列在 textures/materials.json
+python3 tools/make_textures.py          # 钢材，以及离线时的备用贴图
+python3 tools/fetch_polyhaven.py        # 可加 2k、4k 或 8k 统一分辨率
 python3 tools/prepare_textures.py
 npm install && npm run export
 ```
-
-这条下载脚本还没有在真实网络上跑通过。
 
 **Cycles 渲染**（Blender 5，`pip install bpy`）：
 
@@ -103,6 +116,6 @@ npm run export    # campus.json → .glb
 - [wissensstadt.hn：Hofkammer 地块新高楼计划](https://www.wissensstadt.hn/backstage/heilbronn-plant-in-die-hoehe-neues-hochhaus-fuer-den-bildungscampus/)
 - [Auer Weber：Bildungscampus 总体规划](https://www.auer-weber.de/en/projects/details/bildungscampus-masterplan-und-staedtebau.html)
 
-照片只用来核对外观，仓库里没有收录任何照片，模型和贴图都是自己制作的。
+照片只用来核对外观，仓库里没有收录任何照片，模型是自己制作的，贴图来自 Poly Haven（CC0）和自制。
 
 这是非官方项目，与校区运营方无关。

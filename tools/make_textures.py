@@ -1,7 +1,7 @@
 """Generate tileable PBR source maps (diff, rough, nor_gl, disp) at true physical scale.
 
-These stand in for the Poly Haven scans named in textures/materials.json until
-tools/fetch_polyhaven.py can download them; both write to textures/src/<material>/.
+Steel uses this set. For the other materials it is the offline fallback:
+tools/fetch_polyhaven.py overwrites them with Poly Haven scans in textures/src/<material>/.
 Heights are modelled in metres, so the normal maps have physically correct slopes.
 Run: python3 tools/make_textures.py [resolution]     (numpy, scipy, opencv)
 """
