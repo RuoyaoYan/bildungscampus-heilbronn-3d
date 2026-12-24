@@ -47,12 +47,28 @@ npm install && npm run export
 **Cycles 渲染**（Blender 5，`pip install bpy`）：
 
 ```bash
-python tools/render_cycles.py gravity plaza gravity_w aerial axis terrace --samples 56 --width 1920
+python tools/render_cycles.py tunnel steps flags gravity plaza gravity_w aerial axis terrace --samples 56 --width 1920
 ```
 
 法线图与高度图（Bump）叠加；织物有绒毛和透光，钢材为各向异性金属，玻璃按菲涅尔反射。太阳高度角 26°，空气透视由深度图合成。
 
 **网页性能**：窗框、窗台、枕木、家具、树叶只在镜头靠近时绘制；看不见的面已删除；贴图为 1K WebP，在首帧之后加载；帧率低时自动降低分辨率。网页版不用高度图，Cycles 才用。
+
+## 校园外围
+
+| 行人隧道 | 入口台阶 | 西入口旗阵 |
+|---|---|---|
+| ![](render/tunnel.jpg) | ![](render/steps.jpg) | ![](render/flags.jpg) |
+
+| 部分 | 依据照片确定的特征 | 估算或简化的部分 |
+|---|---|---|
+| 行人隧道（Mannheimer Straße 铁路桥下，北侧步道） | 分缝的混凝土桥面、上宽下窄带凹槽的桥墩、比车道高的铺装步道、蓝底白字的 CAMPUS 指示墙 | 深度、净高、墩距；指示墙中段在照片里被桥墩挡住，文字排列是推测；灯是示意 |
+| 入口台阶（I、H 之间） | 两段宽台阶、斜穿的坡道、扶手、草地上的立体字、松树 | 级数、总高差约 2.1 m |
+| 西入口 | 草坡上一排 9 面竖旗、浅蓝色立体字 | 旗面留白，不复制机构标志；字体为自绘 |
+| 校园桥楼梯 | 混凝土梯段、竖向钢栏杆 | 级数 |
+| 地形 | Mannheimer Straße 和 Europaplatz 低于校园，铁路桥下最低 | 街面低约 2 m、桥下低约 5.4 m，都是目测，没有测绘数据 |
+
+街景拍摄于 2022 年 7 月，其余照片为 2021–2022 年。地形在 `src/terrain.js`，其他部分在 `src/surroundings.js`。
 
 ## 修改
 
@@ -97,7 +113,7 @@ npm run export    # campus.json → .glb
 - iL：三栋新楼还没有画进 OSM，用这几个地址留下的旧轮廓代替，4 层是估算。
 - E38 按 2 层处理；E3 的地址点落在标为 Fügerstraße 1 的建筑内，按同一栋处理。
 - 遮阳伞、桌椅、灯杆、自行车架、屋顶设备、车道线都是示意；松树的位置依据照片目测。
-- 地形按平地处理，没有室内。F 楼（Hofkammer）没有建模，那里计划改建高楼。
+- 除南侧和西侧街面外，地形按平地处理；没有室内。F 楼（Hofkammer）没有建模，那里计划改建高楼。
 
 ## 数据来源
 
@@ -119,3 +135,5 @@ npm run export    # campus.json → .glb
 照片只用来核对外观，仓库里没有收录任何照片，模型是自己制作的，贴图来自 Poly Haven（CC0）和自制。
 
 这是非官方项目，与校区运营方无关。
+- 校园外围照片（Wikimedia Commons，CC BY-SA 4.0，仅作参考，未收入仓库）：[西入口](https://commons.wikimedia.org/wiki/File:Bildungscampus_Heilbronn_Western_Entrance.jpg)、[Europaplatz](https://commons.wikimedia.org/wiki/File:Blick_auf_Bildungscampus_Heilbronn.jpg)、[旗阵](https://commons.wikimedia.org/wiki/File:Heilbronn_Enforcement_Trailer_2021-04-11_4.jpg)、[台阶](https://commons.wikimedia.org/wiki/File:Heilbronn_Bildungscampus_2021-04-11_1.jpg)、[桥梯](https://commons.wikimedia.org/wiki/File:Bildungscampus_Heilbronn_(4).jpg)、[航拍](https://commons.wikimedia.org/wiki/File:Lageplan_Bildungscampus.jpg)
+- 行人隧道：[Google 街景，2022 年 7 月](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=49.14727,9.21562&heading=85&pitch=0&fov=70)

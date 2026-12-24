@@ -19,7 +19,7 @@ async function start() {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(); scene.add(campus.root);
   const cam = new THREE.PerspectiveCamera(38, 1, 5, 4500);
   const ctl = new OrbitControls(cam, renderer.domElement);
-  Object.assign(ctl, { enableDamping: !calm, dampingFactor: 0.09, maxPolarAngle: 1.52, minDistance: 25, maxDistance: 1900 });
+  Object.assign(ctl, { enableDamping: !calm, dampingFactor: 0.09, maxPolarAngle: 1.52, minDistance: 5, maxDistance: 1900 });
 
   const sun = new THREE.DirectionalLight('#fff', 3), sky = new THREE.HemisphereLight('#fff', '#b79c80', 1);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.25;
@@ -73,6 +73,9 @@ async function start() {
     '核心校区': [[-335, 300, 430], [35, 0, 15]],
     '中央广场': [[-75, 38, 105], [-8, 8, -8]],
     '北区主轴': [[-16, 15, 42], [27, 8, -62]],
+    '西入口旗阵': [[-198, 5, 54], [-142, 3.2, 60]],
+    '入口台阶': [[-92, 3.4, 139], [-80, 0.6, 105]],
+    '行人隧道': [[-66.6, -2.3, 148.8], [-48, -2.7, 166.5]],
     '校园桥与东区': [[-55, 62, 215], [80, 0, 135]],
     '俯视': [[-40, 1640, -186], [-40, 0, -187]],
   };
@@ -151,7 +154,8 @@ async function start() {
   function frame(dt) {
     if (fly) { fly.t = Math.min(1, fly.t + dt/1.1); const s = fly.t*fly.t*(3 - 2*fly.t);
       cam.position.lerpVectors(fly.p0, fly.p1, s); ctl.target.lerpVectors(fly.t0, fly.t1, s); if (fly.t === 1) fly = null; dirty = true; }
-    ctl.update(); if (!dirty) return; dirty = false; lod(); renderer.render(scene, cam);
+    ctl.update(); const n = Math.min(5, Math.max(0.4, cam.position.distanceTo(ctl.target)*0.06)); if (Math.abs(n - cam.near) > 0.02) { cam.near = n; cam.updateProjectionMatrix(); dirty = true; }
+    if (!dirty) return; dirty = false; lod(); renderer.render(scene, cam);
     for (const { tag, b } of marks.values()) { v.copy(b.anchor).project(cam);
       tag.style.visibility = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 ? 'visible' : 'hidden';
       tag.style.transform = `translate(${(v.x + 1)*innerWidth/2}px,${(1 - v.y)*innerHeight/2}px) translate(-50%,-50%)`; }

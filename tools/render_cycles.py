@@ -17,6 +17,9 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'terrace':  ((-31.2, -10.4, 1.5), (-25.6, -9.6, 1.05), 40, 2.8, 0),
     'gravity':  ((-33, -31, 9), (-77, 15, 12.2), 27, 0, 0),
     'gravity_w': ((-119.5, -31, 1.8), (-93, 34, 16.5), 24, 0, 0),
+    'flags':    ((-187, -52, 1.6), (-139, -65, 3.4), 28, 8, 0),
+    'steps':    ((-91, -127.5, 0.55), (-79.8, -103, 1.35), 24, 8, 0),
+    'tunnel':   ((-68.5, -147.0, -2.55), (-49.5, -166.2, -2.95), 23, 0, 0),
     'aerial':   ((82, -190, 105), (-38, 4, 4), 31, 0, 0),
 }
 MORNING = {'gravity': (128, 24)}      # azimuth and height of the sun where the evening light would leave the subject in shade
@@ -87,8 +90,8 @@ for m in bpy.data.materials:
 
 # --- leaves for the planting along the tracks (instances of the crown the GLB already holds)
 crown = next(o for o in bpy.data.objects if o.type == 'MESH' and any(s.material and s.material.name.startswith('leaves') for s in o.material_slots))
-for i, (x, y, s) in enumerate(json.loads((ROOT/'model/scrub.json').read_text())):
-    o = bpy.data.objects.new('Scrub', crown.data); o.matrix_world = Matrix.LocRotScale(Vector((x, y, 0)), Euler((0, 0, i*2.4)), Vector((s, s, s))); scene.collection.objects.link(o)
+for i, (x, y, s, z) in enumerate(json.loads((ROOT/'model/scrub.json').read_text())):
+    o = bpy.data.objects.new('Scrub', crown.data); o.matrix_world = Matrix.LocRotScale(Vector((x, y, z)), Euler((0, 0, i*2.4)), Vector((s, s, s))); scene.collection.objects.link(o)
 
 # --- low, slanting sun and a clear evening sky
 sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); scene.collection.objects.link(sun)
@@ -99,7 +102,9 @@ sky.sky_type = 'MULTIPLE_SCATTERING'; sky.sun_disc = False
 bg.inputs[1].default_value = 0.085; wt.links.new(sky.outputs[0], bg.inputs[0]); wt.links.new(bg.outputs[0], wo.inputs[0])
 
 # --- land beyond the mapped base
-bpy.ops.mesh.primitive_plane_add(size=9000, location=(0, 0, -0.05)); far = bpy.context.object; m = bpy.data.materials.new('far'); far.data.materials.append(m)
+x0, x1, y0, y1 = json.loads((ROOT/'data/campus.json').read_text())['base']; R = 4500; me = bpy.data.meshes.new('Far')      # a frame around the base, which has streets below zero
+me.from_pydata([(-R, -R, -.05), (R, -R, -.05), (R, R, -.05), (-R, R, -.05), (x0, y0, -.05), (x1, y0, -.05), (x1, y1, -.05), (x0, y1, -.05)], [], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+far = bpy.data.objects.new('Far', me); scene.collection.objects.link(far); m = bpy.data.materials.new('far'); far.data.materials.append(m)
 t, node, link = graph(m); b, o = node('BsdfPrincipled', Roughness=0.95), node('OutputMaterial'); b.inputs['Base Color'].default_value = (0.30, 0.29, 0.20, 1); link(b.outputs[0], o.inputs[0])
 
 def light(azimuth, elevation):

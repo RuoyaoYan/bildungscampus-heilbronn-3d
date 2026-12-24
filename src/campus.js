@@ -2,6 +2,8 @@
 // Used by the viewer (browser) and by tools/export_glb.mjs (Node).
 // Data is x = east, y = north; the scene is X = east, Y = up, Z = south.
 import * as THREE from 'three';
+import { drape, ground, toXY } from './terrain.js';
+import { surroundings } from './surroundings.js';
 
 // Long horizontal windows. Each rule returns the openings of one storey as [from, to] fractions of the facade.
 const ribbon = {
@@ -37,7 +39,8 @@ const GROUND = {       // tint, height, material
   water: ['#5fa3b5', 0.3, 'water'], river: ['#6f9fae', 0.05, 'water'],
 };
 export const PBR = ['brick', 'concrete', 'paving', 'asphalt', 'gravel', 'grass', 'wood', 'fabric', 'steel'];
-const PINES = [[41, 82, 14], [45.5, 86, 15.5], [43.5, 78, 13], [-63, -47, 13], [-60.5, -52, 14.5], [-66, -55, 12.5]];      // on the planted island by the library and west of the canteen
+const PINES = [[41, 82, 14], [45.5, 86, 15.5], [43.5, 78, 13], [-63, -47, 13], [-60.5, -52, 14.5], [-66, -55, 12.5],
+  [-75.6, -97.5, 13.5], [-71.5, -92, 15], [-84.8, -95.5, 12]];      // by the library, west of the canteen, above the steps
 const PAVING_ANGLE = -0.39;    // the slabs follow the campus grid, not north
 const FRAME = '#3d4043', STEEL = '#8b8f92';
 
@@ -123,8 +126,8 @@ class Kit {                     // one Mesher per material; `detail` parts are o
     return g;
   }
 }
-const at = (e, u, d, y) => [e.a[0] + e.u[0]*u + e.n[0]*d, y, -(e.a[1] + e.u[1]*u + e.n[1]*d)];
-function edges(poly) {
+export const at = (e, u, d, y) => [e.a[0] + e.u[0]*u + e.n[0]*d, y, -(e.a[1] + e.u[1]*u + e.n[1]*d)];
+export function edges(poly) {
   return poly.map((a, i) => { const b = poly[(i+1) % poly.length], len = Math.hypot(b[0]-a[0], b[1]-a[1]);
     const u = [(b[0]-a[0])/len, (b[1]-a[1])/len]; return { a, b, len, u, n: [u[1], -u[0]] }; }).filter(e => e.len > 0.005);
 }
@@ -219,7 +222,8 @@ function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open
     }
   }
 }
-const col = c => new THREE.Color(c);
+export const triangulate = (poly, holes) => { const v = r => r.map(q => new THREE.Vector2(q[0], q[1])); return THREE.ShapeUtils.triangulateShape(v(poly), holes.map(v)); };
+export const col = c => new THREE.Color(c);
 const rect = (x, y, l, w, u) => [[-l/2, -w/2], [l/2, -w/2], [l/2, w/2], [-l/2, w/2]].map(([a, b]) => [x + a*u[0] - b*u[1], y + a*u[1] + b*u[0]]);
 
 // Street furniture. Positions are schematic; the terrace belongs to the cafeteria on the ground floor of M.
@@ -306,11 +310,22 @@ function gable(m, poly, y, rise) {   // clay red, same bricks as the walls
   m.tri(a, g, r0, [-e.u[0], 0, e.u[1]], c); m.tri(b, h, r1, [e.u[0], 0, -e.u[1]], c);
 }
 
-function handrail(m, p, q, a, b) {   // steel rail on posts every 1.5 m
+export function handrail(m, p, q, a, b) {   // steel rail on posts every 1.5 m
   const l = Math.hypot(q[0]-p[0], q[1]-p[1]); if (l < 0.05) return;
   const e = { a: p, u: [(q[0]-p[0])/l, (q[1]-p[1])/l], len: l }; e.n = [e.u[1], -e.u[0]]; const c = col(STEEL), P = (u, d, y) => at(e, u, d, y + a + (b - a)*u/l);
   for (const [d0, y0, d1, y1, n] of [[-.03,1.21,.03,1.21,[0,1,0]], [-.03,1.15,-.03,1.21,[-e.n[0],0,e.n[1]]], [.03,1.15,.03,1.21,[e.n[0],0,-e.n[1]]]]) m.quad(P(0,d0,y0), P(l,d0,y0), P(l,d1,y1), P(0,d1,y1), n, c);
   for (let u = 0; u < l; u += 1.5) { const h = a + (b - a)*u/l; m.box(e, u, u + .05, h, h + 1.16, -.03, .03, c, 'tu'); }
+}
+// Straight outdoor stair, 4 m wide: concrete treads and soffit, upright steel bars.
+function stairs(kit, p, q, h, tint) {
+  const len = Math.hypot(q[0]-p[0], q[1]-p[1]), u = [(q[0]-p[0])/len, (q[1]-p[1])/len], e = { a: p, u, n: [u[1], -u[0]], len }, C = kit.get('concrete'), S = kit.get('steel', true), n = Math.round(h/0.163), g = len/n, r = h/n, steel = col(STEEL), P = (v, d, y) => at(e, v, d, y), line = v => h*(1 - v/len);
+  for (let i = 0; i < n; i++) C.box(e, i*g, (i+1)*g, Math.max(0, h - (i+1)*r - 0.17), h - (i+1)*r + 0.1, -1.85, 1.85, i % 2 ? tint : tint.clone().multiplyScalar(0.94), 'iol');
+  C.quad(P(0, -2, h - .5), P(len, -2, 0), P(len, 2, 0), P(0, 2, h - .5), [0,-1,0], tint);
+  for (const k of [-1, 1]) { const a = k > 0 ? 1.85 : -2, b = a + 0.15, N = [e.n[0], 0, -e.n[1]];
+    for (const [d, m] of [[a, -1], [b, 1]]) C.quad(P(0, d, h - .5), P(len, d, 0), P(len, d, .22), P(0, d, h + .22), N.map(v => v*m), tint);
+    C.quad(P(0, a, h + .22), P(len, a, .22), P(len, b, .22), P(0, b, h + .22), [0,1,0], tint);
+    for (let v = 0.1; v < len; v += 0.14) S.box(e, v, v + .016, line(v) + .2, line(v) + 1.12, k*1.92 - .008, k*1.92 + .008, steel, 'tu');
+    const w = d => [p[0] + e.n[0]*d, p[1] + e.n[1]*d], z = d => [q[0] + e.n[0]*d, q[1] + e.n[1]*d]; handrail(S, w(k*1.92), z(k*1.92), h, 0); }
 }
 function dashes(line, on, off, f) {   // calls f(a, b) for each dash along a polyline
   let next = 0, s = 0;
@@ -354,6 +369,7 @@ function foliage(n, rnd) {
 }
 
 function tree(m, x, y, s, rnd, pine, inner = 1) {
+  const from = m.p.length, z = ground(x, y);
   const trunk = new THREE.Color('#6d5644'), leaf = new THREE.Color(pine ? '#4f6f4a' : ['#7f9a4d', '#90a857', '#6f8d49'][Math.floor(rnd()*3)]);
   const ring = (r, h, n = 6) => Array.from({ length: n }, (_, i) => [x + r*Math.cos(i*2*Math.PI/n), h, -y + r*Math.sin(i*2*Math.PI/n)]);
   const loft = (A, B, col) => A.forEach((p, i) => { const j = (i+1) % A.length, mid = [(p[0]+A[j][0])/2 - x, 0.2, (p[2]+A[j][2])/2 + y];
@@ -362,6 +378,7 @@ function tree(m, x, y, s, rnd, pine, inner = 1) {
   const prof = pine ? [[0.2,1.6],[1.7,2],[1.1,4],[1.3,4.2],[0.6,6.2],[0.05,8]] : [[0.3,1.9],[1.7,2.6],[2.1,3.9],[1.6,5.2],[0.6,6]];
   for (let i = 0; i + 1 < prof.length; i++) loft(ring(prof[i][0]*s*inner, prof[i][1]*s, 7), ring(prof[i+1][0]*s*inner, prof[i+1][1]*s, 7), leaf.clone().multiplyScalar(0.86 + i*0.06));
   const t = prof.at(-1), R = ring(t[0]*s*inner, t[1]*s, 7); R.forEach((p, i) => m.tri(p, R[(i+1)%7], [x, t[1]*s+0.1, -y], [0,1,0], leaf));
+  for (let k = from + 1; k < m.p.length; k += 3) m.p[k] += z;      // stand on the terrain
 }
 
 export function buildCampus(data, mats = makeMaterials(), opt = {}) {
@@ -369,7 +386,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   const [X0, X1, Y0, Y1] = data.base, rnd = rng(74076);
 
   // ground, streets, tracks
-  const gk = new Kit(), slab = [[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]];
+  const gk = new Kit(), rk = new Kit(), slab = [[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]];
   gk.get('concrete').walls(slab, -5, 0, col('#8c4a36')); gk.get('concrete').cap(slab, [], 0, col('#d6cdbf'));
   let step = 0; const lift = () => (step = (step + 1) % 13)*0.0008;      // overlapping pieces never share a plane
   for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat); g.prism(a.poly, [], 0, y, col(c)); }
@@ -378,26 +395,31 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     if (r.w >= 8) dashes(r.line, 3, 6, (a, b) => gk.get('concrete', true).ribbon([a, b], 0.14, 0.098, col('#efece4')));      // lane marking, schematic
   }
   for (const r of data.roads) if (r.kind === 'path') gk.get('paving').ribbon(r.line, r.w, 0.105 + lift(), col('#ddd5c8'), 0, 0.11);
+  gk.get('grass').cap([[-150,-78],[-60,-152],[-36,-177],[-9,-203],[14,-217],[14,-245],[-9,-252],[-60,-219],[-98,-186],[-134,-146],[-152,-118],[-150,-112]].reverse(), [], 0.055, col('#8fa65f'));      // verges and central strip
+  gk.get('paving').ribbon([-24, -9, 3, 14, 26].map(t => toXY(21, t)), 6.9, 0.118, col('#cfc9be'), 0, 0.1);      // slabs of the footpath under the bridge
+  for (const p of [[[-131.6,-86.4],[-97.2,-119.3],[-95.2,-113.1],[-89,-97.6],[-91.2,-99.2],[-126.8,-84.6]], [[-73.6,-121.3],[-77.5,-131],[-61,-147.5],[-24.5,-114.2],[-65.4,-96.6]], [[25.2,-10.2],[25.2,-24],[36,-24],[44,-10.2]].map(q => toXY(...q)), [[25.2,13.7],[44,13.7],[36,28],[25.2,28]].map(q => toXY(...q))]) gk.get('grass').cap(p.slice().reverse(), [], 0.07, col('#8fa65f'));      // grass banks beside the steps
+  rk.get('gravel').ribbon([toXY(-44, 1.75), toXY(38, 1.75)], 18.5, 0.15, col('#a59a8c'), 0, 0.15);      // ballast on the bridge
   const near = p => Math.hypot(p[0], p[1] + 60) < 240;
   for (const r of data.rails) {
-    if (r.kind === 'rail') { gk.get('gravel').ribbon(r.line, 3, 0.23 + lift(), col('#8d8175'), 0, 0.23);
+    if (r.kind === 'rail') { rk.get('gravel').ribbon(r.line, 3, 0.23 + lift(), col('#8d8175'), 0, 0.23);
       dashes(r.line, 0.26, 0.39, (a, b) => { if (near(a)) { const m = [(a[0]+b[0])/2, (a[1]+b[1])/2], l = Math.hypot(b[0]-a[0], b[1]-a[1]) || 1;      // concrete sleepers, 65 cm apart
-        gk.get('concrete', true).prism(rect(...m, 0.26, 2.6, [(b[0]-a[0])/l, (b[1]-a[1])/l]), [], 0.24, 0.31, col('#b3aca1')); } }); }
+        rk.get('concrete', true).prism(rect(...m, 0.26, 2.6, [(b[0]-a[0])/l, (b[1]-a[1])/l]), [], 0.24, 0.31, col('#b3aca1')); } }); }
     for (const s of [-0.7525, 0.7525]) {                 // standard gauge: 1435 mm between the rail heads
-      gk.get('steel').ribbon(r.line, 0.07, 0.45, col('#a8a39d'), s);
-      const D = gk.get('steel', true), L = offset(r.line, s + 0.035), R = offset(r.line, s - 0.035), c = col('#6d4f3f');
+      rk.get('steel').ribbon(r.line, 0.07, 0.45, col('#a8a39d'), s);
+      const D = rk.get('steel', true), L = offset(r.line, s + 0.035), R = offset(r.line, s - 0.035), c = col('#6d4f3f');
       for (let i = 0; i + 1 < L.length; i++) if (near(L[i])) for (const [Q, k] of [[L, 1], [R, -1]])
         D.quad([Q[i][0], .3, -Q[i][1]], [Q[i+1][0], .3, -Q[i+1][1]], [Q[i+1][0], .45, -Q[i+1][1]], [Q[i][0], .45, -Q[i][1]], [(L[i][0]-R[i][0])*k, 0, -(L[i][1]-R[i][1])*k], c);
     }
   }
   { const [m1, m2] = [...data.mounds].sort((a, b) => b.h - a.h); mound(gk, m1.poly, m1.h, m2.poly, [-6, 0.5]); mound(gk, m2.poly, m2.h, m1.poly); well(gk, [-18.5, -31], 3.4, 1.7, -0.5, 0.05); }
   data.benches.forEach(q => { gk.get('concrete').prism(scaled(q, 0.92), [], 0.06, 0.4, col('#a9a59d')); gk.get('wood').prism(q, [], 0.4, 0.48, col('#c08a5a')); gk.get('wood').cap(q, [], 0.4, col('#c08a5a'), -1); });
-  root.add(gk.group(mats, 'Gelände'));
+  gk.parts.forEach(drape);      // lower street level and underpass
+  root.add(gk.group(mats, 'Gelände'), rk.group(mats, 'Gleise'));
 
   // surrounding city, plain volumes
   const cx = new Mesher(), pale = col('#e4ddd1'), roofC = col('#d2c8ba');
   for (const b of data.context) {
-    cx.prism(b.poly, [], 0, b.h, pale, roofC);
+    const low = Math.min(...b.poly.map(p => ground(...p))); cx.prism(b.poly, [], low, b.h + low, pale, roofC);
     if (b.roof && b.poly.length <= 8) { const s = scaled(b.poly, 0.4);
       edges(b.poly).length === b.poly.length && b.poly.forEach((p, i) => { const j = (i+1) % b.poly.length;
         cx.quad([p[0],b.h,-p[1]], [b.poly[j][0],b.h,-b.poly[j][1]], [s[j][0],b.h+b.roof,-s[j][1]], [s[i][0],b.h+b.roof,-s[i][1]], [0,1,0], roofC); });
@@ -451,7 +473,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     if (b.kind === 'footway') { strip(b.line, b.line === main ? 4.5 : 3, () => H); continue; }
     const dist = p => Math.min(...main.map(q => Math.hypot(p[0]-q[0], p[1]-q[1])));
     let [s, e] = [b.line[0], b.line.at(-1)]; if (dist(s) > dist(e)) [s, e] = [e, s];
-    const n = 24, pts = Array.from({ length: n+1 }, (_, i) => lerp(s, e, i/n)); strip(pts, 4, i => H*(1 - i/n) + 0.2);
+    stairs(bk, s, e, H, deck);
   }
   for (const i of [1, 5, 9, 12]) { const p = main[Math.min(i, main.length-1)];
     br.wall.prism([[-.4,-.4],[.4,-.4],[.4,.4],[-.4,.4]].map(q => [p[0]+q[0], p[1]+q[1]]), [], 0, H - 0.55, col('#bdb7ac')); }
@@ -462,10 +484,12 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   const fk = new Kit(), M = data.buildings.find(b => b.key === 'M'), L = data.buildings.find(b => b.key === 'L');
   const pickEdge = (b, f) => edges(b.poly).filter(e => e.len > 15).sort((p, q) => f(q.n) - f(p.n))[0];
   furniture(fk, pickEdge(M, n => -n[1]), pickEdge(L, n => n[0])); root.add(fk.group(mats, 'Ausstattung'));
+  const ek = new Kit(); surroundings(ek, data); root.add(ek.group(mats, 'Umfeld'));
 
   // mapped trees, plus loose planting inside mapped scrub areas
   const t = new Mesher(), scrub = [];
-  const white = col('#ffffff'), crowns = data.trees.filter(p => !PINES.some(q => Math.hypot(p[0]-q[0], p[1]-q[1]) < 3)).map(p => { const s = 1.05 + rnd()*0.5; tree(t, p[0], p[1], s, rnd, false, opt.core || 0.5); return [p, s, rnd()*6.28]; });
+  const white = col('#ffffff'), crowns = data.trees.filter(p => !PINES.some(q => Math.hypot(p[0]-q[0], p[1]-q[1]) < 3)).map(p => { const s = 1.05 + rnd()*0.5; tree(t, p[0], p[1], s, rnd, false, opt.core || 0.5); return [p, s, rnd()*6.28, ground(...p)]; });
+  for (const [a, b] of [[15.5, -14.5], [15.5, 18.5], [0, -14], [0, 18], [-13, 17.5]]) { const p = toXY(a, b), k = 0.62 + rnd()*0.12; tree(t, ...p, k, rnd, false, opt.core || 0.5); crowns.push([p, k*0.95, rnd()*6.28, ground(...p) - 0.8]); }      // evergreens at both ends of the piers
   for (const [x, y, h] of PINES) {                         // Scots pines: bare trunk, flat crowns at the top
     t.tube(x, y, 0.24, 0.1, 0, h, col('#8c6248'), 8, false);
     for (let k = 0; k < 7; k++) { const a = rnd()*6.28, r = k ? 0.6 + rnd()*1.5 : 0, s = 0.42 + rnd()*0.22; crowns.push([[x + r*Math.cos(a), y + r*Math.sin(a)], [s, s*0.55, s], a, h*(0.68 + 0.05*k) - 4.1*s*0.55]);
@@ -477,7 +501,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   leaves.name = 'Laub'; leaves.receiveShadow = true; leaves.userData.detail = true; root.add(leaves);
   for (const a of data.areas) if (a.kind === 'scrub') {
     const xs = a.poly.map(q => q[0]), ys = a.poly.map(q => q[1]), w = Math.max(...xs)-Math.min(...xs), h = Math.max(...ys)-Math.min(...ys);
-    for (let i = 0; i < Math.min(500, w*h/45); i++) { const x = Math.min(...xs)+rnd()*w, y = Math.min(...ys)+rnd()*h; if (inPoly(x, y, a.poly)) { const s = 0.45 + rnd()*0.4; tree(t, x, y, s, rnd, false, opt.core || 1); scrub.push([x, y, s]); } }
+    for (let i = 0; i < Math.min(500, w*h/45); i++) { const x = Math.min(...xs)+rnd()*w, y = Math.min(...ys)+rnd()*h; if (inPoly(x, y, a.poly)) { const s = 0.45 + rnd()*0.4; tree(t, x, y, s, rnd, false, opt.core || 1); scrub.push([x, y, s, ground(x, y)]); } }
   }
   root.add(t.mesh(mats.plants, 'Bäume plants'));
   return { root, buildings, context, mats, scrub, base: data.base };
