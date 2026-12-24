@@ -28,7 +28,7 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'entrance': ((-26.83, -69.84, 1.83), (-26.83+20*0.42101, -69.84+20*0.89272, 1.83+20*0.17631), 27.7, 0, 30),      # same place and lens as Kiliansmännle's photograph, solved from 25 points
     'hall':     ((-29.6, -23.4, -2.2), (-41, -34.4, -1.9), 20, 0, 0),
     'hall_lift': ((-37.5, -49.5, -2.35), (-45.5, -35.5, -1.2), 20, 0, 0),
-    'openspace': ((-91.4, 258.5, 1.55), (-78.5, 292, 2.6), 21, 0, 0),
+    'openspace': ((-91.0, 252.6, 1.6), (-82.5, 288.5, 2.5), 21, 0, 0),
     'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
 # Positions, headings (rad), focal lengths, lens shifts and formats of photographs by Roland Halbe, solved from the facades. For comparison.
@@ -41,7 +41,7 @@ SHIFT = {
 }
 for k, v in SHIFT.items(): SHOTS[k] = (v[:3], (v[0]+20*math.sin(v[3]), v[1]+20*math.cos(v[3]), v[2]), v[4], 0, 24 if v[2] < 3 else 0)
 ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
-EXPOSURE = {'hall': .75, 'hall_lift': .75, 'openspace': 1.0, 'lobby': 1.75, 'court': 1.0}
+EXPOSURE = {'hall': .75, 'hall_lift': .75, 'openspace': .3, 'lobby': 1.75, 'court': 1.0}
 SPRING = {'entrance', *SHIFT}      # taken in April: thin young leaves
 MORNING = {'hall': (200, 44), 'hall_lift': (200, 44), 'openspace': (150, 24), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
@@ -227,7 +227,7 @@ for o in list(bpy.data.objects):
         if o.data not in kinds:
             n = len(o.data.polygons); z = max(v.co.z for v in o.data.vertices); kind = 'pinetree' if z > 9 else 'crown' if z > 4 else 'shrub' if z > 1.2 else 'hedge'; kinds[o.data] = replacement(kind, sum(1 for q in kinds.values() if q.name.split('.')[0] == {'pinetree': 'Needles', 'crown': 'Crown', 'shrub': 'Shrub', 'hedge': 'Hedge'}[kind]))
         o.data = kinds[o.data]
-    elif mat == 'plants' and 'Umland' not in o.name: bpy.data.objects.remove(o)      # dark cores, only needed in the viewer
+    elif mat == 'plants' and 'Umland' not in o.name and 'OpenSpace' not in (o.parent.name if o.parent else ''): bpy.data.objects.remove(o)      # dark cores, only needed in the viewer
 
 # --- low, slanting sun and a clear evening sky
 sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); scene.collection.objects.link(sun)

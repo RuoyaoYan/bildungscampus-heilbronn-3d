@@ -56,10 +56,11 @@ export function diningHall(kit, { hills, eye, well, gate }) {
     P.prism(sq.map(p => mix(p, c, .22)), [], DEEP + .5, DEEP + 2.8, hex('#e7e5dd')); sq.forEach((p, i) => walls.push([p, sq[(i+1)%4], DEEP, 3])); }
   const stairAxis = [at(0, 3.1), at(len, 3.1)], keep = (x, y, r) => H(x - lc[0], y - lc[1]) > r + 2.1 && inside(x, y, shell) && toLine(x, y, shell) > r + .3 && !inside(x, y, eye) && toLine(x, y, eye) > r + .5 && !inside(x, y, well) && toLine(x, y, well) > r + .4 && toLine(x, y, stairAxis, false) > r + 1.9 && H(x - B[0] - t[0]*(len + 2) - n[0]*3.1, y - B[1] - t[1]*(len + 2) - n[1]*3.1) > r + 1.2;
   const ceil = (x, y) => inside(x, y, big.line) ? big.height([x, y]) - .5 : inside(x, y, small.line) ? small.height([x, y]) - .5 : -.5;
-  // slender white columns
-  const cols = []; for (let i = -6; i < 7; i++) for (let j = -6; j < 7; j++) { const x = -36 + t[0]*i*7.4 + n[0]*j*7.4, y = -33 + t[1]*i*7.4 + n[1]*j*7.4; if (!keep(x, y, .3) || posts.length > 24) continue; const land = inside(x, y, landing); if (land) continue; pipe(P, [S([x, y], DEEP), S([x, y], ceil(x, y) + .05)], .2, 18, WHITE, false); posts.push([x, y, .22, DEEP, 9]); kit.put('shade', [1.3, 1.3], spot(x, y, DEEP + .008), { far: 70 }); cols.push([x, y]); }
-  // counters: stainless steel, glass, a lit recess behind and menu screens, along the southern wall
   const south = (() => { let b = null; for (let i = 0; i + 1 < closed.length; i++) { const l = H(closed[i+1][0]-closed[i][0], closed[i+1][1]-closed[i][1]); if (!b || l > b[2]) b = [closed[i], closed[i+1], l]; } return b; })();
+  { const [a, b, l] = south, m = [-(b[1]-a[1])/l, (b[0]-a[0])/l]; south.zone = p => (p[0]-a[0])*m[0] + (p[1]-a[1])*m[1]; }
+  // slender white columns
+  const cols = []; for (let i = -6; i < 7; i++) for (let j = -6; j < 7; j++) { const x = -36 + t[0]*i*7.4 + n[0]*j*7.4, y = -33 + t[1]*i*7.4 + n[1]*j*7.4; if (!keep(x, y, .3) || posts.length > 24 || south.zone([x, y]) < 5.2) continue; const land = inside(x, y, landing); if (land) continue; pipe(P, [S([x, y], DEEP), S([x, y], ceil(x, y) + .05)], .2, 18, WHITE, false); posts.push([x, y, .22, DEEP, 9]); kit.put('shade', [1.3, 1.3], spot(x, y, DEEP + .008), { far: 70 }); cols.push([x, y]); }
+  // counters: stainless steel, glass, a lit recess behind and menu screens, along the southern wall
   { const [a, b, l] = south, u = [(b[0]-a[0])/l, (b[1]-a[1])/l], m = [-u[1], u[0]], q = (s, d) => [a[0] + u[0]*s + m[0]*d, a[1] + u[1]*s + m[1]*d], F = { a, u, n: m, len: l }, L = local(kit.get('steel'), F), K = local(kit.get('paint'), F), w0 = l*.12, w1 = l*.88;
     block(L, w0, w1, DEEP, DEEP + .9, 3.1, 4.0, .02, hex('#b9bdbd')); block(K, w0 - .05, w1 + .05, DEEP + .9, DEEP + .94, 3.02, 4.08, .008, hex('#e8e6df')); block(K, w0, w1, DEEP + .02, DEEP + .1, 4.0, 4.02, .004, hex('#3a3c3d')); strip(kit.get('clear'), [q(w0, 3.55), q(w1, 3.55)], DEEP + .94, DEEP + 1.42, GLASS); kit.get('steel').ribbon([q(w0, 4.45), q(w1, 4.45)], .3, DEEP + .86, STEEL);
     for (let s = w0 + .8; s < w1 - .6; s += 1.35) { block(L, s, s + .95, DEEP + .905, DEEP + .955, 3.15, 3.5, .01, hex('#8f9596')); kit.get('glow').cap([q(s, 3.2), q(s + .95, 3.2), q(s + .95, 3.45), q(s, 3.45)], [], DEEP + 1.9, hex('#ffe3b0'), -1); }
@@ -67,7 +68,7 @@ export function diningHall(kit, { hills, eye, well, gate }) {
     for (let s = w0 + 1; s < w1 - 1.4; s += 3.2) { block(K, s, s + 1.25, DEEP + 2.32, DEEP + 3.02, 2.76, 2.8, .006, hex('#17191a')); for (let k = 0; k < 4; k++) block(K, s + .1, s + .5 + .5*((k*7)%5)/5, DEEP + 2.45 + k*.13, DEEP + 2.48 + k*.13, 2.8, 2.803, .001, hex(k === 3 ? '#e2a33a' : '#cfd3d2')); }
     walls.push([q(w0, 4.1), q(w1, 4.1), DEEP, DEEP + 1], [q(w0, 0), q(w0, 4.1), DEEP, DEEP + 1], [q(w1, 0), q(w1, 4.1), DEEP, DEEP + 1]);
     for (const s of [w0 + 2, l/2, w1 - 2]) { const c = q(s, 7.6); block(local(kit.get('wood'), { a: c, u, n: m }), -.9, .9, DEEP, DEEP + 1.0, -.35, .35, .01, hex('#a98a5f')); block(local(P, { a: c, u, n: m }), -.2, .2, DEEP + 1.0, DEEP + 1.34, -.05, .02, .008, hex('#1d1f20')); posts.push([c[0], c[1], .85, DEEP, DEEP + 1.1]); }
-    south.zone = p => (p[0]-a[0])*m[0] + (p[1]-a[1])*m[1]; }
+  }
   // long white tables with shell chairs in green, grey, beige and red
   const TINT = ['#3f5a3a', '#7e9a63', '#cfd2cc', '#8b1f2b', '#c9b48c', '#9fb39a', '#3f5a3a', '#7e9a63'], seats = []; let tables = 0;
   for (let i = -9; i < 10; i++) for (let j = -10; j < 11; j++) { const x = -38 + t[0]*i*3.55 + n[0]*j*2.55, y = -32 + t[1]*i*3.55 + n[1]*j*2.55; if (!keep(x, y, 1.45) || south.zone([x, y]) < 10 || cols.some(c => H(c[0]-x, c[1]-y) < 1.25)) continue; if ((i*7 + j*5) % 11 === 0) continue;

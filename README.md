@@ -70,7 +70,7 @@ npm install && npm run export
 **Cycles 渲染**（Blender 5，`pip install bpy`）：
 
 ```bash
-python tools/render_cycles.py lift court flags lobby entrance steps flag_detail gravity plaza aerial tunnel terrace axis --samples 20 --width 1760
+for s in hall hall_lift openspace mensa mensa_edge entrance lift court flags lobby steps flag_detail gravity plaza aerial tunnel terrace axis; do python tools/render_cycles.py $s --samples 20 --width 1600; done   # 每张单独一个进程，省内存
 ```
 
 法线图与高度图（Bump）叠加；织物有绒毛和透光，钢材为各向异性金属，玻璃按菲涅尔反射。太阳高度角 33–38°，远处的空气透视由深度图合成。棱边用 Bevel 节点柔化 4–9 mm；各空间有低密度体积雾（`MIST`，每米 0.0016–0.004；航拍和旗面特写不加）。树冠和松针在渲染脚本里单独生成。
@@ -87,7 +87,7 @@ python tools/render_cycles.py lift court flags lobby entrance steps flag_detail 
 npm run check     # 核对没有两份相同的网格数据
 ```
 
-当前结果：977 份网格，29,435 个副本；存储 73 万个三角面，显示 587 万个；几何数据 48.7 MB，不共享则为 346.8 MB。网页版按距离切换精细和简化两种形状。
+当前结果：977 份网格，29,435 个副本；存储 73 万个三角面，显示 587 万个；几何数据 48.6 MB，不共享则为 346.7 MB。网页版按距离切换精细和简化两种形状。
 
 GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网栏杆的夹层和绿色钢梁依据设计方照片，房间尺寸是从照片估读的，接待台后面的部分为示意。食堂和 OpenSpace 的室内见上文。其他楼没有室内，窗帘是随机分布的。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
 
