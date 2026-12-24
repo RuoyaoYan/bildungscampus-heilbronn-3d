@@ -160,6 +160,8 @@ for r in raw['rels']:
     o = [[loc(q) for q in m['p']] for m in r['m'] if m['role'] == 'outer']
     i = [[loc(q) for q in m['p']] for m in r['m'] if m['role'] == 'inner']
     if len(o) == 1: building(f"r{r['id']}", r['t'], o[0], i)
+canopy = ROOT/'data/planting.json'                       # crowns traced from an aerial photo
+if canopy.exists(): out['canopy'] = json.loads(canopy.read_text())['canopy']
 out['trees'] += [q for n in raw['nodes'] if n['t'].get('natural') == 'tree' for q in [loc(n['p'])] if inside(q)]
 
 # Large areas first, so that small ones are drawn on top of them.

@@ -1,27 +1,9 @@
 // Flags, name letters, steps and the pedestrian underpass, after photographs (sources in README.md).
 import { at, col, edges, handrail, triangulate } from './campus.js';
 import { block, local, place, span, spot } from './parts.js';
-import { DECK, STEPS, ground, street, toXY, walk } from './terrain.js';
+import { GLYPH } from './glyphs.js';
+import { COURT, DECK, STEPS, ground, street, toXY, walk } from './terrain.js';
 
-// Plain block letters on a 10-unit cap height: [width, outline, ...holes]
-const O4 = [[2,2.2],[2,7.8],[2.2,8],[3.8,8],[4,7.8],[4,7],[6,7],[6,8.6],[4.6,10],[1.4,10],[0,8.6]];
-const GLYPH = {
-  I: [2, [[0,0],[2,0],[2,10],[0,10]]], L: [5, [[0,0],[5,0],[5,2],[2,2],[2,10],[0,10]]],
-  B: [6, [[0,0],[5,0],[6,1],[6,4.3],[5.3,5],[6,5.7],[6,9],[5,10],[0,10]], [[2,2],[4,2],[4,4],[2,4]], [[2,6],[4,6],[4,8],[2,8]]],
-  D: [6, [[0,0],[4.6,0],[6,1.4],[6,8.6],[4.6,10],[0,10]], [[2,2],[3.8,2],[4,2.2],[4,7.8],[3.8,8],[2,8]]],
-  U: [6, [[1.4,0],[4.6,0],[6,1.4],[6,10],[4,10],[4,2.2],[3.8,2],[2.2,2],[2,2.2],[2,10],[0,10],[0,1.4]]],
-  N: [6, [[0,0],[2,0],[2,6],[4,0],[6,0],[6,10],[4,10],[4,4],[2,10],[0,10]]],
-  G: [6, [[1.4,0],[4.6,0],[6,1.4],[6,5.4],[3.2,5.4],[3.2,3.6],[4,3.6],[4,2.2],[3.8,2],[2.2,2],...O4,[0,1.4]]],
-  C: [6, [[1.4,0],[4.6,0],[6,1.4],[6,3],[4,3],[4,2.2],[3.8,2],[2.2,2],...O4,[0,1.4]]],
-  S: [6, [[1.4,0],[4.6,0],[6,1.4],[6,4.8],[4.9,5.9],[2.2,5.9],[2,6.1],[2,7.8],[2.2,8],[3.8,8],[4,7.8],[4,7],[6,7],[6,8.6],[4.6,10],[1.4,10],[0,8.6],[0,5.2],[1.1,4.1],[3.8,4.1],[4,3.9],[4,2.2],[3.8,2],[2.2,2],[2,2.2],[2,3],[0,3],[0,1.4]]],
-  A: [7, [[0,0],[2,0],[2.4,2],[4.6,2],[5,0],[7,0],[4.6,10],[2.4,10]], [[2.75,4],[4.25,4],[3.5,7.6]]],
-  M: [8, [[0,0],[2,0],[2,6.2],[3.3,2.5],[4.7,2.5],[6,6.2],[6,0],[8,0],[8,10],[5.8,10],[4,5],[2.2,10],[0,10]]],
-  P: [6, [[0,0],[2,0],[2,3.8],[4.6,3.8],[6,5.2],[6,8.6],[4.6,10],[0,10]], [[2,5.8],[3.8,5.8],[4,6],[4,7.8],[3.8,8],[2,8]]],
-  O: [6, [[1.4,0],[4.6,0],[6,1.4],[6,8.6],[4.6,10],[1.4,10],[0,8.6],[0,1.4]], [[2.2,2],[3.8,2],[4,2.2],[4,7.8],[3.8,8],[2.2,8],[2,7.8],[2,2.2]]],
-  T: [6, [[2,0],[4,0],[4,8],[6,8],[6,10],[0,10],[0,8],[2,8]]],
-  '>': [10, [[0,4.2],[6.4,4.2],[3.6,1.4],[5.2,-.2],[10,4.6],[10,5.4],[5.2,10.2],[3.6,8.6],[6.4,5.8],[0,5.8]]],
-  '<': [10, [[10,4.2],[3.6,4.2],[6.4,1.4],[4.8,-.2],[0,4.6],[0,5.4],[4.8,10.2],[6.4,8.6],[3.6,5.8],[10,5.8]]],
-};
 // Upright plate with outline [[u, y], …] on edge frame e, from depth d0 to d1.
 function plate(m, e, rings, d0, d1, c, back = true, bev = 0) {
   if (bev) { const inset = r => { let a = 0; r.forEach((p, i) => { const q = r[(i+1) % r.length]; a += p[0]*q[1] - q[0]*p[1]; }); const g = a > 0 ? 1 : -1, U = (p, q) => { const l = Math.hypot(q[0]-p[0], q[1]-p[1]); return [-(q[1]-p[1])/l*g, (q[0]-p[0])/l*g]; };
@@ -44,11 +26,13 @@ function letters(kit, e, y, size) {
   plate(m, e, [[[end, y], [end + size*1.05, y], [end + size*1.05, y + size], [end, y + size]]], -0.12, 0.12, col(BLUE), true, 0.012); return end + size*1.05;
 }
 
-function flags(kit) {               // nine masts on the slope west of building I; the cloths are left plain
-  ['#f1f1ee', '#b3cbf0', '#f1f1ee', '#b3cbf0', '#f1f1ee', '#f1f1ee', '#f1f1ee', '#f1f1ee', '#f1f1ee'].forEach((c, i) => {
-    const x = -133.6 + i*2.6*0.378, y = -82 + i*2.6*0.926, z = ground(x, y) + .06, a = 4.45 + 0.2*Math.sin(i*2.1), dir = [Math.cos(a), Math.sin(a)];
-    kit.put('mast', [], spot(x, y, z, dir), { far: 900 }); kit.put('flag', [c, [0, 2.1, 4.2][i % 3]], spot(x, y, z + 7.45, dir), { near: 55, far: 900 });
-  });
+// Ten masts in two staggered rows beside the footpath along Mannheimer Straße (measured on satellite pictures).
+// The cloths carry the names of the institutions in plain block letters; their logos are not reproduced.
+function flags(kit) {
+  const A = [[-141,-65.9],[-139.5,-69.2],[-138.2,-72.5],[-136.3,-76],[-134.2,-79.2]], B = [[-138.3,-66.3],[-136.9,-69.6],[-135.5,-72.9],[-133.2,-76],[-131.1,-78.8]], blue = '#1f4f9e', white = '#f3f3f0';
+  const text = [['BILDUNGSCAMPUS', '#8fb4ea', '#ffffff'], ['TUM', white, '#2a66b0'], ['HHN', white, '#1d3f77'], ['JOSEF SCHWARZ SCHULE', white, '#a3323a'], ['AIM', white, '#27548f'], ['DIETER SCHWARZ STIFTUNG', '#2c58a8', '#ffffff'], ['FRAUNHOFER', white, '#2b7a68'], ['DHBW', white, '#c03530'], ['CAMPUS FOUNDERS', white, '#2a2c2e'], ['BILDUNGSCAMPUS', '#8fb4ea', '#ffffff']];
+  A.flatMap((p, i) => [p, B[i]]).forEach(([x, y], i) => { const z = ground(x, y) + .06, a = -1.4 + .22*Math.sin(i*2.3), dir = [Math.cos(a), Math.sin(a)], [t, c, ink] = text[i];
+    kit.put('mast', [], spot(x, y, z, dir), { far: 900 }); kit.put('flag', [c, [0, 2.1, 4.2][i % 3], t, ink], spot(x, y, z + 7.45, dir), { near: 40, far: 900 }); });
 }
 
 function steps(kit) {               // two broad flights with a ramp that cuts through the lower one
@@ -94,9 +78,14 @@ kit.put('pier', [+(under - y).toFixed(3), a, b, CONC], place(E, m, 0, y), { far:
   for (const t of [-6, 0, 6, 11]) { const p = toXY(21, t); kit.put('tubeLight', [], spot(...p, under, [Math.SQRT1_2, -Math.SQRT1_2]), { far: 150 }); }
 }
 
+function court(kit) {               // steps down to GRAVITY, round the corner between L and the campus axis
+  const C = COURT, G = local(kit.get('stone'), C), n = 5, r = -C.low/n, g = C.run/n, c = col('#8d8a86'), out = -C.d;
+  for (let k = 1; k <= n; k++) { const y = C.low + k*r + .05, q = (k-1)*g; block(G, -3, C.e + C.run, C.low - .4, y, out + q, out + C.run, .009, c, 'bk'); block(G, C.e + q, C.e + C.run, C.low - .4, y, -30, out + .2, .009, c, 'bk'); }
+  const rail = (u, d0, d1) => { const p = at(C, u, d0, 0), t = at(C, u, d1, 0); handrail(kit, [p[0], -p[2]], [t[0], -t[2]], C.low + .05, .05); }; for (const u of [10, 27, 44]) rail(u, out - .1, out + C.run); const p = at(C, C.e - .1, -14, 0), t = at(C, C.e + C.run, -14, 0); handrail(kit, [p[0], -p[2]], [t[0], -t[2]], C.low + .05, .05);
+}
 export function surroundings(kit, data) {
-  flags(kit); steps(kit); underpass(kit);
-  const w = frame([-152.4, -43.6], [0.236, -0.972]), z = Math.max(...[0, 4.5, 9, 13.5, 18].map(k => { const p = at(w, k, 0, 0); return ground(p[0], -p[2]); })) - 0.05; letters(kit, w, z + 0.22, 1.65);
+  flags(kit); court(kit); steps(kit); underpass(kit);
+  const w = frame([-152.3, -43.6], [0.33, -0.944]), z = Math.max(...[0, 4.5, 9, 13.5, 18].map(k => { const p = at(w, k, 0, 0); return ground(p[0], -p[2]); })) - 0.05; letters(kit, w, z + 0.22, 1.65);
   kit.get('concrete').box(w, -0.3, 18.2, z - 1.8, z + 0.22, -0.3, 0.3, col('#a9a59d'), 'u');
   for (const b of data.buildings) if (b.key === "I" || b.key === "H") { const p = b.poly, m = kit.get('concrete'); for (const e of edges(p)) m.box(e, -0.32, e.len + 0.32, -2.8, 0.02, 0, 0.32, col('#7d7a77'), 'iu'); }      // grey plinth on the slope
 }

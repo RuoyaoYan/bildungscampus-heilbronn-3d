@@ -51,10 +51,10 @@ npm install && npm run export
 **Cycles 渲染**（Blender 5，`pip install bpy`）：
 
 ```bash
-python tools/render_cycles.py lobby flag_detail tunnel steps flags gravity plaza gravity_w aerial axis terrace --samples 20 --width 1920
+python tools/render_cycles.py lift court flags lobby entrance steps flag_detail gravity plaza aerial tunnel terrace axis --samples 20 --width 1760
 ```
 
-法线图与高度图（Bump）叠加；织物有绒毛和透光，钢材为各向异性金属，玻璃按菲涅尔反射。太阳高度角 24–26°，远处的空气透视由深度图合成。棱边用 Bevel 节点柔化 4–9 mm；各空间有低密度体积雾（`MIST`，每米 0.0016–0.012；航拍和旗面特写不加）。树冠和松针在渲染脚本里单独生成。
+法线图与高度图（Bump）叠加；织物有绒毛和透光，钢材为各向异性金属，玻璃按菲涅尔反射。太阳高度角 33–38°，远处的空气透视由深度图合成。棱边用 Bevel 节点柔化 4–9 mm；各空间有低密度体积雾（`MIST`，每米 0.0016–0.004；航拍和旗面特写不加）。树冠和松针在渲染脚本里单独生成。
 
 | 大厅的窗格投影 | 旗面褶皱 |
 |---|---|
@@ -68,13 +68,17 @@ python tools/render_cycles.py lobby flag_detail tunnel steps flags gravity plaza
 npm run check     # 核对没有两份相同的网格数据
 ```
 
-当前结果：716 份网格，23,583 个副本；存储 30 万个三角面，显示 532 万个；几何数据 16.3 MB，不共享则为 308.8 MB。网页版按距离切换精细和简化两种形状。
+当前结果：774 份网格，28,580 个副本；存储 51 万个三角面，显示 556 万个；几何数据 33.7 MB，不共享则为 327.5 MB。网页版按距离切换精细和简化两种形状。
 
-GRAVITY 底层是透明的：立面依据照片，室内的楼板、柱子、核心筒和桌椅都是示意。其他楼没有室内。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
+GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网栏杆的夹层和绿色钢梁依据设计方照片，房间尺寸是从照片估读的，接待台后面的部分为示意。其他楼没有室内，窗帘是随机分布的。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
 
 **网页性能**：窗框、窗台、枕木、家具、树叶只在镜头靠近时绘制；看不见的面已删除；贴图为 1K WebP，在首帧之后加载；帧率低时自动降低分辨率。网页版不用高度图，Cycles 才用。
 
 ## 校园外围
+
+| 校园桥东端的电梯和楼梯 | GRAVITY 前的下沉台阶 |
+|---|---|
+| ![](render/lift.jpg) | ![](render/court.jpg) |
 
 | 行人隧道 | 入口台阶 | 西入口旗阵 |
 |---|---|---|
@@ -84,11 +88,14 @@ GRAVITY 底层是透明的：立面依据照片，室内的楼板、柱子、核
 |---|---|---|
 | 行人隧道（Mannheimer Straße 铁路桥下，北侧步道） | 分缝的混凝土桥面、上宽下窄带凹槽的桥墩、比车道高的铺装步道、蓝底白字的 CAMPUS 指示墙 | 深度、净高、墩距；指示墙中段在照片里被桥墩挡住，文字排列是推测；灯是示意 |
 | 入口台阶（I、H 之间） | 两段宽台阶、斜穿的坡道、扶手、草地上的立体字、松树 | 级数、总高差约 2.1 m |
-| 西入口 | 草坡上一排 9 面竖旗、浅蓝色立体字 | 旗面留白，不复制机构标志；字体为自绘 |
-| 校园桥楼梯 | 混凝土梯段、竖向钢栏杆 | 级数 |
+| 西入口 | 两排交错的 10 面竖旗（位置量自卫星图）、浅蓝色立体字、暗红绿篱、信号灯 | 旗上只印机构名称，用自绘字体，不复制标志；各旗的顺序是推测 |
+| 校园桥 | 斜拉桥：31 m 斜桅杆、5 根拉索、77 m 主跨无桥墩、钢箱梁、两端玻璃电梯塔、东端带休息平台的钢楼梯 | 桥端高 8 m、轨道上方 9 m；电梯轿厢和背索锚点的细节 |
+| GRAVITY 前的下沉地面 | 建筑比 L 楼前的地面低，南侧和东侧有台阶 | 5 级、共 0.75 m，级数和范围为估算 |
+| 树木 | 约 390 个树位和冠幅从正射航拍提取（`data/planting.json`） | 树种、树高；GRAVITY 南侧一排树按卫星图目测 |
+| 周边 | 建筑轮廓、层高来自地图；东侧低山依据航拍 | 周边楼房的颜色和窗户、汽车、路灯、接触网杆的位置为示意 |
 | 地形 | Mannheimer Straße 和 Europaplatz 低于校园，铁路桥下最低 | 街面低约 2 m、桥下低约 5.4 m，都是目测，没有测绘数据 |
 
-街景拍摄于 2022 年 7 月，其余照片为 2021–2022 年。地形在 `src/terrain.js`，其他部分在 `src/surroundings.js`。
+街景拍摄于 2022 年 7 月，其余照片为 2021–2022 年。地形在 `src/terrain.js`，旗阵、台阶和隧道在 `src/surroundings.js`，桥、电梯和街道在 `src/street.js`。
 
 ## 修改
 
@@ -157,3 +164,6 @@ npm run export    # campus.json → .glb
 这是非官方项目，与校区运营方无关。
 - 校园外围照片（Wikimedia Commons，CC BY-SA 4.0，仅作参考，未收入仓库）：[西入口](https://commons.wikimedia.org/wiki/File:Bildungscampus_Heilbronn_Western_Entrance.jpg)、[Europaplatz](https://commons.wikimedia.org/wiki/File:Blick_auf_Bildungscampus_Heilbronn.jpg)、[旗阵](https://commons.wikimedia.org/wiki/File:Heilbronn_Enforcement_Trailer_2021-04-11_4.jpg)、[台阶](https://commons.wikimedia.org/wiki/File:Heilbronn_Bildungscampus_2021-04-11_1.jpg)、[桥梯](https://commons.wikimedia.org/wiki/File:Bildungscampus_Heilbronn_(4).jpg)、[航拍](https://commons.wikimedia.org/wiki/File:Lageplan_Bildungscampus.jpg)
 - 行人隧道：[Google 街景，2022 年 7 月](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=49.14727,9.21562&heading=85&pitch=0&fov=70)
+- 校园桥：[Fischer 等，Campus Bridge Heilbronn，Footbridge 2022](https://structurae.net/en/literature/conference-paper/campus-bridge-heilbronn)
+- 树位：由航拍 [Lageplan Bildungscampus](https://commons.wikimedia.org/wiki/File:Lageplan_Bildungscampus.jpg)（Bildungscampus Heilbronn，CC BY-SA 4.0）提取
+- 桅杆、电梯、旗阵的平面位置：Google 卫星图目测

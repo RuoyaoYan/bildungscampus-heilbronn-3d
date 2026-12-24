@@ -10,14 +10,25 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 async function start() {
   const res = await fetch('data/campus.json');
   if (!res.ok) throw new Error(`campus.json: HTTP ${res.status}`);
-  const campus = buildCampus(await res.json()), { buildings, mats } = campus, wide0 = innerWidth > 700;
+  const campus = buildCampus(await res.json()), { buildings, mats } = campus, noLeaves = (mats.leaves.visible = false), wide0 = innerWidth > 700;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   $('view').append(renderer.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(); scene.add(campus.root);
-  const cam = new THREE.PerspectiveCamera(38, 1, 5, 4500);
+  scene.fog = new THREE.FogExp2('#cfd9e2', 0.00016);
+  // sky backdrop: blue overhead, bright haze at the horizon, thin clouds
+  const vault = new THREE.Mesh(new THREE.SphereGeometry(6500, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() }, day: { value: 1 } },
+    vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec3 v; uniform vec3 top, low, sunDir, sunCol; uniform float day;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      void main(){ vec3 d = normalize(v); float y = max(d.y, 0.); vec3 c = mix(low, top, pow(smoothstep(0., .75, y), .62)); vec2 q = d.xz/(y+.12)*1.15; float f = n(q)*.5 + n(q*2.1+4.)*.28 + n(q*4.3+9.)*.15 + n(q*9.)*.07;
+        c = mix(c, vec3(1.)*(.25+.75*day), smoothstep(.5, .85, f)*smoothstep(.02, .3, y)*.5*day); c += sunCol*(pow(max(dot(d, sunDir), 0.), 380.)*1.1 + pow(max(dot(d, sunDir), 0.), 9.)*.16); gl_FragColor = vec4(c, 1.);
+        #include <colorspace_fragment>
+      }` }));
+  vault.renderOrder = -1; vault.frustumCulled = false; scene.add(vault);
+  const cam = new THREE.PerspectiveCamera(38, 1, 5, 9000);
   const ctl = new OrbitControls(cam, renderer.domElement);
   Object.assign(ctl, { enableDamping: !calm, dampingFactor: 0.09, maxPolarAngle: 1.52, minDistance: 5, maxDistance: 1900 });
 
@@ -34,7 +45,7 @@ async function start() {
   dome.material.uniforms.mieCoefficient.value = 0.004; dome.material.uniforms.mieDirectionalG.value = 0.75; skyScene.add(dome);
   function updateSky(day) {
     dome.material.uniforms.sunPosition.value.copy(sun.position).sub(mid).normalize();
-    const next = pmrem.fromScene(skyScene, 0.02, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane']) { mats[k].envMap = next.texture; mats[k].envMapIntensity = (k === 'steel' ? 0.4 : 0.26)*(0.06 + 0.94*day); }      // matt surfaces keep the plain sky light
+    const next = pmrem.fromScene(skyScene, 0.02, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane', 'frost', 'polished']) { mats[k].envMap = next.texture; mats[k].envMapIntensity = (k === 'steel' ? 0.4 : k === 'glass' || k === 'lit' ? 0.42 : 0.3)*(0.06 + 0.94*day); }      // matt surfaces keep the plain sky light
     env?.dispose(); env = next; if (picked) pick(picked);
   }
 
@@ -52,9 +63,9 @@ async function start() {
     const day = THREE.MathUtils.smoothstep(alt, -0.1, 0.25), up = Math.max(alt, 0.07), k = Math.cos(up)/Math.hypot(e, n);
     sun.position.set(e*k, Math.sin(up), -n*k).multiplyScalar(1200).add(mid);
     sun.intensity = 3.4*THREE.MathUtils.smoothstep(alt, -0.02, 0.2); sun.color = mix('#ff9a55', '#fff3e0', THREE.MathUtils.smoothstep(alt, 0, 0.6));
-    sky.intensity = 1.5 + 0.1*day; sky.color = mix('#8496cc', '#eaf1fb', day); sky.groundColor = mix('#4a4658', '#b79c80', day);
-    scene.background = mix('#1f2338', '#d9c9b4', day);
-    if (alt > -0.12 && alt < 0.2) scene.background.lerp(new THREE.Color('#d98a66'), 0.45*(1 - Math.abs(alt - 0.04)/0.16));
+    sky.intensity = 1.5 + 0.1*day; sky.color = mix('#8496cc', '#eaf1fb', day); sky.groundColor = mix('#4a4658', '#8f8d84', day);
+    const U = vault.material.uniforms, dusk = alt > -0.12 && alt < 0.24 ? 1 - Math.abs(alt - 0.05)/0.19 : 0; U.day.value = day; U.top.value.copy(mix('#0d1530', '#3f78bd', day)); U.low.value.copy(mix('#2a3350', '#c9dbea', day)).lerp(new THREE.Color('#eba77c'), .6*Math.max(0, dusk));
+    U.sunDir.value.copy(sun.position).sub(mid).normalize(); U.sunCol.value.copy(sun.color).multiplyScalar(THREE.MathUtils.smoothstep(alt, -0.02, 0.1)); scene.background = U.low.value.clone(); scene.fog.color.copy(U.low.value);
     mats.lit.emissiveIntensity = 1.5*(1 - day);
     const m = Math.round(h*60); $('clock').value = `${String(Math.floor(m/60)).padStart(2, '0')}:${String(m%60).padStart(2, '0')}`;
     updateSky(day); renderer.shadowMap.needsUpdate = true; redraw();
@@ -73,11 +84,12 @@ async function start() {
     '核心校区': [[-335, 300, 430], [35, 0, 15]],
     '中央广场': [[-75, 38, 105], [-8, 8, -8]],
     '北区主轴': [[-16, 15, 42], [27, 8, -62]],
-    '旗阵': [[-198, 5, 54], [-142, 3.2, 60]],
-    '台阶': [[-92, 3.4, 139], [-80, 0.6, 105]],
+    '电梯': [[84, 11, 141], [47, 5.5, 117]],
+    '旗阵': [[-184, 4.5, 62], [-140, 3.6, 66]],
+    '台阶': [[-84, 1.6, 127], [-79.5, 1.2, 100]],
     '隧道': [[-66.6, -2.3, 148.8], [-48, -2.7, 166.5]],
-    '大厅': [[-71.6, 1.7, -6.4], [-62.6, 2.6, -21]],
-    '桥与东区': [[-55, 62, 215], [80, 0, 135]],
+    '大厅': [[-71.2, 3.4, -11.2], [-86, 1.9, -17.6]],
+    'GRAVITY': [[-47, 5.5, 22], [-78, 3.5, -4]],
     '俯视': [[-40, 1640, -186], [-40, 0, -187]],
   };
   for (const [name, v] of Object.entries(VIEWS)) {
@@ -134,6 +146,7 @@ async function start() {
     const man = await (await fetch('textures/manifest.json')).json(), load = new THREE.TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const get = async (name, map, size, srgb) => { const t = await load.loadAsync(`textures/web/${name}_${map}.webp`);
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(1/size); t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; renderer.initTexture(t); return t; };
+    load.loadAsync('textures/web/leaf_diff.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; Object.assign(mats.leaves, { map: t, alphaTest: 0.36, visible: true, needsUpdate: true }); renderer.shadowMap.needsUpdate = true; redraw(); });
     await Promise.all(PBR.map(async k => {
       const { size } = man.materials[k], [diff, orm, nor] = await Promise.all([get(k, 'diff', size, true), get(k, 'orm', size), get(k, 'nor', size)]), m = mats[k];
       m.map = diff; m.roughnessMap = m.metalnessMap = orm; m.normalMap = nor; m.roughness = m.metalness = 1; m.color.setScalar(1/man.base); m.needsUpdate = true;
@@ -156,7 +169,7 @@ async function start() {
     if (fly) { fly.t = Math.min(1, fly.t + dt/1.1); const s = fly.t*fly.t*(3 - 2*fly.t);
       cam.position.lerpVectors(fly.p0, fly.p1, s); ctl.target.lerpVectors(fly.t0, fly.t1, s); if (fly.t === 1) fly = null; dirty = true; }
     ctl.update(); const n = Math.min(5, Math.max(0.4, cam.position.distanceTo(ctl.target)*0.06)); if (Math.abs(n - cam.near) > 0.02) { cam.near = n; cam.updateProjectionMatrix(); dirty = true; }
-    if (!dirty) return; dirty = false; lod(); renderer.render(scene, cam);
+    if (!dirty) return; dirty = false; vault.position.copy(cam.position); lod(); renderer.render(scene, cam);
     for (const { tag, b } of marks.values()) { v.copy(b.anchor).project(cam);
       tag.style.visibility = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 ? 'visible' : 'hidden';
       tag.style.transform = `translate(${(v.x + 1)*innerWidth/2}px,${(1 - v.y)*innerHeight/2}px) translate(-50%,-50%)`; }

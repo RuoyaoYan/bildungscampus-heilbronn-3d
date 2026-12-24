@@ -2,8 +2,9 @@
 // Used by the viewer (browser) and by tools/export_glb.mjs (Node).
 // Data is x = east, y = north; the scene is X = east, Y = up, Z = south.
 import * as THREE from 'three';
-import { drape, ground, toXY } from './terrain.js';
+import { COURT, drape, ground, toXY } from './terrain.js';
 import { surroundings } from './surroundings.js';
+import { bridge, resample, street } from './street.js';
 import { Library, block, local, place, span, spot } from './parts.js';
 
 // Long horizontal windows. Each rule returns the openings of one storey as [from, to] fractions of the facade.
@@ -18,14 +19,14 @@ const ribbon = {
 // Colours, materials and window layouts follow photographs of the buildings; sizes in metres.
 const STYLES = {        // mat = PBR material, wall = its tint
   ost:      { mat: 'brick', wall: '#9f998f', band: 1.55, open: ribbon.plain },
-  aula:     { mat: 'brick', wall: '#7f6a60', band: 1.5, open: ribbon.hall },
-  aim:      { mat: 'brick', wall: '#574d49', band: 1.6, open: ribbon.plain },
-  tower10:  { mat: 'brick', wall: '#e6e3dc', band: 1.75, open: ribbon.tower },
-  greige:   { mat: 'brick', wall: '#a19e99', band: 1.6, open: ribbon.slab, head: ribbon.head },
-  grey:     { mat: 'brick', wall: '#8f8c88', band: 1.6, open: ribbon.slab, head: ribbon.head },
+  aula:     { mat: 'brick', wall: '#79706b', band: 1.5, open: ribbon.hall },
+  aim:      { mat: 'brick', wall: '#655e5a', band: 1.6, open: ribbon.plain },
+  tower10:  { mat: 'brick', wall: '#dbd9d3', band: 1.75, open: ribbon.tower },
+  greige:   { mat: 'brick', wall: '#d3d0ca', band: 1.6, open: ribbon.slab, head: ribbon.head },
+  grey:     { mat: 'brick', wall: '#bfbbb5', band: 1.6, open: ribbon.slab, head: ribbon.head },
   beige:    { mat: 'brick', wall: '#bdb7ab', bay: 5.4, pier: 1.5, band: 0.95, shift: 0.3, mull: 4 },
   stone:    { mat: 'brick', wall: '#a3a099', bay: 5.4, pier: 1.5, band: 0.95, shift: 0.3, mull: 4 },
-  red:      { mat: 'brick', wall: '#6b574e', bay: 3.2, pier: 1.3, band: 1.75 },
+  red:      { mat: 'brick', wall: '#84776f', bay: 3.2, pier: 1.3, band: 1.75 },
   glass:    { mat: 'steel', wall: '#dfe9ea', bay: 1.5, pier: 0.07, band: 0.28, glass: '#86a3a8' },
   gravity:  { glass: '#4a5a5e' },
   hall:     { mat: 'brick', wall: '#9b5d47', bay: 4.6, pier: 1.3, band: 1.5, gable: 4.2 },
@@ -35,8 +36,8 @@ const STYLES = {        // mat = PBR material, wall = its tint
   parking:  { mat: 'concrete', pierMat: 'steel', wall: '#b9b8b3', bay: 5, pier: 0.12, band: 0.5, glass: '#26282a', unlit: true, slats: 5 },
 };
 const GROUND = {       // tint, height, material
-  ballast: ['#a59a8c', 0.02, 'gravel'], dirt: ['#bfa27c', 0.02, 'gravel'], campus: ['#cfc6b8', 0.035, 'paving'], asphalt: ['#8f8c88', 0.05, 'asphalt'],
-  grass: ['#8fa65f', 0.065, 'grass'], scrub: ['#7d9455', 0.065, 'grass'], pitch: ['#b5744f', 0.08, 'asphalt'], platform: ['#b9b4ab', 0.5, 'paving'],
+  ballast: ['#a59a8c', 0.02, 'gravel'], dirt: ['#bfa27c', 0.02, 'gravel'], campus: ['#a5a4a1', 0.035, 'paving'], asphalt: ['#7c7c7d', 0.05, 'asphalt'],
+  grass: ['#75894a', 0.065, 'grass'], scrub: ['#69794a', 0.065, 'grass'], pitch: ['#b5744f', 0.08, 'asphalt'], platform: ['#b9b4ab', 0.5, 'paving'],
   water: ['#5fa3b5', 0.3, 'water'], river: ['#6f9fae', 0.05, 'water'],
 };
 export const PBR = ['brick', 'concrete', 'paving', 'asphalt', 'gravel', 'grass', 'wood', 'fabric', 'steel', 'stone', 'flag', 'bark', 'pinebark'];
@@ -124,7 +125,7 @@ class Kit {                     // one Mesher per material; `detail` parts are o
   }
   group(mats, name) {
     const g = new THREE.Group(); g.name = name;
-    for (const [k, m] of this.parts) if (m.i.length) { const mat = k.replace('+', ''); const o = m.mesh(mats[mat], `${name} ${k}`, k.endsWith('+')); if (mat === 'clear' || mat === 'pane') o.castShadow = false; g.add(o); }
+    for (const [k, m] of this.parts) if (m.i.length) { const mat = k.replace('+', ''); const o = m.mesh(mats[mat], `${name} ${k}`, k.endsWith('+')); if (mat === 'clear' || mat === 'pane' || mat === 'frost') o.castShadow = false; g.add(o); }
     this.lib.build(mats, g, mats.mode || 'batched'); return g;
   }
 }
@@ -133,7 +134,7 @@ export function edges(poly) {
   return poly.map((a, i) => { const b = poly[(i+1) % poly.length], len = Math.hypot(b[0]-a[0], b[1]-a[1]);
     const u = [(b[0]-a[0])/len, (b[1]-a[1])/len]; return { a, b, len, u, n: [u[1], -u[0]] }; }).filter(e => e.len > 0.005);
 }
-function offset(line, d) {
+export function offset(line, d) {
   return line.map((p, i) => {
     const q = line[Math.max(i-1, 0)], r = line[Math.min(i+1, line.length-1)];
     const nrm = (a, b) => { const l = Math.hypot(b[0]-a[0], b[1]-a[1]) || 1; return [-(b[1]-a[1])/l, (b[0]-a[0])/l]; };
@@ -146,14 +147,19 @@ const centroid = p => { let a = 0, x = 0, y = 0; p.forEach((s, i) => { const t =
   a += c; x += (s[0]+t[0])*c; y += (s[1]+t[1])*c; }); return [x/(3*a), y/(3*a)]; };
 const scaled = (p, k, c = centroid(p)) => p.map(q => [c[0]+(q[0]-c[0])*k, c[1]+(q[1]-c[1])*k]);
 const lerp = (a, b, t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
-const inPoly = (x, y, p) => { let r = false; for (let i = 0, j = p.length-1; i < p.length; j = i++)
+export const inPoly = (x, y, p) => { let r = false; for (let i = 0, j = p.length-1; i < p.length; j = i++)
   if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0]) r = !r; return r; };
 
+// What one sees behind a pane: mostly a dark room, sometimes a drawn curtain or a pulled-down blind.
+function behind(kit, r, Q, up, tint) {
+  const v = r(); if (v > .34) return; const c = new THREE.Color(v < .1 ? '#b9b5ab' : v < .2 ? '#8f938f' : '#a39c8f'), G = kit.get('glass'), put = (a, b, lo, hi, k) => G.quad(Q(a, lo), Q(b, lo), Q(b, hi), Q(a, hi), up, c.clone().multiplyScalar(k));
+  if (v < .2) { const w = .25 + r()*.7, right = r() < .5, n = Math.max(3, Math.round(w*9)); for (let i = 0; i < n; i++) { const a = w*i/n, b = w*(i+1)/n; put(right ? 1-b : a, right ? 1-a : b, 0, 1, i % 2 ? .82 : 1); } } else put(0, 1, 1 - (.25 + .7*r()), 1, 1);
+}
 export function makeMaterials() {
   const std = (name, o) => Object.assign(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, ...o }), { name });
   const m = Object.fromEntries(PBR.map(k => [k, std(k, k === 'steel' ? { metalness: 1, roughness: 0.38 } : k === 'fabric' || k === 'flag' ? { side: THREE.DoubleSide, roughness: 1 } : {})]));
-  return { ...m, paint: std('paint', { roughness: 0.5 }), clear: std('clear', { roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }), pane: std('pane', { roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false }), leaves: std('leaves', { side: THREE.DoubleSide, roughness: 0.75 }), plants: std('plants', { flatShading: true }), water: std('water', { roughness: 0.08, metalness: 0.1 }),
-    glass: std('glass', { roughness: 0.1, metalness: 0.35 }),
+  return { ...m, paint: std('paint', { roughness: 0.5 }), clear: std('clear', { roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }), pane: std('pane', { roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false }), leaves: std('leaves', { side: THREE.DoubleSide, roughness: 0.75 }), frost: std('frost', { roughness: 0.22, transparent: true, opacity: 0.5, depthWrite: false }), polished: std('polished', { roughness: 0.22 }), plants: std('plants', {}), water: std('water', { roughness: 0.08, metalness: 0.1 }),
+    glass: std('glass', { roughness: 0.06, metalness: 0.25 }),
     lit: std('lit', { roughness: 0.14, metalness: 0.25, emissive: new THREE.Color('#ffc774'), emissiveIntensity: 0 }) };
 }
 
@@ -161,7 +167,7 @@ export function makeMaterials() {
 // each with a metal frame, mullion and sill; metal coping on the parapet; plant on the roof.
 function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open = st.open) {
   const wall = new THREE.Color(st.wall), core = new THREE.Color('#33353a'), roof = new THREE.Color('#aba69d'), D = 0.32, frameCol = new THREE.Color(st.glass && !st.unlit ? '#c3c9ca' : FRAME);
-  const top = y0 + levels*b.h, glass = new THREE.Color(st.glass || '#4d6169'), tmp = new THREE.Color(), W = kit.get(st.mat), P = kit.get(st.pierMat || st.mat), F = kit.get('steel', true);
+  const top = y0 + levels*b.h, glass = new THREE.Color(st.glass || '#2f3a3f'), tmp = new THREE.Color(), W = kit.get(st.mat), P = kit.get(st.pierMat || st.mat), F = kit.get('steel', true);
   W.walls(poly, y0, top, core); holes.forEach(h => W.walls(h, y0, top, core, -1)); kit.get('gravel').cap(poly, holes, top, roof);
   const rb = rng(Math.round(poly[0][0]*97 + poly[0][1]*31 + y0)), fc = '#' + frameCol.getHexString(), mm = v => +v.toFixed(3);
   const win = (e, sgn, u, w, lo, h, slim) => kit.put('window', [mm(w), mm(h), fc, slim], place(e, u, 0, lo, { sgn, w }), { near: 38 });
@@ -187,6 +193,7 @@ function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open
           const cnt = Math.max(1, Math.round((z - a)/1.35)), at4 = (v, y) => at(e, v, d(0.04), y), drop = f && st.mat === 'brick' && rb() < 0.16 ? [.4, .7, 1][Math.floor(rb()*3)] : 0;
           for (let c = 0; c < cnt; c++) { const x0 = a + (z - a)*c/cnt, x1 = a + (z - a)*(c + 1)/cnt;
             kit.get(rnd() < 0.4 ? 'lit' : 'glass').quad(at4(x0, lo), at4(x1, lo), at4(x1, hi), at4(x0, hi), [e.n[0]*sgn, 0, -e.n[1]*sgn], tmp.copy(glass).multiplyScalar(0.85 + rnd()*0.35));
+            behind(kit, rb, (p, q) => at(e, x0 + (x1-x0)*p, d(.052), lo + (hi-lo)*q), [e.n[0]*sgn, 0, -e.n[1]*sgn]);
             win(e, sgn, x0, x1 - x0, lo, hi - lo); if (drop) shade(e, sgn, x0, x1 - x0, hi, hi - lo, drop); }
           kit.put('sill', ['#5b5e60'], place(e, a - .02, 0, lo, { sgn, w: z - a + .04, scale: [z - a + .04, 1, 1] }), { far: 160 });
         }
@@ -202,7 +209,7 @@ function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open
         pane.quad(q(a, lo), q(z, lo), q(z, hi), q(a, hi), [e.n[0]*sgn, 0, -e.n[1]*sgn], tmp.copy(glass).multiplyScalar(k));
         if (st.unlit) continue;
         const cnt = z - a > 1.5 && st.mat !== 'steel' ? st.mull || 2 : 1, wd = (z - a)/cnt, drop = !ground && st.mat === 'brick' && rb() < 0.14 ? [.4, .7, 1][Math.floor(rb()*3)] : 0;
-        for (let c = 0; c < cnt; c++) { win(e, sgn, a + wd*c, wd, lo, hi - lo, st.mat === 'steel'); if (drop) shade(e, sgn, a + wd*c, wd, hi, hi - lo, drop); }
+        for (let c = 0; c < cnt; c++) { if (st.mat !== 'steel') behind(kit, rb, (p, q) => at(e, a + wd*(c+p), d(.052), lo + (hi-lo)*q), [e.n[0]*sgn, 0, -e.n[1]*sgn]); win(e, sgn, a + wd*c, wd, lo, hi - lo, st.mat === 'steel'); if (drop) shade(e, sgn, a + wd*c, wd, hi, hi - lo, drop); }
         if (!ground && st.mat !== 'steel') kit.put('sill', [STEEL], place(e, a - .02, 0, lo, { sgn, w: z - a + .04, scale: [z - a + .04, 1, 1] }), { far: 160 });
       }
       bx(P, e.len - st.pier/2, e.len + Math.min(D, st.pier/2), lo, hi, 0, D, wall, 'itu');
@@ -237,9 +244,9 @@ function furniture(kit, terrace, racks) {
     for (let k = 0; k < 4; k++) { const a = k*Math.PI/2 + .6 + i, r = .74 + .07*Math.sin(i*5 + k*3), b = a + Math.PI + .22*Math.sin(i*3 + k*7); kit.put('chair', [], spot(tx + r*Math.cos(a), ty + r*Math.sin(a), .05, [Math.cos(b), Math.sin(b)]), { near: 30, far: 160 }); }
   });
   for (let i = 0; i < 9; i++) kit.put('hoop', [], spot(...xy(racks, 3 + i*.95, 3), .05, racks.n), { far: 160 });
-  for (const [x, y] of [[12, 13], [17.5, 26], [23, 39], [-64, -6], [-66, -46], [-6, -30], [-20, -62], [-48, -58]]) kit.put('lamp', [], spot(x, y, .045, [.92, -.39]), { far: 420 });
+  for (const [x, y] of [[12, 13], [17.5, 26], [23, 39], [-57, -20], [-66, -46], [-6, -30], [-20, -62], [-48, -58]]) kit.put('lamp', [], spot(x, y, ground(x, y) + .045, [.92, -.39]), { far: 420 });
   [[-20, -25.5, .2], [-19.6, -23, .1], [-19.8, -20.5, 0], [-20.4, -18, -.2]].forEach(([x, y, a], i) => kit.put('deck', [['#a8452f', '#efe6d6', '#5f7f86', '#d3a24c'][i]], spot(x, y, .045, [Math.cos(a), Math.sin(a)]), { far: 160 }));
-  for (let i = 0; i < 8; i++) kit.put('bollard', [], spot(-15 + i*1.5, -57.5 - i*1.05, .045), { far: 220 });      // beside the bridge stair
+  for (let i = 0; i < 8; i++) kit.put('bollard', [], spot(-16 + i*1.5, -57.5 - i*1.05, .045), { far: 220 });      // beside the bridge stair
 }
 
 // Pitched roof over the long rectangular part of a hall.
@@ -248,17 +255,17 @@ function furniture(kit, terrace, racks) {
 // storeys between them. Offsets are read off photographs, so they are approximate.
 function gravity(kit, poly, h, rnd) {
   const south = edges(poly).sort((a, b) => a.n[1] - b.n[1])[0], box = ([x0, x1, y0, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => { const p = at(south, x, -y, 0); return [p[0], -p[2]]; });
-  const W = south.len, green = col('#7b8470'), oak = col('#b88a54'), soffit = col('#c4b59b'), fascia = col('#a9aaa6'), dark = new THREE.Color(STYLES.gravity.glass), tmp = new THREE.Color();
+  const W = south.len, green = col('#8a9672'), oak = col('#d2ab74'), soffit = col('#b9ad94'), fascia = col('#a9aaa6'), dark = new THREE.Color('#35454a'), tmp = new THREE.Color();
   const P = kit.get('paint'), R = kit.get('paint', true), T = kit.get('wood');
   const glaze = (e, y0, y1, w, back) => { const n = Math.max(1, Math.round(e.len/w)); for (let i = 0; i < n; i++) { const a = e.len*i/n, z = e.len*(i+1)/n, q = (u, y) => at(e, u, -back, y);
     kit.get(rnd() < 0.55 ? 'lit' : 'glass').quad(q(a, y0), q(z, y0), q(z, y1), q(a, y1), [e.n[0], 0, -e.n[1]], tmp.copy(dark).multiplyScalar(0.85 + rnd()*0.35)); } return n; };
   const timber = (r, y0, y1, storeys) => { const p = box(r); for (const e of edges(p)) { const n = Math.max(1, Math.round(e.len/1.35));
-    if (storeys === 1) glaze(e, y0, y1, 1.35, 0.1); else for (let i = 0; i < n; i++) for (const g of [1, -1]) { const q = (u, y) => at(e, u, -0.05, y); kit.get('pane').quad(q(e.len*i/n, y0), q(e.len*(i+1)/n, y0), q(e.len*(i+1)/n, y1), q(e.len*i/n, y1), [e.n[0]*g, 0, -e.n[1]*g], tmp.set('#5f7478')); }
-    for (let i = 0; i <= n; i++) kit.put('fin', [+(y1 - y0).toFixed(3), storeys === 1 ? -.1 : -.17, .08, '#b88a54'], place(e, e.len*i/n, 0, y0), { near: 40, far: 330 });
-    for (let k = 0; k <= storeys; k++) { const y = y0 + (y1 - y0)*k/storeys; T.box(e, 0, e.len, Math.max(y0, y - 0.2), Math.min(y1, y + 0.2), -0.1, 0.06, oak, 'i'); } } };
+    if (storeys === 1) glaze(e, y0, y1, 1.35, 0.1); else for (let i = 0; i < n; i++) for (const g of [1, -1]) { const q = (u, y) => at(e, u, -0.05, y); kit.get('pane').quad(q(e.len*i/n, y0), q(e.len*(i+1)/n, y0), q(e.len*(i+1)/n, y1), q(e.len*i/n, y1), [e.n[0]*g, 0, -e.n[1]*g], tmp.set('#9fb0ad')); }
+    for (let i = 0; i <= n; i++) kit.put('fin', [+(y1 - y0).toFixed(3), storeys === 1 ? -.1 : -.24, .06, '#d2ab74'], place(e, e.len*i/n, 0, y0), { near: 60, far: 500 });
+    for (let k = 0; k <= storeys; k++) { const y = y0 + (y1 - y0)*k/storeys, mid = storeys > 1 && k === 1; T.box(e, 0, e.len, Math.max(y0, y - (mid ? .16 : .2)), Math.min(y1, y + (mid ? .26 : .2)), mid ? -.2 : -.1, 0.045, oak); if (mid) T.box(e, 0, e.len, y - .62, y - .54, -.18, .03, oak); } } };
   const frame = (r, y0, y1) => { const p = box(r); kit.get('gravel').cap(p, [], y1 + 0.02, col('#aba69d')); T.cap(p, [], y0, soffit, -1);
     for (const e of edges(p)) {
-      glaze(e, y0 + 0.3, y1 - 0.3, 2.7, 0.6); const n = Math.round(e.len/5.4);
+      glaze(e, y0 + 0.3, y1 - 0.3, 2.7, 0.6); { const m = Math.round(e.len/2.7); for (let i = 0; i < m; i++) if (rnd() < .3) { const a = e.len*i/m, b = e.len*(i+1)/m, d = .3 + rnd()*1.6, q = (u, y) => at(e, u, -.585, y); kit.get('glass').quad(q(a, y1-.3-d), q(b, y1-.3-d), q(b, y1-.3), q(a, y1-.3), [e.n[0], 0, -e.n[1]], col('#a9a89f')); } } const n = Math.round(e.len/5.4);
       P.box(e, 0, e.len, y0, y0 + 0.3, -0.62, -0.5, fascia); P.box(e, 0, e.len, y1 - 0.3, y1, -0.62, -0.5, fascia);
       for (const y of [y0 + 0.02, y1 - 0.42]) { P.box(e, -0.02, e.len + 0.02, y, y + 0.4, -0.05, 0, green); P.box(e, 0, e.len, y, y + 0.05, -0.3, 0.02, green); P.box(e, 0, e.len, y + 0.35, y + 0.4, -0.3, 0.02, green); }      // I-beams
       for (let i = 0; i <= n; i++) { const u = Math.min(e.len - 0.15, Math.max(0.15, e.len*i/n)); block(local(P, e), u - 0.15, u + 0.15, y0 + 0.4, y1 - 0.4, -0.32, 0, 0.008, green); for (const y of [y0 + .62, y1 - .62]) kit.put('joint', ['#87907c'], place(e, u, 0, y), { far: 70 }); }
@@ -271,12 +278,30 @@ function gravity(kit, poly, h, rnd) {
   timber([2, W - 0.4, 0.7, 31], 0, y[1], 2); frame(b3, y[1], y[2]);
   timber([4.5, W - 2.5, 2.8, 29], y[2], y[3], 1); frame(b5, y[3], y[4]);
   timber([6, W, 1.6, 28.5], y[4], y[5], 1); frame(b7, y[5], y[6]);
-  { // ground floor behind the timber facade: bare rooms, only the facade is after photographs
-    const r = [2.25, W - .65, .95, 30.75], C = kit.get('concrete'), f = box(r), lamp = (u, d, yy) => { const p = at(south, u, -d, 0); kit.put('tubeLight', [], spot(p[0], -p[2], yy, south.u), { far: 90 }); };
-    kit.get('stone').cap(f, [], .06, col('#b9b2a8')); C.prism(box([13, 27, 11, 23]), [], .06, y[1], col('#cfcac1')); C.prism(box([2.6, W - 1, 18, 30.5]), [box([13, 27, 11.01, 23]).slice().reverse()].slice(1), h - .28, h, col('#d5d0c6')); C.cap(box([2.6, W - 1, 18, 30.5]), [], h - .28, col('#d5d0c6'), -1);
-    for (const u of [7.5, 13.2, 19, 24.8, 30.6]) for (const d of [5.4, 28]) { const p = at(south, u, -d, 0); C.tube(p[0], -p[2], .19, .19, .06, y[1], col('#c9c4ba'), 20, false); }
-    for (let u = 5; u < W - 2; u += 3.4) for (const [d, yy] of [[4, y[1]], [8.2, y[1]], [21, h - .28], [26, h - .28]]) lamp(u, d, yy);
-    for (const [u, d] of [[8.5, 3], [15.4, 3.3], [22.4, 2.9], [28.6, 3.4]]) { const c = at(south, u, -d, 0), x = c[0], yy = -c[2]; kit.put('table', [], spot(x, yy, .06), { near: 45, far: 110 }); for (let k = 0; k < 4; k++) { const a = k*1.571 + u, g = a + Math.PI; kit.put('chair', [], spot(x + .78*Math.cos(a), yy + .78*Math.sin(a), .06, [Math.cos(g), Math.sin(g)]), { near: 30, far: 110 }); } }
+  { // entrance floor and foyer after the architects' photographs: bright spruce posts, dark polished floor, wooden
+    // arena stair beside a dark flight, gallery with wire-mesh balustrade, green steel. Room sizes are read off the pictures.
+    const C = kit.get('concrete'), F = kit.get('polished'), q = (u, d, yy) => at(south, u, -d, yy), xy = (u, d) => { const p = q(u, d, 0); return [p[0], -p[2]]; }, bx = (m, u0, u1, y0, y1, d0, d1, c, z = '') => m.box(south, u0, u1, y0, y1, -d1, -d0, c, z);
+    const spruce = col('#d9b683'), grey = col('#8b8d8c'), steel = col('#6f7d64'), floor = col('#4d4f51'), top = y[1] - .45, slab = h - .02; F.cap(box([2.25, W - .65, .95, 30.75]), [], .06, floor);
+    // door in the south front
+    const D = kit.get('steel'); for (const u of [21.1, 22.2]) { bx(D, u, u + 1.06, .08, 2.55, .62, .7, col('#55524a')); kit.get('pane').quad(at(south, u + .1, -.6, .2), at(south, u + .96, -.6, .2), at(south, u + .96, -.6, 2.45), at(south, u + .1, -.6, 2.45), [south.n[0], 0, -south.n[1]], col('#6f7c7c')); kit.put('rail', [.016, '#c9cdce'], span(q(u + (u < 22 ? .95 : .11), .53, .8), q(u + (u < 22 ? .95 : .11), .53, 1.9)), { far: 90 }); } bx(T, 20.8, 23.6, 2.55, 2.95, .55, .8, oak); for (const u of [20.8, 23.3]) bx(T, u, u + .28, .06, 2.6, .55, .8, oak);
+    // arena stair climbing west, the walking flight beside it
+    const A0 = 18.2, tiers = 9; for (let i = 0; i < tiers; i++) { const u1 = A0 - i*.82, y1 = (i+1)*slab/tiers; bx(T, u1 - .82, u1, .06, y1, 3.1, 7, i % 2 ? spruce : spruce.clone().multiplyScalar(.95), 'u'); for (const [d, k] of [[3.9, 3], [5.9, 2]]) if ((i + k) % 2) bx(kit.get('fabric'), u1 - .66, u1 - .16, y1, y1 + .06, d - .45, d + .45, col('#7d8587'), 'u'); }
+    for (let i = 0; i < 24; i++) { const g = tiers*.82/24, u1 = A0 - i*g; bx(C, u1 - g, u1, .06, (i+1)*slab/24, 7.04, 9.1, col('#53565a'), 'u'); }
+    for (const d of [3.02, 9.16]) { bx(D, 0, .001, 0, .001, d, d + .01, grey); const p = u => .06 + (A0 - u)/(tiers*.82)*slab; for (let i = 0; i < 6; i++) { const a = A0 - i*tiers*.82/6, b = A0 - (i+1)*tiers*.82/6; kit.put('rail', [.024, '#8f9596'], span(q(a, d, p(a) + 1), q(b, d, p(b) + 1)), { far: 120 }); kit.put('slab', [.05, .02, 1, '#8f9596'], spot(...xy(a, d), p(a), south.u), { far: 120 }); } }
+    // upper level: landing in the west, gallery along the north side
+    const west = A0 - tiers*.82; for (const [u0, u1, d0, d1] of [[2.4, west, 1.3, 30.6], [west, W - .8, 11.4, 30.6]]) { bx(C, u0, u1, slab - .3, slab - .02, d0, d1, col('#a3a29d')); F.quad(q(u0, d0, slab), q(u1, d0, slab), q(u1, d1, slab), q(u0, d1, slab), [0,1,0], floor); }
+    const guard = (a, b) => { const l = Math.hypot(b[0]-a[0], b[1]-a[1]), n = Math.round(l/1.35), P = t => [a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t], u = (([x, y], [X, Y]) => [(X-x)/l, (Y-y)/l])(xy(...a), xy(...b)); for (let i = 0; i <= n; i++) kit.put('slab', [.05, .02, 1.05, '#8f9596'], spot(...xy(...P(i/n)), slab, u), { far: 120 }); for (let i = 0; i < n; i++) kit.put('mesh', [+(l/n).toFixed(3), .95], spot(...xy(...P(i/n)), slab + .06, u), { far: 40 }); kit.put('rail', [.024, '#8f9596'], span(q(...a, slab + 1.06), q(...b, slab + 1.06)), { far: 140 }); };
+    guard([west, 11.4], [W - .8, 11.4]); guard([west, 1.4], [west, 3.1]); guard([west, 9.1], [west, 11.4]);
+    // walls, columns, beams, trapezoidal ceiling, light panels, reception and seats
+    bx(C, 3.6, 3.9, slab, top, 3, 10, grey); C.prism(box([5, 16, 14, 24]), [], .06, top, col('#a9aaa7')); bx(kit.get('paint'), 3.9, 3.93, slab, slab + 2.2, 7.2, 8.2, col('#9fa2a1'));
+    for (const u of [8.4, 16, 23.6, 31.2, 38.8]) for (const d of [2.1, 11.2, 20.4, 29.4]) if (u < W - 1) { for (const [a, b, c, e] of [[-.15,.15,-.15,-.13], [-.15,.15,.13,.15], [-.008,.008,-.13,.13]]) bx(P, u + a, u + b, .06, top, d + c, d + e, steel, 'tu'); }
+    for (const u of [8.4, 16, 23.6, 31.2, 38.8]) if (u < W - 1) { bx(P, u - .15, u + .15, top - .02, top, 1.2, 30.4, steel); bx(P, u - .01, u + .01, top, y[1], 1.2, 30.4, steel); } for (const d of [2.1, 11.2, 20.4]) { bx(P, 2.4, W - .8, top - .02, top, d - .15, d + .15, steel); bx(P, 2.4, W - .8, top, y[1], d - .01, d + .01, steel); }
+    for (let d = 1.4; d < 30.2; d += .3) bx(kit.get('steel', true), 2.4, W - .8, y[1] - .06, y[1] - .005, d, d + .16, col('#8a8f86'), 't');
+    const L = kit.get('lit'); for (const [u0, u1, d0, d1] of [[17, 24, 2.6, 3.7], [18, 25.5, 4.8, 5.9], [19, 24, 7, 8.1], [26, 34, 3.2, 4.3], [27.5, 36, 6, 7.1]]) { bx(P, u0, u1, top - .7, top - .46, d0, d1, col('#1d1e1f')); L.cap(box([u0 + .12, u1 - .12, d0 + .12, d1 - .12]), [], top - .705, col('#e9ebea'), -1); }
+    bx(T, 26, 27, .06, 1.12, 7.6, 11, spruce); bx(kit.get('paint'), 25.92, 25.98, .1, 1.02, 7.7, 10.9, col('#7f95a8'));
+    for (const [u, d, t] of [[24.4, 3.4, '#4d6a62'], [26.6, 2.9, '#4d6a62'], [30, 3.6, '#8d8f8b'], [32, 5.4, '#4d6a62'], [6.6, 2.7, '#9c5f49'], [5.2, 2.6, '#9c5f49']]) { const yy = d < 2.8 && u < 8 ? slab : .06, m = kit.get('fabric'); bx(m, u - .38, u + .38, yy + .24, yy + .44, d - .36, d + .36, col(t)); bx(m, u - .42, u - .3, yy + .24, yy + .82, d - .38, d + .38, col(t)); for (const g of [-.4, .3]) bx(m, u - .38, u + .3, yy + .24, yy + .62, d + g, d + g + .1, col(t)); for (const a of [-.3, .3]) for (const c of [-.3, .3]) bx(P, u + a - .012, u + a + .012, yy, yy + .24, d + c - .012, d + c + .012, col('#3c3f40')); }
+    for (const [u, d] of [[25.5, 3.6], [31, 4.5]]) kit.put('table', [], spot(...xy(u, d), -.2), { near: 45, far: 110 });
+    for (const [u, d] of [[22.5, 2.6], [24.6, 1.9], [33.5, 2.4]]) kit.put('shrub', [2], spot(...xy(u + 5, d), .3, [1, 0], .42), { near: 60, far: 110 });
   }
   railing(b3, y[2] + 0.32); railing(b5, y[4] + 0.32);
   for (const [r, yy] of [[[W - 1.9, W - 0.9, 4, 26], y[2]], [[1.2, 2.4, 5, 24], y[2]], [[W + 1, W + 2, 3, 24], y[4]], [[8, 30, -0.9, 0.1], y[4]]]) { kit.get('concrete').prism(box(r), [], yy, yy + 0.45, fascia); kit.get('grass').prism(box(r), [], yy + 0.45, yy + 0.8, col('#86a058')); }
@@ -308,17 +333,6 @@ export function handrail(kit, p, q, a, b, posts = true) {   // round steel rail 
   kit.put('rail', [.0212, STEEL], span([p[0], a + 1.17, -p[1]], [q[0], b + 1.17, -q[1]]), { near: 60, far: 420 });
   if (posts) for (let v = 0.05; v < l; v += 1.5) kit.put('post', [1.17, STEEL], spot(p[0] + u[0]*v, p[1] + u[1]*v, a + (b - a)*v/l, u), { far: 170 });
 }
-// Straight outdoor stair, 4 m wide: concrete treads and soffit, upright steel bars.
-function stairs(kit, p, q, h, tint) {
-  const len = Math.hypot(q[0]-p[0], q[1]-p[1]), u = [(q[0]-p[0])/len, (q[1]-p[1])/len], e = { a: p, u, n: [u[1], -u[0]], len }, C = kit.get('concrete'), n = Math.round(h/0.163), g = len/n, r = h/n, P = (v, d, y) => at(e, v, d, y), line = v => h*(1 - v/len);
-  for (let i = 0; i < n; i++) kit.put('tread', [+g.toFixed(4), 1.85], place(e, i*g, 0, h - (i+1)*r + .1), { far: 900 });
-  C.quad(P(0, -2, h - .5), P(len, -2, 0), P(len, 2, 0), P(0, 2, h - .5), [0,-1,0], tint);
-  for (const k of [-1, 1]) { const a = k > 0 ? 1.85 : -2, b = a + 0.15, N = [e.n[0], 0, -e.n[1]];
-    for (const [d, m] of [[a, -1], [b, 1]]) C.quad(P(0, d, h - .5), P(len, d, 0), P(len, d, .22), P(0, d, h + .22), N.map(v => v*m), tint);
-    C.quad(P(0, a, h + .22), P(len, a, .22), P(len, b, .22), P(0, b, h + .22), [0,1,0], tint);
-    for (let v = 0.1; v < len; v += 0.14) kit.put('bar', [.95, .008, STEEL], place(e, v, k*1.92, line(v) + .2), { far: 150 });
-    const w = d => [p[0] + e.n[0]*d, p[1] + e.n[1]*d], z = d => [q[0] + e.n[0]*d, q[1] + e.n[1]*d]; handrail(kit, w(k*1.92), z(k*1.92), h, 0); }
-}
 function dashes(line, on, off, f) {   // calls f(a, b) for each dash along a polyline
   let next = 0, s = 0;
   for (let i = 0; i + 1 < line.length; i++) { const a = line[i], b = line[i+1], l = Math.hypot(b[0]-a[0], b[1]-a[1]);
@@ -347,49 +361,23 @@ function well(kit, [x, y], rx, ry, ang, z) {          // oval light well: pale r
   const e = { a: inn[0], u: [Math.cos(ang), Math.sin(ang)], len: 1, n: [Math.sin(ang), -Math.cos(ang)] }; kit.get('concrete').box({ ...e, a: [x - rx*0.95*Math.cos(ang), y - rx*0.95*Math.sin(ang)] }, 0, rx*1.9, z + 0.27, z + 0.45, -0.16, 0.16, col('#e3e0d8'));
 }
 
-// One crown of leaf cards on overlapping clusters, shared by every mapped tree.
-function foliage(n, rnd) {
-  const m = new Mesher(), ball = r => { const a = rnd()*6.2832, z = rnd()*2 - 1, q = Math.sqrt(1 - z*z); return [q*Math.cos(a)*r, z*r, q*Math.sin(a)*r]; };
-  const lumps = Array.from({ length: 13 }, (_, i) => { const b = ball(1.25); return [b[0], 4.1 + b[1]*1.25, b[2], 0.75 + rnd()*0.4]; }), N = [];
-  for (let i = 0; i < n; i++) {
-    const L = lumps[i % lumps.length], d = ball(1), r = L[3]*(0.82 + rnd()*0.25), c = [L[0] + d[0]*r, L[1] + d[1]*r, L[2] + d[2]*r], u = ball(0.15*Math.sqrt(1300/n) + 0.04), w = ball(1);
-    const v = [u[1]*w[2]-u[2]*w[1], u[2]*w[0]-u[0]*w[2], u[0]*w[1]-u[1]*w[0]].map(k => k*0.6), g = 0.75 + rnd()*0.5, before = m.p.length;
-    m.add([[c[0]-u[0], c[1]-u[1], c[2]-u[2]], [c[0]+v[0], c[1]+v[1], c[2]+v[2]], [c[0]+u[0], c[1]+u[1], c[2]+u[2]], [c[0]-v[0], c[1]-v[1], c[2]-v[2]]], [0, 1, 0], new THREE.Color(0.17*g, 0.27*g, 0.055*g));
-    const o = [c[0], c[1] - 3.6, c[2]], l = Math.hypot(...o); for (let k = before; k < m.p.length; k++) m.n[k] = m.n[k]*0.35 + o[k % 3]/l*0.65;      // soft, crown-shaped shading
-  }
-  return m.mesh(null, '', true).geometry;
-}
-
-function tree(m, x, y, s, rnd, pine, inner = 1, bare = false) {
-  const from = m.p.length, z = ground(x, y);
-  const trunk = new THREE.Color('#6d5644'), leaf = new THREE.Color(pine ? '#4f6f4a' : ['#7f9a4d', '#90a857', '#6f8d49'][Math.floor(rnd()*3)]);
-  const ring = (r, h, n = 6) => Array.from({ length: n }, (_, i) => [x + r*Math.cos(i*2*Math.PI/n), h, -y + r*Math.sin(i*2*Math.PI/n)]);
-  const loft = (A, B, col) => A.forEach((p, i) => { const j = (i+1) % A.length, mid = [(p[0]+A[j][0])/2 - x, 0.2, (p[2]+A[j][2])/2 + y];
-    m.quad(p, A[j], B[j], B[i], mid, col); });
-  if (!bare) loft(ring(0.16*s, 0), ring(0.12*s, 2.2*s), trunk);
-  const prof = pine ? [[0.2,1.6],[1.7,2],[1.1,4],[1.3,4.2],[0.6,6.2],[0.05,8]] : [[0.3,1.9],[1.7,2.6],[2.1,3.9],[1.6,5.2],[0.6,6]];
-  for (let i = 0; i + 1 < prof.length; i++) loft(ring(prof[i][0]*s*inner, prof[i][1]*s, 7), ring(prof[i+1][0]*s*inner, prof[i+1][1]*s, 7), leaf.clone().multiplyScalar(0.86 + i*0.06));
-  const t = prof.at(-1), R = ring(t[0]*s*inner, t[1]*s, 7); R.forEach((p, i) => m.tri(p, R[(i+1)%7], [x, t[1]*s+0.1, -y], [0,1,0], leaf));
-  for (let k = from + 1; k < m.p.length; k += 3) m.p[k] += z;      // stand on the terrain
-}
-
 export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   mats.mode = opt.mode; mats.shared = new Map(); const root = new THREE.Group(); root.name = 'Bildungscampus Heilbronn';
   const [X0, X1, Y0, Y1] = data.base, rnd = rng(74076);
 
   // ground, streets, tracks
   const gk = new Kit(), rk = new Kit(), slab = [[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]];
-  gk.get('concrete').walls(slab, -5, 0, col('#8c4a36')); gk.get('concrete').cap(slab, [], 0, col('#d6cdbf'));
+  gk.get('concrete').walls(slab, -5, 0, col('#8c4a36')); gk.get('concrete').cap(slab, [], 0, col('#a29f98'));
   let step = 0; const lift = () => (step = (step + 1) % 13)*0.0008;      // overlapping pieces never share a plane
   for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat); g.prism(a.poly, [], 0, y, col(c)); }
   for (const r of data.roads) if (r.kind === 'road') {
-    gk.get('asphalt').ribbon(r.line, r.w, 0.082 + lift(), col('#96928d'), 0, 0.09);
+    gk.get('asphalt').ribbon(r.line, r.w, 0.082 + lift(), col('#7f7f80'), 0, 0.09);
     if (r.w >= 8) dashes(r.line, 3, 6, (a, b) => gk.get('concrete', true).ribbon([a, b], 0.14, 0.098, col('#efece4')));      // lane marking, schematic
   }
-  for (const r of data.roads) if (r.kind === 'path') gk.get('paving').ribbon(r.line, r.w, 0.105 + lift(), col('#ddd5c8'), 0, 0.11);
-  gk.get('grass').cap([[-150,-78],[-60,-152],[-36,-177],[-9,-203],[14,-217],[14,-245],[-9,-252],[-60,-219],[-98,-186],[-134,-146],[-152,-118],[-150,-112]].reverse(), [], 0.055, col('#8fa65f'));      // verges and central strip
-  gk.get('paving').ribbon([-24, -9, 3, 14, 26].map(t => toXY(21, t)), 6.9, 0.118, col('#cfc9be'), 0, 0.1);      // slabs of the footpath under the bridge
-  for (const p of [[[-131.6,-86.4],[-97.2,-119.3],[-95.2,-113.1],[-89,-97.6],[-91.2,-99.2],[-126.8,-84.6]], [[-73.6,-121.3],[-77.5,-131],[-61,-147.5],[-24.5,-114.2],[-65.4,-96.6]], [[25.2,-10.2],[25.2,-24],[36,-24],[44,-10.2]].map(q => toXY(...q)), [[25.2,13.7],[44,13.7],[36,28],[25.2,28]].map(q => toXY(...q))]) gk.get('grass').cap(p.slice().reverse(), [], 0.07, col('#8fa65f'));      // grass banks beside the steps
+  for (const r of data.roads) if (r.kind === 'path') gk.get('paving').ribbon(r.line, r.w, 0.105 + lift(), col('#b0aeaa'), 0, 0.11);
+  gk.get('grass').cap([[-150,-78],[-60,-152],[-36,-177],[-9,-203],[14,-217],[14,-245],[-9,-252],[-60,-219],[-98,-186],[-134,-146],[-152,-118],[-150,-112]].reverse(), [], 0.055, col('#75894a'));      // verges and central strip
+  gk.get('paving').ribbon([-24, -9, 3, 14, 26].map(t => toXY(21, t)), 6.9, 0.118, col('#a19f9b'), 0, 0.1);      // slabs of the footpath under the bridge
+  for (const p of [[[-131.6,-86.4],[-97.2,-119.3],[-95.2,-113.1],[-89,-97.6],[-91.2,-99.2],[-126.8,-84.6]], [[-73.6,-121.3],[-77.5,-131],[-61,-147.5],[-24.5,-114.2],[-65.4,-96.6]], [[25.2,-10.2],[25.2,-24],[36,-24],[44,-10.2]].map(q => toXY(...q)), [[25.2,13.7],[44,13.7],[36,28],[25.2,28]].map(q => toXY(...q))]) gk.get('grass').cap(p.slice().reverse(), [], 0.07, col('#75894a'));      // grass banks beside the steps
   rk.get('gravel').ribbon([toXY(-44, 1.75), toXY(38, 1.75)], 18.5, 0.15, col('#a59a8c'), 0, 0.15);      // ballast on the bridge
   const near = p => Math.hypot(p[0], p[1] + 60) < 240;
   for (const r of data.rails) {
@@ -409,16 +397,21 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   gk.parts.forEach(drape);      // lower street level and underpass
   root.add(gk.group(mats, 'Gelände'), rk.group(mats, 'Gleise'));
 
-  // surrounding city, plain volumes
-  const cx = new Mesher(), pale = col('#e4ddd1'), roofC = col('#d2c8ba');
+  // surrounding city: heights and outlines are mapped, colours, roofs and windows are typical for the quarter
+  const cx = new Kit(), cr = rng(311), WALL = ['#c9c0ac', '#bdb29d', '#cfcabd', '#ada28f', '#c0b5a5', '#a8957d'], CLAY = ['#8a4636', '#7a4034', '#96543f', '#6b4a40'], FLAT = ['#87857f', '#96938c', '#78776f', '#6d7565'];
   for (const b of data.context) {
-    const low = Math.min(...b.poly.map(p => ground(...p))); cx.prism(b.poly, [], low, b.h + low, pale, roofC);
-    if (b.roof && b.poly.length <= 8) { const s = scaled(b.poly, 0.4);
-      edges(b.poly).length === b.poly.length && b.poly.forEach((p, i) => { const j = (i+1) % b.poly.length;
-        cx.quad([p[0],b.h,-p[1]], [b.poly[j][0],b.h,-b.poly[j][1]], [s[j][0],b.h+b.roof,-s[j][1]], [s[i][0],b.h+b.roof,-s[i][1]], [0,1,0], roofC); });
-      cx.cap(s, [], b.h + b.roof, roofC); }
+    const low = Math.min(...b.poly.map(p => ground(...p))), C = cx.get('concrete'), home = b.roof > 0, pick = a => col(a[Math.floor(cr()*a.length)]), wall = home ? pick(WALL) : pick(['#aba8a1', '#96948f', '#b9b6b0', '#a49d91', '#8b8d8e']), top = b.h + low, roof = home ? pick(CLAY) : pick(FLAT);
+    C.walls(b.poly, low - .3, top + (home ? 0 : .5), wall); if (!home || b.poly.length > 8) { C.walls(b.poly, top, top + .5, wall, -1); C.cap(b.poly, [], top + .02, roof); }
+    if (home && b.poly.length <= 8) { const s = scaled(b.poly, 0.3), n = b.poly.length; b.poly.forEach((p, i) => { const j = (i+1) % n, q = b.poly[j]; C.quad([p[0],top,-p[1]], [q[0],top,-q[1]], [s[j][0],top+b.roof*1.25,-s[j][1]], [s[i][0],top+b.roof*1.25,-s[i][1]], [0,1,0], roof); }); C.cap(s, [], top + b.roof*1.25, roof); }
+    const fl = Math.max(1, Math.round(b.h/3)), g = cx.get('glass'), gap = home ? 2.7 : 3.6, w = home ? 1.05 : 2.3; for (const e of edges(b.poly)) { const n = Math.floor((e.len - .8)/gap); if (n < 1 || n > 40) continue; for (let f = 0; f < fl; f++) for (let k = 0; k < n; k++) { if (cr() < .12) continue; const u = e.len/2 + (k - (n-1)/2)*gap, y = low + f*b.h/fl + .95, h = Math.min(1.45, b.h/fl - 1.2); if (h < .6) continue; g.quad(at(e, u-w/2, .03, y), at(e, u+w/2, .03, y), at(e, u+w/2, .03, y+h), at(e, u-w/2, .03, y+h), [e.n[0], 0, -e.n[1]], col(cr() < .3 ? '#8f8c84' : '#39444a')); } }
   }
-  const context = cx.mesh(mats.concrete, 'Umgebung'); root.add(context);
+  const context = cx.group(mats, 'Umgebung'); context.name = 'Umgebung'; root.add(context);
+
+  // land around the mapped area, with the vineyard hills east and north of the town (shape after an aerial view, simplified)
+  { const L = new Kit(), g = L.get('grass'), R = 4600, a = [X0,Y0], b = [X1,Y0], c = [X1,Y1], d = [X0,Y1], q = [[-R,-R],[R,-R],[R,R],[-R,R]], P = p => [p[0], -.12, -p[1]], land = col('#7f8b61'); [[a,b,0,1],[b,c,1,2],[c,d,2,3],[d,a,3,0]].forEach(([u, v, i, k]) => g.quad(P(u), P(v), P(q[k]), P(q[i]), [0,1,0], land));
+    const hill = (t, z) => { const w = (c, s) => Math.exp(-Math.pow(((t - c + 540) % 360 - 180)/s, 2)); return Math.max(0, (150*w(62, 24) + 135*w(18, 17) + 120*w(108, 20) + 60*w(330, 26) + 45*w(150, 26) + 38)*(1 + .12*Math.sin(t*.35) + .06*Math.sin(t*1.1)))*Math.sin(Math.PI*Math.min(1, z))**1.2; }, H = (i, j) => { const t = i*3, z = j/8, r = 1700 + 1900*z + 160*Math.sin(t*.09); return [r*Math.sin(t*Math.PI/180), hill(t, z*1.02) - 2, -r*Math.cos(t*Math.PI/180)]; };
+    const M = L.get('plants'), hr = rng(8); for (let i = 0; i < 120; i++) for (let j = 0; j < 8; j++) { const k = .9 + hr()*.14; M.quad(H(i,j), H(i+1,j), H(i+1,j+1), H(i,j+1), [0,1,0], (j >= 3 ? col('#50633d') : hr() < .5 ? col('#76854f') : col('#6f7f4a')).multiplyScalar(k)); }
+    const o = L.group(mats, 'Umland'); o.children.forEach(k => { k.castShadow = false; }); root.add(o); }
 
   // campus buildings
   const buildings = new Map();
@@ -446,59 +439,42 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     } else volume(m, b, b.poly, b.holes, 0, b.levels, st, r, !st.gable);
     if (st.gable) gable(m.get('brick'), b.poly, b.levels*b.h + 0.76, st.gable);
     const grp = m.group(mats, `${b.key} ${b.name}`); grp.children.forEach(k => { k.userData.key = b.key; });
+    if (b.style === 'gravity') grp.position.y = COURT.low;
     grp.userData = { key: b.key }; root.add(grp);
     const height = b.levels*b.h, radius = Math.max(...(b.parts || [b.poly]).flat().map(p => Math.hypot(p[0]-anchor[0], p[1]-anchor[1])));
     buildings.set(b.key, { ...b, height, radius, group: grp, anchor: new THREE.Vector3(anchor[0], height + (st.gable || 0) + 5, -anchor[1]) });
   }
 
-  // footbridge over the railway, its stairs, and the glazed link between S and T
-  const bk = new Kit(), br = { wall: bk.get('concrete'), glass: bk.get('glass') }, H = 6.2, deck = col('#d9d4ca'), rail = col('#9fb4b8');
-  const strip = (line, w, yOf) => { const L = offset(line, w/2), R = offset(line, -w/2), P = (q, y) => [q[0], y, -q[1]];
-    for (let i = 0; i + 1 < line.length; i++) { const a = yOf(i), b = yOf(i+1), t = 0.55;
-      br.wall.quad(P(L[i],a), P(L[i+1],b), P(R[i+1],b), P(R[i],a), [0,1,0], deck);
-      for (const S of [L, R]) { handrail(bk, S[i], S[i+1], a, b); const l = Math.hypot(S[i+1][0]-S[i][0], S[i+1][1]-S[i][1]); for (let v = .8; v < l; v += 1.5) bk.put('clamp', [], spot(...lerp(S[i], S[i+1], v/l), a + .02, [(S[i+1][0]-S[i][0])/l, (S[i+1][1]-S[i][1])/l]), { far: 60 }); }
-      br.wall.quad(P(L[i],a-t), P(L[i+1],b-t), P(R[i+1],b-t), P(R[i],a-t), [0,-1,0], deck);
-      for (const [S, k] of [[L, 1], [R, -1]]) { const n = [(L[i][0]-R[i][0])*k, 0, -(L[i][1]-R[i][1])*k];
-        br.wall.quad(P(S[i],a-t), P(S[i+1],b-t), P(S[i+1],b), P(S[i],a), n, deck);
-        for (const s of [1, -1]) bk.get('clear').quad(P(S[i],a), P(S[i+1],b), P(S[i+1],b+1.15), P(S[i],a+1.15), n.map(v => v*s), rail); } } };
-  const main = data.bridges.filter(b => b.kind === 'footway').sort((a, b) => b.line.length - a.line.length)[0].line;
-  for (const b of data.bridges) {
-    if (b.kind === 'footway') { strip(b.line, b.line === main ? 4.5 : 3, () => H); continue; }
-    const dist = p => Math.min(...main.map(q => Math.hypot(p[0]-q[0], p[1]-q[1])));
-    let [s, e] = [b.line[0], b.line.at(-1)]; if (dist(s) > dist(e)) [s, e] = [e, s];
-    stairs(bk, s, e, H, deck);
-  }
-  for (const i of [1, 5, 9, 12]) { const p = main[Math.min(i, main.length-1)];
-    br.wall.prism([[-.4,-.4],[.4,-.4],[.4,.4],[-.4,.4]].map(q => [p[0]+q[0], p[1]+q[1]]), [], 0, H - 0.55, col('#bdb7ac')); }
+  // bridge over the railway, and the glazed link between S and T
+  const bk = new Kit(), br = { wall: bk.get('concrete'), glass: bk.get('glass') }, deck = col('#d9d4ca');
+  bridge(bk, data);
   const link = [[77,109],[59,116],[58,113],[76,106]];
   br.glass.prism(link, [], 6, 9, col('#86a9b0'), col('#c9c4ba')); br.wall.prism(link, [], 5.7, 6, deck);
-  root.add(bk.group(mats, 'Campusbrücke'));
+  root.add(bk.group(mats, 'Campusbrücke')); const vk = new Kit(); street(vk, data); root.add(vk.group(mats, 'Straße'));
 
   const fk = new Kit(), M = data.buildings.find(b => b.key === 'M'), L = data.buildings.find(b => b.key === 'L');
   const pickEdge = (b, f) => edges(b.poly).filter(e => e.len > 15).sort((p, q) => f(q.n) - f(p.n))[0];
   furniture(fk, pickEdge(M, n => -n[1]), pickEdge(L, n => n[0])); root.add(fk.group(mats, 'Ausstattung'));
   const ek = new Kit(); surroundings(ek, data); root.add(ek.group(mats, 'Umfeld'));
 
-  // mapped trees, plus loose planting inside mapped scrub areas
-  const t = new Mesher(), scrub = [], tk = new Kit(), flat = data.areas.filter(a => a.kind === 'campus'), green = data.areas.filter(a => a.kind === 'grass').map(a => a.poly).concat(data.mounds.map(m => m.poly));
-  const trunk = (p, s) => { const z = ground(...p); tk.put('trunk', [], spot(...p, z, [Math.cos(p[0]), Math.sin(p[0])], s), { near: 60, far: 700 });
-    if (flat.some(a => inPoly(...p, a.poly)) && !green.some(g => inPoly(...p, g))) tk.put('grate', [], spot(...p, z + .048, [Math.cos(PAVING_ANGLE), Math.sin(PAVING_ANGLE)]), { far: 110 }); };
-  const white = col('#ffffff'), crowns = data.trees.filter(p => !PINES.some(q => Math.hypot(p[0]-q[0], p[1]-q[1]) < 3)).map(p => { const s = 1.05 + rnd()*0.5; tree(t, p[0], p[1], s, rnd, false, opt.core || 0.5, true); trunk(p, s); return [p, s, rnd()*6.28, ground(...p)]; });
-  for (const [a, b] of [[15.5, -14.5], [15.5, 18.5], [0, -14], [0, 18], [-13, 17.5]]) { const p = toXY(a, b), k = 0.62 + rnd()*0.12; tree(t, ...p, k, rnd, false, opt.core || 0.5, true); trunk(p, k); crowns.push([p, k*0.95, rnd()*6.28, ground(...p)]); }      // evergreens at both ends of the piers
-  for (const [x, y, h] of PINES) {                         // Scots pines: bare trunk, flat crowns at the top
-    tk.put('pine', [], spot(x, y, 0).scale(new THREE.Vector3(1, h, 1)), { far: 1500 });
-    for (let k = 0; k < 7; k++) { const a = rnd()*6.28, r = k ? 0.6 + rnd()*1.5 : 0, s = 0.42 + rnd()*0.22; crowns.push([[x + r*Math.cos(a), y + r*Math.sin(a)], [s, s*0.55, s], a, h*(0.68 + 0.05*k) - 4.1*s*0.55]);
-      if (!opt.core) t.tube(x + r*Math.cos(a), y + r*Math.sin(a), s*1.7, s*0.7, h*(0.68 + 0.05*k) - 0.35, h*(0.68 + 0.05*k) + 0.35, col('#3f5638'), 7); }
-  }
-  const leaves = new THREE.InstancedMesh(foliage(opt.leaves || 1100, rng(5)), mats.leaves, crowns.length), q4 = new THREE.Matrix4(), rot = new THREE.Quaternion();      // leaf cards close to the camera
-  crowns.forEach(([p, s, a, z], i) => { const S = Array.isArray(s) ? s : [s, s, s]; leaves.setColorAt(i, Array.isArray(s) ? col('#7f9a86') : white);
-    leaves.setMatrixAt(i, q4.compose(new THREE.Vector3(p[0], z || 0, -p[1]), rot.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(...S))); });
-  root.add(tk.group(mats, 'Stämme'));
-  leaves.name = 'Laub'; leaves.receiveShadow = true; leaves.userData.detail = true; root.add(leaves);
+  // trees: mapped ones, crowns traced from the aerial photo, and loose planting in mapped scrub outside that photo
+  const tk = new Kit(), flat = data.areas.filter(a => a.kind === 'campus'), green = data.areas.filter(a => a.kind === 'grass').map(a => a.poly).concat(data.mounds.map(m => m.poly)), planted = [];
+  const trees = (p, s, grate, k = Math.floor(rnd()*3)) => { const z = ground(...p), a = rnd()*6.28, dir = [Math.cos(a), Math.sin(a)]; planted.push(p); tk.put('trunk', [], spot(...p, z, dir, s), { near: 45, far: 700 }); tk.put('crown', [k], spot(...p, z, dir, s), { near: 55, far: 6000, key: 'tree' });
+    if (grate && flat.some(a => inPoly(...p, a.poly)) && !green.some(g => inPoly(...p, g))) tk.put('grate', [], spot(...p, z + .048, [Math.cos(PAVING_ANGLE), Math.sin(PAVING_ANGLE)]), { far: 110 }); };
+  const pines = (x, y, h) => tk.put('pinetree', [Math.floor(rnd()*2)], spot(x, y, ground(x, y), [Math.cos(x), Math.sin(x)], h/14), { near: 70, far: 6000 }), noPine = p => !PINES.some(q => Math.hypot(p[0]-q[0], p[1]-q[1]) < 5);
+  for (const p of data.trees) if (noPine(p)) trees(p, 1.05 + rnd()*0.5, true);
+  const steps = [[-94,-122],[-72,-128],[-62,-98],[-90,-94]], flags = [[-146,-60],[-128,-60],[-124,-82],[-138,-84]], ring = [-187, -59], keep = [[44,-119],[53,-119],[53,-109],[44,-109]], lane = data.bridges.flatMap(b => resample(b.line, 2));
+  for (const [x, y, w] of data.canopy || []) { const p = [x, y]; if (!noPine(p) || inPoly(x, y, steps) || inPoly(x, y, flags) || inPoly(x, y, keep) || Math.hypot(x-65, y+80) < 11 || Math.hypot(x+57.6, y+10) < 5.5) continue; const under = Math.min(...lane.map(q => Math.hypot(q[0]-x, q[1]-y))) < 6, isle = Math.hypot(x - ring[0], y - ring[1]) < 24;
+    if (isle || under) tk.put('shrub', [Math.floor(rnd()*3)], spot(x, y, ground(x, y) + .05, [Math.cos(x), Math.sin(x)], 1 + rnd()*.6), { near: 45, far: 1500 }); else trees(p, Math.min(2.5, w/1.75)*(.9 + rnd()*.2)); }
+  for (const [x, y] of [[-140.5,-49.5],[-139.2,-55.4],[-134.6,-52.2],[-135.6,-57.2],[-131.4,-59.2]]) trees([x, y], 1.2 + rnd()*.25);      // young trees between the letters and building I
+  for (const [a, b] of [[15.5, -14.5], [15.5, 18.5], [0, -14], [0, 18], [-13, 17.5]]) trees(toXY(a, b), 0.62 + rnd()*0.12);      // evergreens at both ends of the piers
+  for (let i = 0; i < 6; i++) { const u = 8 + i*6.6; trees([COURT.a[0] + COURT.u[0]*u + COURT.n[0]*13.4, COURT.a[1] + COURT.u[1]*u + COURT.n[1]*13.4], 1.35 + rnd()*.3); }      // row along the north side of L
+  for (const [x, y, h] of PINES) pines(x, y, h);
+  const photo = [[-95,225],[312,37],[171,-305],[-236,-117]];
   for (const a of data.areas) if (a.kind === 'scrub') {
     const xs = a.poly.map(q => q[0]), ys = a.poly.map(q => q[1]), w = Math.max(...xs)-Math.min(...xs), h = Math.max(...ys)-Math.min(...ys);
-    for (let i = 0; i < Math.min(500, w*h/45); i++) { const x = Math.min(...xs)+rnd()*w, y = Math.min(...ys)+rnd()*h; if (inPoly(x, y, a.poly)) { const s = 0.45 + rnd()*0.4; tree(t, x, y, s, rnd, false, opt.core || 1); scrub.push([x, y, s, ground(x, y)]); } }
+    for (let i = 0; i < Math.min(500, w*h/60); i++) { const x = Math.min(...xs)+rnd()*w, y = Math.min(...ys)+rnd()*h; if (inPoly(x, y, a.poly) && !inPoly(x, y, photo) && !planted.some(q => Math.hypot(q[0]-x, q[1]-y) < 4)) rnd() < .5 ? trees([x, y], .7 + rnd()*.7) : tk.put('shrub', [Math.floor(rnd()*3)], spot(x, y, ground(x, y), [Math.cos(i), Math.sin(i)], .9 + rnd()*.8), { near: 45, far: 1500 }); }
   }
-  root.add(t.mesh(mats.plants, 'Bäume plants'));
-  delete mats.mode; delete mats.shared; return { root, buildings, context, mats, scrub, base: data.base };
+  root.add(tk.group(mats, 'Bäume'));
+  delete mats.mode; delete mats.shared; return { root, buildings, context, mats, base: data.base };
 }

@@ -16,21 +16,23 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'bridge':   ((21, -112, 7.5), (49, -38, 6.4), 32, 8, 0),
     'terrace':  ((-31.2, -10.4, 1.5), (-25.6, -9.6, 1.05), 40, 2.8, 0),
     'gravity':  ((-33, -31, 9), (-77, 15, 12.2), 27, 0, 0),
-    'gravity_w': ((-119.5, -31, 1.8), (-93, 34, 16.5), 24, 0, 0),
-    'flags':    ((-187, -52, 1.6), (-139, -65, 3.4), 28, 8, 0),
-    'steps':    ((-91, -127.5, 0.55), (-79.8, -103, 1.35), 24, 8, 0),
+    'flags':    ((-171, -62.5, 1.0), (-137, -66.5, 3.4), 24, 0, 0),
+    'steps':    ((-83, -130, -0.1), (-81, -102, 1.7), 24, 0, 0),
     'tunnel':   ((-68.5, -147.0, -2.55), (-49.5, -166.2, -2.95), 23, 0, 0),
     'aerial':   ((82, -190, 105), (-38, 4, 4), 31, 0, 0),
-    'lobby':    ((-71.6, 6.4, 1.65), (-61.2, 23.4, 2.5), 20, 0, 0),
-    'flag_detail': ((-141.5, -70.5, 3.2), (-130.9, -73.2, 5.0), 34, 5.6, 0),
+    'lobby':    ((-71.2, 11.2, 3.3), (-86, 17.6, 1.7), 20, 0, 0),
+    'court':    ((-60.4, -2.6, 0.95), (-86, 1.2, 0.35), 22, 0, 0),
+    'lift':     ((86, -146, 9.5), (45, -113, 6.0), 34, 0, 0),
+    'entrance': ((-27, -58, 1.7), (-2, -32, 5.6), 24, 0, 30),
+    'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
-EXPOSURE = {'lobby': 0.95}
-MORNING = {'gravity': (128, 24), 'lobby': (150, 24)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+EXPOSURE = {'lobby': 1.1, 'court': 1.5}
+MORNING = {'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
-MIST = {'tunnel': (0.009, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.012, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
+MIST = {'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
         'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}
 ap = argparse.ArgumentParser(); ap.add_argument('shots', nargs='*'); ap.add_argument('--samples', type=int, default=96)
-ap.add_argument('--width', type=int, default=1920); ap.add_argument('--sun', type=float, default=26); ap.add_argument('--azimuth', type=float, default=218)
+ap.add_argument('--width', type=int, default=1920); ap.add_argument('--sun', type=float, default=33); ap.add_argument('--azimuth', type=float, default=218)
 A = ap.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:])
 MAN = json.loads((ROOT/'textures/manifest.json').read_text())
 
@@ -94,64 +96,87 @@ def clear(mat):                                             # thin balustrade gl
     geo, ior = node('NewGeometry'), node('MapRange'); ior.inputs['To Min'].default_value = 1.5; ior.inputs['To Max'].default_value = 1/1.5; link(geo.outputs['Backfacing'], ior.inputs[0]); link(ior.outputs[0], f.inputs[0])      # panes have two sides; the back must not turn into a mirror
     link(f.outputs[0], mix.inputs[0]); link(a.outputs[0], mix.inputs[1]); link(g.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
 
+def frosted(mat):                                           # etched, slightly green glass: half see-through, half scattering
+    t, node, link = graph(mat); tint, a, d, g, m1, m2, out = node('VertexColor'), node('BsdfTransparent'), node('BsdfTranslucent'), node('BsdfAnisotropic', Roughness=0.12), node('MixShader'), node('MixShader'), node('OutputMaterial')
+    a.inputs[0].default_value = (.84, .92, .89, 1); link(tint.outputs[0], d.inputs[0]); m1.inputs[0].default_value = .38; m2.inputs[0].default_value = .08; link(a.outputs[0], m1.inputs[1]); link(d.outputs[0], m1.inputs[2]); link(m1.outputs[0], m2.inputs[1]); link(g.outputs[0], m2.inputs[2]); link(m2.outputs[0], out.inputs[0])
+
 for m in bpy.data.materials:
     n = m.name.split('.')[0]
     if n in MAN['materials']: pbr(m, n)
-    elif n in ('glass', 'lit'): simple(m, 0.03, 0.16 if n == 'glass' else 0.24, glass=True)
+    elif n in ('glass', 'lit'): simple(m, 0.03, 0.4 if n == 'glass' else 0.42, glass=True)
     elif n in ('clear', 'pane'): clear(m)
+    elif n == 'frost': frosted(m)
+    elif n == 'polished': simple(m, 0.16, 0.9)
     elif n == 'paint': simple(m, 0.42)
     elif n == 'water': simple(m, 0.04, 0.35)
     elif n in ('leaves', 'plants'): simple(m, 0.6, 1.9 if n == 'leaves' else 0.6, leaf=True)
 
-# --- trees: the crowns in the GLB stand in for these
-stand = next(o for o in bpy.data.objects if o.type == 'MESH' and any(s.material and s.material.name.startswith('leaves') for s in o.material_slots)).data
-def needles():
-    """One pine clump: about 260 shoots with 70 needles each, in the space of one crown lump (unit scale of the GLB crown)."""
-    r = np.random.default_rng(8); V = []; C = []
-    for _ in range(260):
-        d = r.normal(size=3); d /= np.linalg.norm(d); c = np.array([0, 0, 4.1])+d*np.array([1.75, 1.75, 1.35])*r.random()**0.4; ax = d*0.6+r.normal(size=3)*0.35+np.array([0, 0, .5]); ax /= np.linalg.norm(ax)
-        t = r.random(70); p = c+ax*(t[:, None]-.5)*.62; n = r.normal(size=(70, 3)); n -= ax*(n@ax)[:, None]; n /= np.linalg.norm(n, axis=1)[:, None]; n = n*.8+ax*.6
-        L = .26+.14*r.random(70); w = np.cross(n, r.normal(size=(70, 3))); w /= np.linalg.norm(w, axis=1)[:, None]
-        V.append(np.stack([p-w*.0075, p+w*.0075, p+n*L[:, None]], 1).reshape(-1, 3)); g = (.7+.6*r.random())*np.array([.055, .095, .04]); C.append(np.tile(np.append(g, 1), (210, 1)))
-    V, C = np.concatenate(V), np.concatenate(C); me = bpy.data.meshes.new('Needles'); me.from_pydata(V.tolist(), [], np.arange(len(V)).reshape(-1, 3).tolist())
+# --- foliage: real leaves and needles take the place of the cut-out cards in the GLB
+def coloured(name, V, C, rough, dark):
+    me = bpy.data.meshes.new(name); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype(np.float32).ravel()); me.loops.add(len(V)); me.loops.foreach_set('vertex_index', np.arange(len(V), dtype=np.int32))
+    me.polygons.add(len(V)//3); me.polygons.foreach_set('loop_start', np.arange(0, len(V), 3, dtype=np.int32)); me.update()
     c = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); c.data.foreach_set('color', C.astype(np.float32).ravel()); me.color_attributes.active_color = c
-    m = bpy.data.materials.new('needles'); simple(m, 0.5, 1.6, leaf=True); me.materials.append(m); return me
-def broadleaf():
-    """One crown: 2600 twigs on overlapping lumps, 9 folded leaves each, in the space of the GLB crown (unit scale)."""
-    r = np.random.default_rng(4); L = r.normal(size=(17, 3)); L /= np.linalg.norm(L, axis=1)[:, None]; L = L*np.array([1.2, 1.2, 1.5])*r.uniform(.55, 1, (17, 1))+np.array([0, 0, 4.05]); R = r.uniform(.5, .85, 17); V, C = [], []
-    for i in range(2600):
-        k = i % 17; d = r.normal(size=3); d /= np.linalg.norm(d); c = L[k]+d*R[k]*r.random()**.33; g = np.array([.115, .2, .038])*r.uniform(.65, 1.35); n = 9
-        ax = d*.7+r.normal(size=3)*.5+np.array([0, 0, -.15]); ax /= np.linalg.norm(ax); p = c+ax*(np.linspace(0, .3, n)[:, None]); f = r.normal(size=(n, 3))+ax*.7; f /= np.linalg.norm(f, axis=1)[:, None]
-        up = np.array([0, 0, 1.])+r.normal(size=(n, 3))*.45; w = np.cross(f, up); w /= np.linalg.norm(w, axis=1)[:, None]; q = np.cross(w, f); l = r.uniform(.07, .12, n)[:, None]
-        a, b, m1, m2, e = p, p+f*l, p+f*l*.42+w*l*.4+q*l*.14, p+f*l*.42-w*l*.4+q*l*.14, p+f*l*.45
+    m = bpy.data.materials.new(name); simple(m, rough, dark, leaf=True); me.materials.append(m); return me
+def needles(clumps, seed):
+    """A whole pine crown on the clumps of parts.js: shoots with 60 needles each."""
+    r = np.random.default_rng(seed); V = []; C = []
+    for x, y, z, R in clumps:
+        for _ in range(int(95*R)):
+            d = r.normal(size=3); d /= np.linalg.norm(d); c = np.array([x, -z, y])+d*np.array([R, R, R*.5])*r.random()**.4; ax = d*.6+r.normal(size=3)*.35+np.array([0, 0, .5]); ax /= np.linalg.norm(ax)
+            t = r.random(60); p = c+ax*(t[:, None]-.5)*.42; n = r.normal(size=(60, 3)); n -= ax*(n@ax)[:, None]; n /= np.linalg.norm(n, axis=1)[:, None]; n = n*.8+ax*.6
+            L = .11+.07*r.random(60); w = np.cross(n, r.normal(size=(60, 3))); w /= np.linalg.norm(w, axis=1)[:, None]
+            V.append(np.stack([p-w*.0045, p+w*.0045, p+n*L[:, None]], 1).reshape(-1, 3)); g = (.7+.6*r.random())*np.array([.06, .092, .045]); C.append(np.tile(np.append(g, 1), (180, 1)))
+    return coloured('Needles', np.concatenate(V), np.concatenate(C), 0.5, 1.6)
+def foliage(name, L, R, twigs, size, tint, seed, squash=1.0):
+    """Twigs with nine folded leaves on lumps with centres L and radii R."""
+    r = np.random.default_rng(seed); V, C = [], []
+    for i in range(twigs):
+        k = i % len(R); d = r.normal(size=3); d /= np.linalg.norm(d); c = L[k]+d*np.array([1, 1, squash])*R[k]*r.random()**.33; g = np.array(tint)*r.uniform(.65, 1.35); n = 9
+        ax = d*.7+r.normal(size=3)*.5+np.array([0, 0, -.15]); ax /= np.linalg.norm(ax); p = c+ax*(np.linspace(0, size*3.2, n)[:, None]); f = r.normal(size=(n, 3))+ax*.7; f /= np.linalg.norm(f, axis=1)[:, None]
+        up = np.array([0, 0, 1.])+r.normal(size=(n, 3))*.45; w = np.cross(f, up); w /= np.linalg.norm(w, axis=1)[:, None]; q = np.cross(w, f); l = r.uniform(.75, 1.3, n)[:, None]*size
+        a, b, m1, m2 = p, p+f*l, p+f*l*.42+w*l*.4+q*l*.14, p+f*l*.42-w*l*.4+q*l*.14
         V.append(np.stack([a, m1, b, a, b, m2], 1).reshape(-1, 3)); C.append(np.tile(np.append(g, 1), (6*n, 1)))
-    V, C = np.concatenate(V), np.concatenate(C); me = bpy.data.meshes.new('Crown'); me.from_pydata(V.tolist(), [], np.arange(len(V)).reshape(-1, 3).tolist())
-    c = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); c.data.foreach_set('color', C.astype(np.float32).ravel()); me.color_attributes.active_color = c
-    m = bpy.data.materials.new('crown'); simple(m, 0.5, 1.5, leaf=True); me.materials.append(m); return me
-pine, crown = needles(), broadleaf()
-for o in [o for o in bpy.data.objects if o.data == stand]:
-    sc = o.matrix_world.to_scale(); o.data = pine if sc[2] < 0.8*sc[0] else crown
-for i, (x, y, s, z) in enumerate(json.loads((ROOT/'model/scrub.json').read_text())):
-    o = bpy.data.objects.new('Scrub', crown); o.matrix_world = Matrix.LocRotScale(Vector((x, y, z)), Euler((0, 0, i*2.4)), Vector((s, s, s))); scene.collection.objects.link(o)
-for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith('Bäume')]: bpy.data.objects.remove(o)      # solid cores, only needed in the viewer
+    return coloured(name, np.concatenate(V), np.concatenate(C), 0.5, 1.5)
+def crown(seed, tint):
+    r = np.random.default_rng(seed); L = r.normal(size=(20, 3)); L /= np.linalg.norm(L, axis=1)[:, None]; L = L*np.array([1.3, 1.3, 1.5])*r.uniform(.55, 1, (20, 1))+np.array([0, 0, 4.05]); return foliage('Crown', L, r.uniform(.5, .85, 20), 3000, .085, tint, seed+1)
+TINT = [(.105, .15, .04), (.14, .18, .045), (.085, .125, .042)]; made = {}
+def replacement(kind, k):
+    if (kind, k) not in made:
+        if kind == 'crown': made[kind, k] = crown(4+k, TINT[k%3])
+        elif kind == 'pinetree': made[kind, k] = needles(json.loads((ROOT/'model/pines.json').read_text())[k%2], 8+k)
+        elif kind == 'shrub': r = np.random.default_rng(k); made[kind, k] = foliage('Shrub', np.column_stack([r.uniform(-.65, .65, 6), r.uniform(-.65, .65, 6), r.uniform(.5, 1.2, 6)]), np.full(6, .62), 1000, .06, TINT[k%3], k)
+        else: made[kind, k] = foliage('Hedge', np.array([[x, y, z] for x in (-.3, 0, .3) for y in (-.18, .18) for z in (.2, .45)]), np.full(12, .24), 900, .028, (.10, .035, .04), k)
+    return made[kind, k]
+kinds = {}
+for o in list(bpy.data.objects):
+    if o.type != 'MESH' or not o.data.materials or not o.data.materials[0]: continue
+    mat = o.data.materials[0].name.split('.')[0]
+    if mat == 'leaves':
+        if o.data not in kinds:
+            n = len(o.data.polygons); z = max(v.co.z for v in o.data.vertices); kind = 'pinetree' if z > 9 else 'crown' if z > 4 else 'shrub' if z > 1.2 else 'hedge'; kinds[o.data] = replacement(kind, sum(1 for q in kinds.values() if q.name.split('.')[0] == {'pinetree': 'Needles', 'crown': 'Crown', 'shrub': 'Shrub', 'hedge': 'Hedge'}[kind]))
+        o.data = kinds[o.data]
+    elif mat == 'plants' and 'Umland' not in o.name: bpy.data.objects.remove(o)      # dark cores, only needed in the viewer
 
 # --- low, slanting sun and a clear evening sky
 sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); scene.collection.objects.link(sun)
-sun.data.energy, sun.data.angle, sun.data.color = 5.2, math.radians(0.6), (1, 0.80, 0.58)
+sun.data.energy, sun.data.angle, sun.data.color = 5.2, math.radians(0.6), (1, 0.89, 0.74)
 world = scene.world = bpy.data.worlds.new('Sky'); world.use_nodes = True; wt = world.node_tree; wt.nodes.clear()
 sky, bg, wo = wt.nodes.new('ShaderNodeTexSky'), wt.nodes.new('ShaderNodeBackground'), wt.nodes.new('ShaderNodeOutputWorld')
 sky.sky_type = 'MULTIPLE_SCATTERING'; sky.sun_disc = False
 bg.inputs[1].default_value = 0.085; wt.links.new(sky.outputs[0], bg.inputs[0]); wt.links.new(bg.outputs[0], wo.inputs[0])
 
-# --- land beyond the mapped base
-x0, x1, y0, y1 = json.loads((ROOT/'data/campus.json').read_text())['base']; R = 4500; me = bpy.data.meshes.new('Far')      # a frame around the base, which has streets below zero
-me.from_pydata([(-R, -R, -.05), (R, -R, -.05), (R, R, -.05), (-R, R, -.05), (x0, y0, -.05), (x1, y0, -.05), (x1, y1, -.05), (x0, y1, -.05)], [], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
-far = bpy.data.objects.new('Far', me); scene.collection.objects.link(far); m = bpy.data.materials.new('far'); far.data.materials.append(m)
-t, node, link = graph(m); b, o = node('BsdfPrincipled', Roughness=0.95), node('OutputMaterial'); b.inputs['Base Color'].default_value = (0.30, 0.29, 0.20, 1); link(b.outputs[0], o.inputs[0])
-
 def light(azimuth, elevation):
     az, el = math.radians(azimuth), math.radians(elevation); sky.sun_elevation, sky.sun_rotation = el, az
     sun.rotation_euler = Vector((math.sin(az)*math.cos(el), math.cos(az)*math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
+
+def lamps(name):
+    """The foyer has large light panels; area lights stand in for them."""
+    out = []
+    if name == 'lobby':
+        for u, d in ((20.5, 3.2), (21.7, 5.4), (21.5, 7.6), (30, 3.8), (31.7, 6.6), (12, 6), (28, 12), (18, 14)):
+            l = bpy.data.lights.new('Panel', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = 6, 1; l.energy = 300; l.color = (1, .95, .88); o = bpy.data.objects.new('Panel', l); scene.collection.objects.link(o)
+            o.location = (-102.89+.92365*u+.38324*d, 17.24-.38324*u+.92365*d, 6.55); o.rotation_euler = (0, 0, -.393); o.visible_camera = o.visible_glossy = False; out.append(o)
+    return out
 
 def mist(name):
     if name not in MIST: return None
@@ -195,9 +220,10 @@ import cv2
 for name in A.shots or SHOTS:
     pos, target, lens, stop, grass = SHOTS[name]; light(*MORNING.get(name, (A.azimuth, A.sun))); cam.location = pos; aim = Vector(target)-Vector(pos); cam.rotation_euler = aim.to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens
     cam.data.dof.use_dof = stop > 0; cam.data.dof.focus_distance = aim.length; cam.data.dof.aperture_fstop = stop or 8
-    extra = blades(pos, grass) if grass else None; fogbox = mist(name)
+    extra = blades(pos, grass) if grass else None; fogbox = mist(name); extra_l = lamps(name)
     shoot(out/f'{name}_raw.png', False, EXPOSURE.get(name, 0))
     if fogbox: bpy.data.objects.remove(fogbox)
+    for o in extra_l: bpy.data.objects.remove(o)
     shoot(out/f'{name}_z.png', True)
     if extra: bpy.data.objects.remove(extra)
     # aerial perspective: distant surfaces fade towards the warm light of the sky
