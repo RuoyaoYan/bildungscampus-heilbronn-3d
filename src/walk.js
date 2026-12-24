@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeStudent } from './student.js';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const PLACES = {       // [x, y, height, looking towards x, y]
-  '中央广场': [-22, -66, .1, -34, -42], '食堂门口': [-44.6, -48.6, .1, -41.5, -39.8], '食堂里': [-29.6, -23.2, -3.9, -41, -34], 'GRAVITY': null, 'OpenSpace': null, '校园桥': [14.5, -62.5, 8.3, 45, -92], '人行隧道': [-66.6, -148.8, -2, -48, -166.5],
+  '中央广场': [-22, -66, .1, -34, -42], '食堂门口': [-44.6, -48.6, .1, -41.5, -39.8], '食堂里': null, 'GRAVITY': null, 'OpenSpace 门口': null, 'OpenSpace': null, '校园桥': [14.5, -62.5, 8.3, 45, -92], '人行隧道': [-66.6, -148.8, -2, -48, -166.5],
 };
 const PEOPLE = [       // others: colours, and a loop they walk
   [{ jacket: '#6d7f5c', trousers: '#3a4356', hat: '#2b211b', pack: '#26282b' }, [[-20, -52], [-31, -58], [-46, -52], [-52, -46.5], [-58, -56], [-40, -64]]],
@@ -17,7 +17,7 @@ const SIT = [{ jacket: '#506a86' }, { jacket: '#a4483c', hat: '#3a2a20' }, { jac
 
 export function makeWalk({ campus, scene, cam, ctl, canvas, light, shadow, load, touch }) {
   const { walk } = campus, keys = new Set(), look = { yaw: 0, pitch: .12, dist: 3.3, want: 3.3 }, stick = { x: 0, y: 0, id: null }, me = { x: 0, y: 0, z: 0 }, drag = new Map(), head = new THREE.Vector3(), eye = new THREE.Vector3(), warm = new THREE.Color('#fff2dc'), floorTone = new THREE.Color('#dccdb2');
-  for (const r of walk.rooms) if (r.name !== '食堂') PLACES[r.name] = [...r.enter.at, 1, ...r.enter.look];
+  for (const r of walk.rooms) { const s = r.start || r.enter, z = r.name === '食堂' ? -4.7 : 1; PLACES[r.name === '食堂' ? '食堂里' : r.name] = [...s.at, z, ...s.look]; if (r.name === 'OpenSpace') PLACES['OpenSpace 门口'] = [...r.enter.at, 1, ...r.enter.look]; }
   let on = false, student = null, others = [], face = 0, vz = 0, speed = 0, run = false, inside = 0, seat = null, action = null, still = 0, blob = null, moved = 1e9, sx = 0, sy = 0, ready = null, lens = null;
   const people = () => [me, ...others.filter(o => o.near).map(o => o.at)];
 

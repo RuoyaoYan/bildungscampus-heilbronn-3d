@@ -32,10 +32,18 @@ python3 -m http.server 8000
 |---|---|
 | ![](render/hall.jpg) | ![](render/openspace.jpg) |
 
-| 室内 | 依据照片 | 估算的部分 |
+| 室内 | 依据 | 估算的部分 |
 |---|---|---|
-| 食堂 | 入口平台、木楼梯、玻璃电梯、卵石形吊灯、白色细柱、绿红米灰色椅子、木地板、玻璃庭院（Roland Halbe，2020） | 层高 3.9 m、大厅范围、柱网、桌椅数量和摆法；取餐台与菜单屏是示意 |
-| OpenSpace | 铆接钢柱和灯带、二层平台与垂挂植物、白砖墙、吸音板、紫色顶光、沙发和圆桌、活动屏幕、橙色地贴（用户实拍） | 门的位置、柱距、平台宽度、家具摆法；照片以外的区域按同样做法延续 |
+| 食堂 | 建筑师的地下层平面图和剖面图：大厅轮廓、庭院、16 根柱子、楼梯、电梯、餐台、每张长桌和圆桌的位置与朝向，地下层深 4.7 m；椅子、灯、墙面和餐台外观依据 Roland Halbe 的照片 | 餐台里的菜品、厨房墙上的窗口、靠墙卡座的细节 |
+| OpenSpace | 官网的平面图：柱网、主入口、西侧两个门、阶梯舞台、自动贩卖机墙、斜桥、各房间；外观、行车、绿植、家具依据官网媒体照片和用户实拍 | 层高、二层玻璃房间的范围、桌椅的具体摆放；南段（TUM）和北端（42）不能进 |
+
+| 食堂取餐区 | OpenSpace 咖啡区 |
+|---|---|
+| ![](render/counters.jpg) | ![](render/cafe.jpg) |
+
+| 食堂到图书馆路上的木桌椅 | OpenSpace 西侧院子 |
+|---|---|
+| ![](render/woodtables.jpg) | ![](render/osyard.jpg) |
 
 ## 材质与渲染
 
@@ -78,7 +86,7 @@ npm install && npm run export
 **Cycles 渲染**（Blender 5，`pip install bpy`）：
 
 ```bash
-for s in hall hall_lift openspace mensa mensa_edge entrance lift court flags lobby steps flag_detail gravity plaza aerial tunnel terrace axis; do python tools/render_cycles.py $s --samples 20 --width 1600; done   # 每张单独一个进程，省内存
+for s in hall counters cafe osyard woodtables openspace mensa mensa_edge entrance lift court flags lobby steps flag_detail gravity plaza aerial tunnel terrace axis; do python tools/render_cycles.py $s --samples 20 --width 1600; done   # 每张单独一个进程，省内存
 ```
 
 法线图与高度图（Bump）叠加；织物有绒毛和透光，钢材为各向异性金属，玻璃按菲涅尔反射。太阳高度角 33–38°，远处的空气透视由深度图合成。棱边用 Bevel 节点柔化 4–9 mm；各空间有低密度体积雾（`MIST`，每米 0.0016–0.004；航拍和旗面特写不加）。树冠和松针在渲染脚本里单独生成。
@@ -95,7 +103,7 @@ for s in hall hall_lift openspace mensa mensa_edge entrance lift court flags lob
 npm run check     # 核对没有两份相同的网格数据
 ```
 
-当前结果：977 份网格，29,435 个副本；存储 73 万个三角面，显示 587 万个；几何数据 48.6 MB，不共享则为 346.7 MB。网页版按距离切换精细和简化两种形状。
+当前结果：1007 份网格，29,356 个副本；存储 81 万个三角面，显示 611 万个；几何数据 53.5 MB，不共享则为 361.1 MB。网页版按距离切换精细和简化两种形状。
 
 GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网栏杆的夹层和绿色钢梁依据设计方照片，房间尺寸是从照片估读的，接待台后面的部分为示意。食堂和 OpenSpace 的室内见上文。其他楼没有室内，窗帘是随机分布的。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
 
@@ -158,9 +166,10 @@ npm run export    # campus.json → .glb
 | H、D | 砖墙、横向长窗 | 窗位；A、B、C 没有找到照片，按 D 处理 |
 | K | 横向金属百叶 | G 没有找到照片，按 K 处理 |
 | R | 双层玻璃幕墙 | 分格 |
-| 食堂 | 两座相对切开的草丘；切口边缘从东北端贴地升起、到西南端最高；弧形玻璃立面、金属檐带、玻璃栏板、蛋形下沉庭院和椭圆采光井 | 最高点 4.84 m 和 4.05 m，由五张 Roland Halbe 的照片反算；庭院的位置和大小按照片目测 |
+| 食堂 | 两座相对切开的草丘；切口边缘从东北端贴地升起、到西南端最高；弧形玻璃立面、金属檐带、玻璃栏板、蛋形下沉庭院和椭圆采光井 | 最高点 4.84 m 和 4.05 m，由五张 Roland Halbe 的照片反算；庭院和采光井的位置取自建筑师平面图 |
 | iL | 白墙、连续阳台、退台顶层（依据建筑师效果图，不是实景照片） | 平面、层数 |
-| OS、HIP、E3、E38 | 没有核对到外观照片 | 整个立面 |
+| OS | 西面依据官网照片：红砖、弧拱窗、白色卷帘、石窗台、黑色拱形门斗、浅灰金属屋面；东面依据室内照片里的窗 | 窗距、高度、南北两端 |
+| HIP、E3、E38 | 没有核对到外观照片 | 整个立面 |
 
 **尺寸**
 
@@ -171,7 +180,8 @@ npm run export    # campus.json → .glb
 - 建成年份、面积、车位来自 DHBW 平面图（2018 年 12 月）；O 楼面积来自 Baumeister。
 - iL：三栋新楼还没有画进 OSM，用这几个地址留下的旧轮廓代替，4 层是估算。
 - E38 按 2 层处理；E3 的地址点落在标为 Fügerstraße 1 的建筑内，按同一栋处理。
-- 遮阳伞、桌椅、灯杆、自行车架、屋顶设备、车道线都是示意；松树的位置依据照片目测。
+- M 楼南侧的木桌椅、GRAVITY 前的野餐桌和大花盆依据用户 2025 年秋的实拍，数量和间距从照片估读。
+- 遮阳伞、灯杆、自行车架、屋顶设备、车道线都是示意；松树的位置依据照片目测。
 - 除南侧和西侧街面外，地形按平地处理；除食堂、OpenSpace 和 GRAVITY 底层外，没有室内。F 楼（Hofkammer）没有建模，那里计划改建高楼。
 
 ## 数据来源
@@ -180,7 +190,8 @@ npm run export    # campus.json → .glb
 
 - [DHBW 校区平面图](https://www.dhbw.de/fileadmin/user_upload/Lageplan_BC_20181215.pdf)
 - [NavigaTUM：Campus Heilbronn 建筑列表](https://nav.tum.de/en/campus/heilbronn)
-- [OpenSpace](https://openspace.hn/)
+- [OpenSpace](https://openspace.hn/)、[平面图](https://openspace.hn/api/media/file/room-1.png)、[媒体照片](https://openspace.hn/media)
+- [haustec：食堂平面图与剖面图（Auer Weber）](https://www.haustec.de/gebaeudehuelle/glas-fassade/schollglas-spezialverglasung-fuer-unterirdischen-speisesaal)、[baunetz wissen](https://www.baunetzwissen.de/stadt--und-dachbegruenung/objekte/kultur-bildung/mensa-auf-dem-bildungscampus-in-heilbronn-9700118)
 - [hip Turm（施工方 amos-bau）](https://www.amos-bau.de/hochbau/projekte/hip-turm/)
 - [i Live Campus Living（建筑师 ai-p）](https://www.ai-p.de/projekte/investorenobjekte/campus-living-heilbronn)
 - [Auer Weber：GRAVITY – Campus Founders](https://www.auer-weber.de/en/projects/details/bildungscampus-campus-founders.html)

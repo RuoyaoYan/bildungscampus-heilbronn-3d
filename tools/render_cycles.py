@@ -26,9 +26,12 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'court':    ((-60.4, -2.6, 0.95), (-86, 1.2, 0.35), 22, 0, 0),
     'lift':     ((86, -146, 9.5), (45, -113, 6.0), 34, 0, 0),
     'entrance': ((-26.83, -69.84, 1.83), (-26.83+20*0.42101, -69.84+20*0.89272, 1.83+20*0.17631), 27.7, 0, 30),      # same place and lens as Kiliansmännle's photograph, solved from 25 points
-    'hall':     ((-29.6, -23.4, -2.2), (-41, -34.4, -1.9), 20, 0, 0),
-    'hall_lift': ((-37.5, -49.5, -2.35), (-45.5, -35.5, -1.2), 20, 0, 0),
-    'openspace': ((-91.0, 252.6, 1.6), (-82.5, 288.5, 2.5), 21, 0, 0),
+    'hall':     ((-50.6, -36.2, -3.0), (-38.5, -25.5, -2.35), 19, 0, 0),
+    'counters': ((-26.2, -27.2, -2.95), (-34.5, -41, -3.75), 21, 0, 0),
+    'openspace': ((-58.6, 335.6, 1.6), (-68.6, 311.4, 2.7), 21, 0, 0),
+    'cafe':     ((-69.9, 331.2, 1.6), (-63.4, 346.8, 1.65), 21, 0, 0),
+    'osyard':   ((-88.5, 330.5, 1.7), (-68.5, 343, 2.9), 22, 0, 0),
+    'woodtables': ((-37.6, -11.8, 1.65), (-22.5, -7.2, 1.2), 26, 0, 14),
     'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
 # Positions, headings (rad), focal lengths, lens shifts and formats of photographs by Roland Halbe, solved from the facades. For comparison.
@@ -41,9 +44,9 @@ SHIFT = {
 }
 for k, v in SHIFT.items(): SHOTS[k] = (v[:3], (v[0]+20*math.sin(v[3]), v[1]+20*math.cos(v[3]), v[2]), v[4], 0, 24 if v[2] < 3 else 0)
 ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
-EXPOSURE = {'hall': .75, 'hall_lift': .75, 'openspace': .3, 'lobby': 1.75, 'court': 1.0}
+EXPOSURE = {'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
 SPRING = {'entrance', *SHIFT}      # taken in April: thin young leaves
-MORNING = {'hall': (200, 44), 'hall_lift': (200, 44), 'openspace': (150, 24), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+MORNING = {'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
 MIST = {'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
         'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}
@@ -260,10 +263,10 @@ def lamps(name):
         for u, d in ((20.5, 3.2), (21.7, 5.4), (21.5, 7.6), (30, 3.8), (31.7, 6.6), (12, 6), (28, 12), (18, 14)):
             l = bpy.data.lights.new('Panel', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = 6, 1; l.energy = 300; l.color = (1, .95, .88); o = bpy.data.objects.new('Panel', l); scene.collection.objects.link(o)
             o.location = (-102.89+.92365*u+.38324*d, 17.24-.38324*u+.92365*d, 6.55); o.rotation_euler = (0, 0, -.393); o.visible_camera = o.visible_glossy = False; out.append(o)
-    if name.startswith('hall'):
-        for x, y, z, w in ((-46, -33, 1.2, 9), (-36, -29, 1.6, 7), (-31, -46, -.65, 9), (-24, -38, -.65, 8), (-45, -45, -.65, 6), (-52, -32, -.65, 6), (-22, -30, -.65, 6)): out.append(area((x, y, z), w, w, 42*w, (1, .87, .7)))
-    if name == 'openspace':
-        for s in range(6, 90, 7):
+    if name in ('hall', 'counters'):
+        for x, y, z, w in ((-50, -30, .2, 8), (-41, -22, .2, 7), (-40, -31, 1.8, 6), (-33, -22, .1, 6), (-29, -31.5, -1.85, 6), (-33, -38, -1.85, 6), (-37, -44, -1.85, 6), (-44, -44, -1.85, 6), (-24.5, -25, -1.85, 5)): out.append(area((x, y, z), w, w, 42*w, (1, .87, .7)))
+    if name in ('openspace', 'cafe', 'osyard'):
+        for s in range(66, 132, 7):
             for d in (3.4, 20.2): out.append(area((-106.75+.3771*s+.9262*d, 250.2+.9262*s-.3771*d, 3.36), 5, 4, 120, (1, .95, .88)))
             out.append(area((-106.75+.3771*s+.9262*11.8, 250.2+.9262*s-.3771*11.8, 10), 5, 5, 60, (.55, .4, 1)))
     return out

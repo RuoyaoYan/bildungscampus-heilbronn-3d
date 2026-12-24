@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildCampus, PBR } from './campus.js';
 import { makeWalk } from './walk.js';
@@ -50,12 +51,13 @@ async function start() {
   dome.material.uniforms.mieCoefficient.value = 0.004; dome.material.uniforms.mieDirectionalG.value = 0.75; skyScene.add(dome);
   function updateSky(day) {
     dome.material.uniforms.sunPosition.value.copy(sunDir);
-    const next = pmrem.fromScene(skyScene, 0.02, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane', 'frost', 'polished']) { mats[k].envMap = next.texture; mats[k].envMapIntensity = (k === 'steel' ? 0.4 : k === 'glass' || k === 'lit' ? 0.42 : 0.3)*(0.06 + 0.94*day); base[k] = mats[k].envMapIntensity; }      // matt surfaces keep the plain sky light
+    const next = pmrem.fromScene(skyScene, 0.02, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane', 'frost', 'polished']) { mats[k].envMap = indoors && shiny.includes(k) ? lamps : next.texture; mats[k].envMapIntensity = (k === 'steel' ? 0.4 : k === 'glass' || k === 'lit' ? 0.42 : 0.3)*(0.06 + 0.94*day); base[k] = mats[k].envMapIntensity; }      // matt surfaces keep the plain sky light
     env?.dispose(); env = next; if (picked) pick(picked);
   }
 
   const base = { color: new THREE.Color(), ground: new THREE.Color(), power: 1 }, shiny = ['steel', 'polished', 'glass', 'lit']; let indoor = 0;
-  function roomLight(k, warm, tone) { if (k === indoor && k === 0) return; indoor = k; sky.color.copy(base.color); sky.groundColor.copy(base.ground); if (k) { sky.color.lerp(warm, k); sky.groundColor.lerp(tone, k); } sky.intensity = base.power*(1 - k) + 2.15*k; mats.plaster.emissiveIntensity = .2 - .12*k; for (const m of shiny) mats[m].envMapIntensity = base[m]*(1 - .62*k); }
+  let lamps = null, indoors = false;
+  function roomLight(k, warm, tone) { if ((k > .5) !== indoors) { indoors = k > .5; lamps ||= pmrem.fromScene(new RoomEnvironment(), .04).texture; for (const m of shiny) mats[m].envMap = indoors ? lamps : env.texture; } if (k === indoor && k === 0) return; indoor = k; sky.color.copy(base.color); sky.groundColor.copy(base.ground); if (k) { sky.color.lerp(warm, k); sky.groundColor.lerp(tone, k); } sky.intensity = base.power*(1 - k) + 2.15*k; mats.plaster.emissiveIntensity = .2 - .12*k; for (const m of shiny) mats[m].envMapIntensity = indoors ? (m === 'steel' ? .55 : .3) : base[m]*(1 - .62*k); }
   let dirty = true, fly = null;
   const redraw = () => { dirty = true; };
   ctl.addEventListener('change', redraw);

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { COURT, drape, ground, toXY } from './terrain.js';
 import { FACADES, HEADS } from './facades.js';
 import { mensa, plan } from './mensa.js';
-import { diningHall, openSpace } from './interior.js';
+import { diningHall, factoryShell, openSpace } from './interior.js';
 import { doorLeaves, walkPlan } from './nav.js';
 import { surroundings } from './surroundings.js';
 import { bridge, resample, street } from './street.js';
@@ -117,8 +117,8 @@ class Mesher {                  // collects coloured faces into one indexed geom
     const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = !detail; m.receiveShadow = true; m.userData.detail = !!detail; return m;
   }
 }
-const SOLID = { trunk: .2, pinetree: .28, lamp: .12, streetlamp: .12, mast: .09, spotmast: .16, fingerpost: .1, signal: .12, catenary: .2, bollard: .1, parasol: .06, table: .42, car: .95, hedge: .5 };      // things one walks around
-const SHADE = { longtable: [3.5, 2.7], sofa: [3, 1.7], pouf: [1.5, 1.1], sidetable: [1.2, 1.2], hightable: [2.3, 2.1], shelf: [2, .95], board: [2, 1], screen: [1.5, 1.2], pot: [1.2, 1.2], lattice: [1.3, 1.2], counter: [1, 1] };      // soft contact shadows, only in the viewer
+const SOLID = { trunk: .2, pinetree: .28, lamp: .12, streetlamp: .12, mast: .09, spotmast: .16, fingerpost: .1, signal: .12, catenary: .2, bollard: .1, parasol: .06, table: .42, woodtable: .62, picnic: .8, planter: .7, car: .95, hedge: .5 };      // things one walks around
+const SHADE = { longtable: [4.4, 2.5], roundtable: [2.4, 2.4], sofa: [3, 1.7], seat: [1.7, 1.4], cube: [1.1, 1.1], desk: [2.4, 1.6], pouf: [1.5, 1.1], sidetable: [1.2, 1.2], hightable: [2.3, 2.1], shelf: [2, .95], board: [2, 1], screen: [1.5, 1.2], pot: [1.2, 1.2], lattice: [1.3, 1.2], counter: [1, 1] };      // soft contact shadows, only in the viewer
 let solids = [];
 class Kit {                     // one Mesher per material; `detail` parts are only drawn close to the camera
   constructor() { this.parts = new Map(); this.lib = new Library(Mesher); }
@@ -296,11 +296,13 @@ const rect = (x, y, l, w, u) => [[-l/2, -w/2], [l/2, -w/2], [l/2, w/2], [-l/2, w
 // Street furniture. Positions are schematic; the terrace belongs to the cafeteria on the ground floor of M.
 function furniture(kit, terrace, racks) {
   const xy = (e, u, d) => [e.a[0] + e.u[0]*u + e.n[0]*d, e.a[1] + e.u[1]*u + e.n[1]*d], near = { near: 45, far: 250 };
-  [4, 9.5, 15, 20.5, 26].forEach((u, i) => {
-    kit.put('parasol', ['#343a44'], spot(...xy(terrace, u, 4.2), .05, [Math.cos(i*.9), Math.sin(i*.9)]), { near: 40, far: 500 });
-    const [tx, ty] = xy(terrace, u + 1.25, 4.35); kit.put('table', [], spot(tx, ty, .05, [Math.cos(i), Math.sin(i)]), near);
-    for (let k = 0; k < 4; k++) { const a = k*Math.PI/2 + .6 + i, r = .74 + .07*Math.sin(i*5 + k*3), b = a + Math.PI + .22*Math.sin(i*3 + k*7); kit.put('chair', [], spot(tx + r*Math.cos(a), ty + r*Math.sin(a), .05, [Math.cos(b), Math.sin(b)]), { near: 30, far: 160 }); }
-  });
+  [19.5, 24, 28.5].forEach((u, i) => kit.put('parasol', ['#343a44'], spot(...xy(terrace, u, 4.2), .05, [Math.cos(i*.9), Math.sin(i*.9)]), { near: 40, far: 500 }));
+  // wooden tables and chairs between the grass hill and M, on the way to the library (after a photograph by the user, 2025; number and spacing are read off it)
+  { let k = 0; for (const [d, us] of [[2.6, [2.2, 5.1, 8, 10.9, 13.8, 18, 21.6, 25.2, 28.8]], [5.3, [1.2, 4.1, 7, 9.9, 12.8, 15.7]], [8, [2.6, 5.6, 8.6]]]) for (const u0 of us) { const a = .05*Math.sin(k*2.1), t = terrace.u, dir = [t[0]*Math.cos(a) - t[1]*Math.sin(a), t[1]*Math.cos(a) + t[0]*Math.sin(a)], m = [dir[1], -dir[0]], c = xy(terrace, u0 + .15*Math.sin(k*3.7), d); k++; kit.put('woodtable', [], spot(...c, .05, dir), { near: 40, far: 300 });
+      for (const [x, g] of [[-.4, 1], [.4, 1], [-.4, -1], [.4, -1]]) { const b = .22*Math.sin(k*5 + x*9 + g), y = g*(.72 + .1*Math.sin(k*3 + x*7)), f = [-m[0]*g*Math.cos(b) + dir[0]*Math.sin(b), -m[1]*g*Math.cos(b) + dir[1]*Math.sin(b)]; kit.put('woodchair', [], spot(c[0] + dir[0]*x + m[0]*y, c[1] + dir[1]*x + m[1]*y, .05, f), { near: 30, far: 200 }); } } }
+  // in front of GRAVITY: picnic tables, concrete blocks and large planters, from the same photograph
+  { const C = COURT, at2 = (u, d) => [C.a[0] + C.u[0]*u - C.n[0]*d, C.a[1] + C.u[1]*u - C.n[1]*d], z = C.low + .05; for (const [u, d, c, a] of [[33.5, -3.6, '#a9a69d', .2], [29.4, -3.2, '#a9a69d', -.15], [12.5, -3.8, '#8fa06a', .3], [8, -3.2, '#8fa06a', -.2]]) kit.put('picnic', [c], spot(...at2(u, d), z, [C.u[0]*Math.cos(a) - C.u[1]*Math.sin(a), C.u[1]*Math.cos(a) + C.u[0]*Math.sin(a)]), { far: 260 });
+    for (const [u, d] of [[17.2, -4.2], [15.2, -3.4], [4.6, -3.4]]) { kit.put('planter', [], spot(...at2(u, d), z), { far: 400 }); kit.put('shrub', [Math.round(u) % 3], spot(...at2(u, d), z + .8, [1, 0], .95), { near: 45, far: 600 }); } for (const [u, d] of [[25.6, -5], [27.2, -5.1], [19.6, -5], [31.2, -5.1]]) kit.put('slab', [1.3, .6, .5, '#b3aea4'], spot(...at2(u, d), z, C.u), { far: 260 }); }
   for (let i = 0; i < 9; i++) kit.put('hoop', [], spot(...xy(racks, 3 + i*.95, 3), .05, racks.n), { far: 160 });
   for (const [x, y] of [[12, 13], [17.5, 26], [23, 39], [-66, -46], [-6, -30], [-52, -88]]) kit.put('lamp', [], spot(x, y, ground(x, y) + .045, [.92, -.39]), { far: 420 });
   [['WISSEN TEILEN', 0], ['BILDUNG', 2.1], ['AULA', 4.2], ['DIETER SCHWARZ STIFTUNG', 0]].forEach(([t, ph], i) => { const [x, y] = [[-29.6, -69], [-33.2, -67.5], [-36.8, -66], [-40.3, -64.5]][i]; kit.put('mast', [], spot(x, y, .045, [.92, -.39], .92), { far: 900 }); kit.put('flag', ['#2b5a93', ph, t, '#ffffff'], spot(x, y, 6.9, [.92, -.39], .92), { near: 40, far: 900 }); });      // four blue flags in front of the Aula; the second and third text cannot be read
@@ -466,7 +468,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   // campus buildings
   const buildings = new Map(); let lobby = null;
   for (const b of data.buildings) {
-    const m = new Kit(), st = b.key === 'OS' ? { ...STYLES[b.style], hollow: { edge: 4, door: [10.4, 13.2] } } : STYLES[b.style], r = rng([...b.key].reduce((s, c) => s*31 + c.charCodeAt(0), 0)*991);
+    let st = STYLES[b.style]; const m = new Kit(), r = rng([...b.key].reduce((s, c) => s*31 + c.charCodeAt(0), 0)*991);
     let anchor = centroid(b.poly);
     if (b.key === 'M' || b.key === 'N') {
       // Three-storey base with an atrium and three more storeys at the southern end of M and the northern end of N.
@@ -477,6 +479,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
       for (let k = 0; k <= 8; k++) { m.get('steel', true).ribbon([lerp(q0, q1, k/8), lerp(q3, q2, k/8)], 0.08, z0 + 1.14, col('#c3c9ca')); m.get('steel', true).ribbon([lerp(q0, q3, k/8), lerp(q1, q2, k/8)], 0.08, z0 + 1.14, col('#c3c9ca')); }
       anchor = centroid(v.head);
     } else if (FACADES[b.key]) { measured(m, b, st, r);
+    } else if (b.key === 'OS') { factoryShell(m, b); st = { ...st, gable: 0 };
     } else if (b.style === 'gravity') { lobby = gravity(m, b.poly, b.h, r);
     } else if (b.parts) {
       b.parts.forEach(p => { volume(m, b, p, [], 0, b.levels - 1, st, r, false); volume(m, b, scaled(p, 0.86), [], (b.levels - 1)*b.h, 1, { ...st, shift: 0 }, r, false); balconies(m, p, b.h, b.levels); });
@@ -523,8 +526,8 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     for (let i = 0; i < Math.min(500, w*h/60); i++) { const x = Math.min(...xs)+rnd()*w, y = Math.min(...ys)+rnd()*h; if (inPoly(x, y, a.poly) && !inPoly(x, y, photo) && !planted.some(q => Math.hypot(q[0]-x, q[1]-y) < 4)) rnd() < .5 ? trees([x, y], .7 + rnd()*.7) : tk.put('shrub', [Math.floor(rnd()*3)], spot(x, y, ground(x, y), [Math.cos(i), Math.sin(i)], .9 + rnd()*.8), { near: 45, far: 1500 }); }
   }
   root.add(tk.group(mats, 'Bäume'));
-  { const e = edges(data.buildings.find(b => b.key === 'OS').poly)[4], P = u => { const p = at(e, u, .06, 0); return [p[0], -p[2]]; }; leaves.push({ a: P(10.4), b: P(13.2), z: .07, h: 2.45, room: P(0).map((v, i) => v - e.n[i]*12 + e.u[i]*12) }, lobby.leaves); }
-  const doors = leaves.flatMap(l => doorLeaves(l, () => new Kit(), mats)); doors.forEach(d => root.add(d.object));
+  leaves.push(...os.leaves, lobby.leaves);
+  const doors = (c => leaves.flatMap(l => doorLeaves(l, () => new Kit(), mats, c)))(new Map()); doors.forEach(d => root.add(d.object));
   const walk = walkPlan({ data, canteen, hall, os, lobby, crossing, solids }); walk.doors = doors; hall.object = inner; os.object = osIn;
   delete mats.mode; delete mats.shared; return { root, buildings, context, mats, base: data.base, walk };
 }

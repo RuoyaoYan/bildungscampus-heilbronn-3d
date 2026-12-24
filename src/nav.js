@@ -7,13 +7,13 @@ const inside = (x, y, p) => { let r = false; for (let i = 0, j = p.length-1; i <
 const len = Math.hypot;
 
 // Two leaves of a glazed door between a and b; each one turns about its outer edge, away from the figure or into the room.
-export function doorLeaves({ a, b, z, h, room }, newKit, mats) {
-  let first = null; const w = len(b[0]-a[0], b[1]-a[1]), m = [(a[0]+b[0])/2, (a[1]+b[1])/2], out = [];
+export function doorLeaves({ a, b, z, h, room }, newKit, mats, made = new Map()) {
+  const w = +len(b[0]-a[0], b[1]-a[1]).toFixed(3), id = w + '|' + h, m = [(a[0]+b[0])/2, (a[1]+b[1])/2], out = [];
   for (const [p, q, g] of [[a, b, 1], [b, a, -1]]) {
     const u = [(q[0]-p[0])/w, (q[1]-p[1])/w], kit = newKit(), L = w/2 - .012, e = { a: [0, 0], u: [1, 0], n: [0, -1] }, P = local(kit.get('paint'), e), c = hex('#33383a'), S = local(kit.get('steel'), e);
     for (const [x0, x1, y0, y1] of [[0, .06, 0, h], [L - .06, L, 0, h], [.06, L - .06, 0, .12], [.06, L - .06, h - .07, h]]) block(P, x0, x1, y0, y1, -.025, .025, .004, c);
     for (const s of [1, -1]) { local(kit.get('pane'), e).quad([.06, .12, 0], [L - .06, .12, 0], [L - .06, h - .07, 0], [.06, h - .07, 0], [0, 0, s], hex('#9fb4ad')); block(S, L - .15, L - .12, .75, 1.65, s*.055 - .012, s*.055 + .012, .006, hex('#c9cdce')); }
-    const o = first ? first.clone() : first = kit.group(mats, 'Tür'), a0 = Math.atan2(u[1], u[0]), side = u[0]*(room[1]-p[1]) - u[1]*(room[0]-p[0]) > 0 ? 1 : -1; o.position.set(p[0], z, -p[1]); o.rotation.y = a0; out.push({ object: o, mid: m, z, a0, swing: side*1.45, open: 0 });
+    if (!made.has(id)) made.set(id, kit.group(mats, 'Tür')); const o = made.get(id).clone(), a0 = Math.atan2(u[1], u[0]), side = u[0]*(room[1]-p[1]) - u[1]*(room[0]-p[0]) > 0 ? 1 : -1; o.position.set(p[0], z, -p[1]); o.rotation.y = a0; out.push({ object: o, mid: m, z, a0, swing: side*1.45, open: 0 });
   }
   return out;
 }
