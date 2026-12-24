@@ -1,0 +1,24 @@
+// Rooms behind the windows: the view ray is followed into a box of real size (interior mapping),
+// so walls, ceiling lamps, desks and depth shift correctly when the camera moves.
+float cell(float a, float b, float c) { return noise("cell", point(a*7.13+.5, b*3.71+.5, c*5.37+.5)); }
+shader rooms(color Tint = 0.1, float Day = 1, output color Room = 0) {
+  vector n = normalize(Ng), view = normalize(I); if (dot(view, n) > 0) n = -n;
+  vector inw = -n, up = vector(0, 0, 1), along = normalize(cross(up, n));
+  float hall = (Tint[1] > Tint[0]*1.35 && Tint[1] > Tint[2]*1.1) ? 1 : 0;
+  float W = hall > 0 ? 8.4 : 5.2, D = hall > 0 ? 9 : 5.6, H = hall > 0 ? 7.3 : 3.78;
+  float pos = dot(P, along), y = P[2] + (hall > 0 ? 0.15 : 0.35);
+  float du = dot(view, along), dy = dot(view, up), dd = max(dot(view, inw), 0.02);
+  float cu = floor(pos/W), cy = floor(y/H), fu = pos - cu*W, fy = y - cy*H; float side = floor(dot(P, n)/3);
+  float tb = D/dd, ts = du > 0 ? (W - fu)/max(du, 1e-4) : fu/max(-du, 1e-4), tv = dy > 0 ? (H - fy)/max(dy, 1e-4) : fy/max(-dy, 1e-4);
+  float t = min(tb, min(ts, tv)), pu = fu + du*t, py = fy + dy*t, pd = dd*t;
+  float r1 = cell(cu, cy, side), r2 = cell(cu, cy, side + 17), r3 = cell(cu, cy, side + 31);
+  color wall = mix(color(.62, .60, .56), color(.70, .66, .58), r2), c; float light = exp(-pd*.42)*1.15 + .05;      // daylight falls off with depth
+  if (t == tv && dy > 0) { c = color(.72); float gu = mod(pu + .4, 1.7), gd = mod(pd + .2, 2.4); if (gu < .16 && gd < 1.5) { c = r1 > .55 ? color(9, 8.6, 7.8) : color(.8); } }
+  else if (t == tv) c = hall > 0 ? color(.24, .23, .22) : color(.30, .27, .24);
+  else if (t == tb) { c = wall; float du2 = abs(pu - W*(.25 + .5*r3)); if (du2 < .5 && py < 2.1) c = color(.34, .25, .17); else if (r2 > .55 && py > .95 && py < 2.05 && abs(pu - W*.62) < 1.1) c = color(.86); else if (py < 1.9 && abs(pu - W*.12) < .55) c = color(.20, .19, .19) + .22*cell(floor(py/.32), floor(pu/.09), r1*50); }
+  else { c = wall*.92; if (r3 > .5 && py < 2 && pd > 2.2) c = color(.42, .38, .33); }
+  // two rows of desks with screens
+  for (int k = 0; k < 2; k++) { float d0 = 1.15 + k*2.1, q = d0/dd; if (q < t && hall < .5) { float eu = fu + du*q, ey = fy + dy*q, m = mod(eu, 1.6); if (ey > .70 && ey < .76 && r1 > .2) { c = color(.62, .56, .47); light = exp(-d0*.42)*1.1; t = q; } else if (ey > .84 && ey < 1.22 && m > .5 && m < 1.12 && cell(floor(eu/1.6), k, cu + cy*9) > .35) { c = color(.035); light = 1; t = q; } else if (ey < 1.12 && ey > .45 && m > .62 && m < 1.02 && k > 0) { c = color(.07, .075, .085); light = .8; t = q; } } }
+  float lamps = r1 > .55 ? .34 : .06;
+  Room = c*(light*.21*Day + lamps*.3)*color(.86, .95, .92);
+}

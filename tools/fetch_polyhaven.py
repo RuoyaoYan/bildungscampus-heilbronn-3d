@@ -30,3 +30,8 @@ for name, m in json.loads((ROOT/'textures/materials.json').read_text()).items():
     size = round(info['dimensions'][0]/1000, 4)                     # Poly Haven gives millimetres
     (d/'info.json').write_text(json.dumps(dict(source=f'https://polyhaven.com/a/{slug} (CC0)', size=size, height=m.get('height', 0.02), resolution=res)))
     print(f'{name}: {slug}, {size:.2f} m, {res}, {sum(map(len, got.values()))/1e6:.0f} MB')
+
+# the sky of the Cycles pictures
+sky = ROOT/'textures/src/sky/sky_8k.hdr'
+if not sky.exists() and not ONLY:
+    f = json.loads(get('https://api.polyhaven.com/files/kloofendal_48d_partly_cloudy_puresky'))['hdri']['8k']['hdr']; sky.parent.mkdir(parents=True, exist_ok=True); sky.write_bytes(get(f['url'])); print('sky: kloofendal_48d_partly_cloudy_puresky, 8k')

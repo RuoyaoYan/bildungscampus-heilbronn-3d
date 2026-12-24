@@ -2,6 +2,12 @@
  "base": 0.72,
  "materials": {
   "brick": {
+   "size": 3.016,
+   "height": 0.0055,
+   "metal": 0,
+   "source": "own bond after photographs, grain from https://polyhaven.com/a/brick_wall_09 (CC0)"
+  },
+  "oldbrick": {
    "size": 2.01,
    "height": 0.012,
    "metal": 0,
@@ -14,10 +20,10 @@
    "source": "https://polyhaven.com/a/concrete_wall_008 (CC0)"
   },
   "paving": {
-   "size": 1.8,
-   "height": 0.008,
+   "size": 3.6,
+   "height": 0.004,
    "metal": 0,
-   "source": "https://polyhaven.com/a/concrete_pavement (CC0)"
+   "source": "own layout after photographs, grain from https://polyhaven.com/a/concrete_pavement (CC0)"
   },
   "asphalt": {
    "size": 4.04,

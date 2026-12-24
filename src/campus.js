@@ -24,10 +24,10 @@ const STYLES = {        // mat = PBR material, wall = its tint
   grey:     { mat: 'brick', wall: '#bfbbb5' },
   beige:    { mat: 'brick', wall: '#bdb7ab', bay: 5.4, pier: 1.5, band: 0.95, shift: 0.3, mull: 4 },
   stone:    { mat: 'brick', wall: '#a3a099', bay: 5.4, pier: 1.5, band: 0.95, shift: 0.3, mull: 4 },
-  red:      { mat: 'brick', wall: '#7d7674' },
+  red:      { mat: 'brick', wall: '#766b67' },
   glass:    { mat: 'steel', wall: '#dfe9ea', bay: 1.5, pier: 0.07, band: 0.28, glass: '#86a3a8' },
   gravity:  { glass: '#4a5a5e' },
-  hall:     { mat: 'brick', wall: '#9b5d47', bay: 4.6, pier: 1.3, band: 1.5, gable: 4.2 },
+  hall:     { mat: 'oldbrick', wall: '#9b5d47', bay: 4.6, pier: 1.3, band: 1.5, gable: 4.2 },
   retail:   { mat: 'concrete', plain: true, wall: '#d3ccc0', bay: 5.5, pier: 1.3, band: 2.1 },
   tower:    { mat: 'concrete', wall: '#dddad3', bay: 3.2, pier: 0.4, band: 1.1 },
   housing:  { mat: 'concrete', wall: '#eeebe4', bay: 3.6, pier: 1.5, band: 1.0, plain: true },
@@ -35,13 +35,13 @@ const STYLES = {        // mat = PBR material, wall = its tint
 };
 const GROUND = {       // tint, height, material
   ballast: ['#a59a8c', 0.02, 'gravel'], dirt: ['#bfa27c', 0.02, 'gravel'], campus: ['#a5a4a1', 0.035, 'paving'], asphalt: ['#7c7c7d', 0.05, 'asphalt'],
-  grass: ['#75894a', 0.065, 'grass'], scrub: ['#69794a', 0.065, 'grass'], pitch: ['#b5744f', 0.08, 'asphalt'], platform: ['#b9b4ab', 0.5, 'paving'],
+  grass: ['#6d8046', 0.065, 'grass'], scrub: ['#69794a', 0.065, 'grass'], pitch: ['#b5744f', 0.08, 'asphalt'], platform: ['#b9b4ab', 0.5, 'paving'],
   water: ['#5fa3b5', 0.3, 'water'], river: ['#6f9fae', 0.05, 'water'],
 };
-export const PBR = ['brick', 'concrete', 'paving', 'asphalt', 'gravel', 'grass', 'wood', 'fabric', 'steel', 'stone', 'flag', 'bark', 'pinebark'];
+export const PBR = ['brick', 'oldbrick', 'concrete', 'paving', 'asphalt', 'gravel', 'grass', 'wood', 'fabric', 'steel', 'stone', 'flag', 'bark', 'pinebark'];
 const PINES = [[41, 82, 14], [45.5, 86, 15.5], [43.5, 78, 13], [-63, -47, 13], [-60.5, -52, 14.5], [-66, -55, 12.5],
   [-75.6, -97.5, 13.5], [-71.5, -92, 15], [-84.8, -95.5, 12]];      // by the library, west of the canteen, above the steps
-const PAVING_ANGLE = -0.39;    // the slabs follow the campus grid, not north
+const PAVING_ANGLE = -0.39 + Math.PI/2;    // the slabs follow the campus grid, not north
 const FRAME = '#3d4043', STEEL = '#8b8f92';
 
 function rng(seed) {            // small seeded generator, so every build is identical
@@ -188,7 +188,7 @@ function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open
         let u = -D; const list = e.len < 6 ? [] : open(f, levels, k0);
         for (const [p, q] of [...list, [1, 1]]) {
           const a = p === 1 ? e.len + D : p*e.len, z = q*e.len; if (a > u) bx(W, u, a, lo, hi, 0, D, wall, 'itu'); u = z; if (z <= a) continue;
-          const cnt = Math.max(1, Math.round((z - a)/1.35)), at4 = (v, y) => at(e, v, d(0.04), y), drop = f && st.mat === 'brick' && rb() < 0.16 ? [.4, .7, 1][Math.floor(rb()*3)] : 0;
+          const cnt = Math.max(1, Math.round((z - a)/1.35)), at4 = (v, y) => at(e, v, d(0.04), y), drop = f && /brick/.test(st.mat) && rb() < 0.16 ? [.4, .7, 1][Math.floor(rb()*3)] : 0;
           for (let c = 0; c < cnt; c++) { const x0 = a + (z - a)*c/cnt, x1 = a + (z - a)*(c + 1)/cnt;
             kit.get(rnd() < 0.4 ? 'lit' : 'glass').quad(at4(x0, lo), at4(x1, lo), at4(x1, hi), at4(x0, hi), [e.n[0]*sgn, 0, -e.n[1]*sgn], tmp.copy(glass).multiplyScalar(0.85 + rnd()*0.35));
             behind(kit, rb, (p, q) => at(e, x0 + (x1-x0)*p, d(.052), lo + (hi-lo)*q), [e.n[0]*sgn, 0, -e.n[1]*sgn]);
@@ -206,7 +206,7 @@ function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open
         const pane = kit.get(!st.unlit && rnd() < (st.glass ? 0.55 : 0.4) ? 'lit' : 'glass'), k = 0.85 + rnd()*0.35, q = (u, y) => at(e, u, d(0.04), y);
         pane.quad(q(a, lo), q(z, lo), q(z, hi), q(a, hi), [e.n[0]*sgn, 0, -e.n[1]*sgn], tmp.copy(glass).multiplyScalar(k));
         if (st.unlit) continue;
-        const cnt = z - a > 1.5 && st.mat !== 'steel' ? st.mull || 2 : 1, wd = (z - a)/cnt, drop = !ground && st.mat === 'brick' && rb() < 0.14 ? [.4, .7, 1][Math.floor(rb()*3)] : 0;
+        const cnt = z - a > 1.5 && st.mat !== 'steel' ? st.mull || 2 : 1, wd = (z - a)/cnt, drop = !ground && /brick/.test(st.mat) && rb() < 0.14 ? [.4, .7, 1][Math.floor(rb()*3)] : 0;
         for (let c = 0; c < cnt; c++) { if (st.mat !== 'steel') behind(kit, rb, (p, q) => at(e, a + wd*(c+p), d(.052), lo + (hi-lo)*q), [e.n[0]*sgn, 0, -e.n[1]*sgn]); win(e, sgn, a + wd*c, wd, lo, hi - lo, st.mat === 'steel'); if (drop) shade(e, sgn, a + wd*c, wd, hi, hi - lo, drop); }
         if (!ground && st.mat !== 'steel') kit.put('sill', [STEEL], place(e, a - .02, 0, lo, { sgn, w: z - a + .04, scale: [z - a + .04, 1, 1] }), { far: 160 });
       }
@@ -306,13 +306,13 @@ function furniture(kit, terrace, racks) {
 // storeys between them. Offsets are read off photographs, so they are approximate.
 function gravity(kit, poly, h, rnd) {
   const south = edges(poly).sort((a, b) => a.n[1] - b.n[1])[0], box = ([x0, x1, y0, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => { const p = at(south, x, -y, 0); return [p[0], -p[2]]; });
-  const W = south.len, green = col('#8a9672'), oak = col('#d2ab74'), soffit = col('#b9ad94'), fascia = col('#a9aaa6'), dark = new THREE.Color('#35454a'), tmp = new THREE.Color();
+  const W = south.len, green = col('#8a9672'), oak = col('#cbb08c'), soffit = col('#b9ad94'), fascia = col('#a9aaa6'), dark = new THREE.Color('#35454a'), tmp = new THREE.Color();
   const P = kit.get('paint'), R = kit.get('paint', true), T = kit.get('wood');
   const glaze = (e, y0, y1, w, back) => { const n = Math.max(1, Math.round(e.len/w)); for (let i = 0; i < n; i++) { const a = e.len*i/n, z = e.len*(i+1)/n, q = (u, y) => at(e, u, -back, y);
     kit.get(rnd() < 0.55 ? 'lit' : 'glass').quad(q(a, y0), q(z, y0), q(z, y1), q(a, y1), [e.n[0], 0, -e.n[1]], tmp.copy(dark).multiplyScalar(0.85 + rnd()*0.35)); } return n; };
   const timber = (r, y0, y1, storeys) => { const p = box(r); for (const e of edges(p)) { const n = Math.max(1, Math.round(e.len/1.35));
     if (storeys === 1) glaze(e, y0, y1, 1.35, 0.1); else for (let i = 0; i < n; i++) for (const g of [1, -1]) { const q = (u, y) => at(e, u, -0.05, y); kit.get('pane').quad(q(e.len*i/n, y0), q(e.len*(i+1)/n, y0), q(e.len*(i+1)/n, y1), q(e.len*i/n, y1), [e.n[0]*g, 0, -e.n[1]*g], tmp.set('#9fb0ad')); }
-    for (let i = 0; i <= n; i++) kit.put('fin', [+(y1 - y0).toFixed(3), storeys === 1 ? -.1 : -.24, .06, '#d2ab74'], place(e, e.len*i/n, 0, y0), { near: 60, far: 500 });
+    for (let i = 0; i <= n; i++) kit.put('fin', [+(y1 - y0).toFixed(3), storeys === 1 ? -.1 : -.24, .06, '#cbb08c'], place(e, e.len*i/n, 0, y0), { near: 60, far: 500 });
     for (let k = 0; k <= storeys; k++) { const y = y0 + (y1 - y0)*k/storeys, mid = storeys > 1 && k === 1; T.box(e, 0, e.len, Math.max(y0, y - (mid ? .16 : .2)), Math.min(y1, y + (mid ? .26 : .2)), mid ? -.2 : -.1, 0.045, oak); if (mid) T.box(e, 0, e.len, y - .62, y - .54, -.18, .03, oak); } } };
   const frame = (r, y0, y1) => { const p = box(r); kit.get('gravel').cap(p, [], y1 + 0.02, col('#aba69d')); T.cap(p, [], y0, soffit, -1);
     for (const e of edges(p)) {
@@ -332,7 +332,7 @@ function gravity(kit, poly, h, rnd) {
   { // entrance floor and foyer after the architects' photographs: bright spruce posts, dark polished floor, wooden
     // arena stair beside a dark flight, gallery with wire-mesh balustrade, green steel. Room sizes are read off the pictures.
     const C = kit.get('concrete'), F = kit.get('polished'), q = (u, d, yy) => at(south, u, -d, yy), xy = (u, d) => { const p = q(u, d, 0); return [p[0], -p[2]]; }, bx = (m, u0, u1, y0, y1, d0, d1, c, z = '') => m.box(south, u0, u1, y0, y1, -d1, -d0, c, z);
-    const spruce = col('#d9b683'), grey = col('#8b8d8c'), steel = col('#6f7d64'), floor = col('#4d4f51'), top = y[1] - .45, slab = h - .02; F.cap(box([2.25, W - .65, .95, 30.75]), [], .06, floor);
+    const spruce = col('#d3b892'), grey = col('#8b8d8c'), steel = col('#6f7d64'), floor = col('#4d4f51'), top = y[1] - .45, slab = h - .02; F.cap(box([2.25, W - .65, .95, 30.75]), [], .06, floor);
     // door in the south front
     const D = kit.get('steel'); for (const u of [21.1, 22.2]) { bx(D, u, u + 1.06, .08, 2.55, .62, .7, col('#55524a')); kit.get('pane').quad(at(south, u + .1, -.6, .2), at(south, u + .96, -.6, .2), at(south, u + .96, -.6, 2.45), at(south, u + .1, -.6, 2.45), [south.n[0], 0, -south.n[1]], col('#6f7c7c')); kit.put('rail', [.016, '#c9cdce'], span(q(u + (u < 22 ? .95 : .11), .53, .8), q(u + (u < 22 ? .95 : .11), .53, 1.9)), { far: 90 }); } bx(T, 20.8, 23.6, 2.55, 2.95, .55, .8, oak); for (const u of [20.8, 23.3]) bx(T, u, u + .28, .06, 2.6, .55, .8, oak);
     // arena stair climbing west, the walking flight beside it
@@ -466,7 +466,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
       b.parts.forEach(p => { volume(m, b, p, [], 0, b.levels - 1, st, r, false); volume(m, b, scaled(p, 0.86), [], (b.levels - 1)*b.h, 1, { ...st, shift: 0 }, r, false); balconies(m, p, b.h, b.levels); });
       anchor = lerp([0, 0], b.parts.map(p => centroid(p)).reduce((s, c) => [s[0]+c[0], s[1]+c[1]]), 1/b.parts.length);
     } else volume(m, b, b.poly, b.holes, 0, b.levels, st, r, !st.gable);
-    if (st.gable) gable(m.get('brick'), b.poly, b.levels*b.h + 0.76, st.gable);
+    if (st.gable) gable(m.get('oldbrick'), b.poly, b.levels*b.h + 0.76, st.gable);
     const grp = m.group(mats, `${b.key} ${b.name}`); grp.children.forEach(k => { k.userData.key = b.key; });
     if (b.style === 'gravity') grp.position.y = COURT.low;
     grp.userData = { key: b.key }; root.add(grp);

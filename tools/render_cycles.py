@@ -29,7 +29,7 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
 ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
-EXPOSURE = {'lobby': 1.1, 'court': 1.5}
+EXPOSURE = {'lobby': 1.75, 'court': 1.0}
 SPRING = {'entrance'}      # taken in April: thin young leaves
 MORNING = {'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
@@ -62,6 +62,29 @@ def rounded(node, link, normal, radius):
     bev, geo = node('Bevel', Radius=radius, _samples=3), node('NewGeometry'); d, a, n = (node('VectorMath', _operation=o) for o in ('SUBTRACT', 'ADD', 'NORMALIZE'))
     link(bev.outputs[0], d.inputs[0]); link(geo.outputs['Normal'], d.inputs[1]); link(d.outputs[0], a.inputs[0]); link(normal, a.inputs[1]); link(a.outputs[0], n.inputs[0]); return n.outputs[0]
 
+# wear: strength of the broad stains, of the vertical rain streaks and of the dirt in corners; roughness swing
+WEAR = {'brick': (.09, .06, .34, .05), 'oldbrick': (.2, .25, .5, .05), 'concrete': (.16, .30, .45, .08), 'paving': (.24, 0, .5, .22), 'asphalt': (.34, 0, .3, .15), 'stone': (.2, .1, .5, .1), 'grass': (.30, 0, 0, 0), 'gravel': (.3, 0, .3, 0)}
+def worn(node, link, color, rough, broad, streak, corner, swing):
+    """Nothing outdoors has one even colour: stains several metres wide, rain streaks and dirt where surfaces meet."""
+    geo = node('NewGeometry'); f = None
+    def layer(scale, lo, hi, amount, detail=5.0):
+        nonlocal f
+        mp, n, m = node('Mapping'), node('TexNoise', Scale=1.0, Detail=detail, Roughness=.6), node('MapRange'); mp.inputs['Scale'].default_value = scale; link(geo.outputs['Position'], mp.inputs[0]); link(mp.outputs[0], n.inputs[0]); link(n.outputs[0], m.inputs[0])
+        for k, v in zip(('From Min', 'From Max', 'To Min', 'To Max'), (lo, hi, 1-amount, 1+amount*.35)): m.inputs[k].default_value = v
+        if f is None: f = m.outputs[0]
+        else: x = node('Math', _operation='MULTIPLY'); link(f, x.inputs[0]); link(m.outputs[0], x.inputs[1]); f = x.outputs[0]
+        return n.outputs[0]
+    big = layer((.23, .23, .23), .32, .68, broad)
+    if name_flat(corner, streak): layer((1.7, 1.7, 1.7), .35, .65, broad*.45)
+    if streak: layer((2.6, 2.6, .11), .38, .62, streak)
+    if corner:
+        ao, m, x = node('AmbientOcclusion', _samples=3, Distance=.55), node('MapRange'), node('Math', _operation='MULTIPLY'); link(ao.outputs['AO'], m.inputs[0]); m.inputs['From Min'].default_value = .25; m.inputs['From Max'].default_value = .85; m.inputs['To Min'].default_value = 1-corner; link(f, x.inputs[0]); link(m.outputs[0], x.inputs[1]); f = x.outputs[0]
+    c, mul = node('CombineColor'), node('Mix', _data_type='RGBA', _blend_type='MULTIPLY'); mul.inputs[0].default_value = 1
+    for i in range(3): link(f, c.inputs[i])
+    link(color, mul.inputs[6]); link(c.outputs[0], mul.inputs[7]); a = node('MapRange'); link(big, a.inputs[0]); a.inputs['From Min'].default_value = .35; a.inputs['From Max'].default_value = .65; a.inputs['To Min'].default_value = -swing; a.inputs['To Max'].default_value = swing*.3
+    s = node('Math', _operation='ADD', _use_clamp=True); link(rough, s.inputs[0]); link(a.outputs[0], s.inputs[1]); return mul.outputs[2], s.outputs[0]
+name_flat = lambda corner, streak: streak == 0
+
 def pbr(mat, name):
     """Base colour x tint, roughness, normal map and height (bump), all scaled to real size."""
     info = MAN['materials'][name]; t, node, link = graph(mat)
@@ -69,13 +92,14 @@ def pbr(mat, name):
     tex = {}
     for k, f, data in (('diff', 'diff.jpg', False), ('rough', 'rough.jpg', True), ('nor', 'nor_gl.jpg', True), ('disp', 'disp.png', True)):
         tex[k] = node('TexImage', _image=image(name, f, data)); link(mp.outputs[0], tex[k].inputs[0])
-    tint, mul = node('VertexColor'), node('Mix', _data_type='RGBA', _blend_type='MULTIPLY'); mul.inputs[0].default_value = 1
+    tint, mul = node('VertexColor'), node('Mix', _data_type='RGBA', _blend_type='MULTIPLY'); mul.inputs[0].default_value = 1; albedo = mul.outputs[2]; gloss = tex['rough'].outputs[0]
     link(tex['diff'].outputs[0], mul.inputs[6]); link(tint.outputs[0], mul.inputs[7])
+    if name in WEAR: albedo, gloss = worn(node, link, albedo, gloss, *WEAR[name])
     dg = 1.6 if name in ('flag', 'fabric') else 1
     nm, bump = node('NormalMap', Strength=0.8*dg), node('Bump', Strength=0.35, Distance=info['height'])      # the height map only adds the fine relief on top
     link(tex['nor'].outputs[0], nm.inputs['Color']); link(tex['disp'].outputs[0], bump.inputs['Height']); link(nm.outputs[0], bump.inputs['Normal'])
-    b, out = node('BsdfPrincipled'), node('OutputMaterial'); link(mul.outputs[2], b.inputs['Base Color']); link(tex['rough'].outputs[0], b.inputs['Roughness']); normal = bump.outputs[0]
-    if name in ('concrete', 'stone', 'steel', 'wood', 'brick'): normal = rounded(node, link, normal, 0.004 if name in ('steel', 'wood') else 0.009)
+    b, out = node('BsdfPrincipled'), node('OutputMaterial'); link(albedo, b.inputs['Base Color']); link(gloss, b.inputs['Roughness']); normal = bump.outputs[0]
+    if name in ('concrete', 'stone', 'steel', 'wood', 'brick', 'oldbrick'): normal = rounded(node, link, normal, 0.004 if name in ('steel', 'wood') else 0.009)
     link(normal, b.inputs['Normal'])
     b.inputs['IOR'].default_value = {'brick': 1.45, 'paving': 1.5, 'fabric': 1.3}.get(name, 1.45); surface = b.outputs[0]
     if name == 'steel': b.inputs['Metallic'].default_value = 1; b.inputs['Anisotropic'].default_value = 0.35      # directional highlight of brushed metal
@@ -95,6 +119,20 @@ def simple(mat, rough, dark=1.0, leaf=False, glass=False):
         tr, mix = node('BsdfTranslucent'), node('MixShader'); mix.inputs[0].default_value = 0.4; link(mul.outputs[2], tr.inputs[0]); link(b.outputs[0], mix.inputs[1]); link(tr.outputs[0], mix.inputs[2]); surface = mix.outputs[0]
     link(surface, out.inputs[0])
 
+def window(mat):                                            # insulating glass: slightly wavy outer pane, mirror image of the sky, a real room behind
+    t, node, link = graph(mat); tint, rm, em, gl, fr, mix, out = node('VertexColor'), node('Script'), node('Emission'), node('BsdfAnisotropic', Roughness=0.006), node('Fresnel', IOR=1.95), node('MixShader'), node('OutputMaterial')
+    import _cycles, hashlib, tempfile                     # compiled by hand, because the bpy wheel lacks the oslquery module
+    oso = pathlib.Path(tempfile.gettempdir())/'rooms.oso'
+    if not _cycles.osl_compile(str(ROOT/'tools/rooms.osl'), str(oso)): raise SystemExit('rooms.osl did not compile')
+    rm.mode = 'INTERNAL'; rm.bytecode = oso.read_text(); rm.bytecode_hash = hashlib.md5(oso.read_bytes()).hexdigest(); rm.inputs.new('NodeSocketColor', 'Tint'); rm.outputs.new('NodeSocketColor', 'Room')
+    link(tint.outputs[0], rm.inputs['Tint'])
+    # curtains and blinds are light panes: they are lit like cloth instead of showing a room
+    sep, light, cloth, inner = node('SeparateColor'), node('Math', _operation='GREATER_THAN'), node('BsdfDiffuse'), node('MixShader'); light.inputs[1].default_value = .16; link(tint.outputs[0], sep.inputs[0]); link(sep.outputs[0], light.inputs[0])
+    dim = node('Mix', _data_type='RGBA', _blend_type='MULTIPLY'); dim.inputs[0].default_value = 1; dim.inputs[7].default_value = (.62, .64, .62, 1); link(tint.outputs[0], dim.inputs[6]); link(dim.outputs[2], cloth.inputs[0]); link(rm.outputs['Room'], em.inputs[0]); link(light.outputs[0], inner.inputs[0]); link(em.outputs[0], inner.inputs[1]); link(cloth.outputs[0], inner.inputs[2])
+    # every pane bends its reflection a little differently
+    geo, n, bp = node('NewGeometry'), node('TexNoise', Scale=.42, Detail=.5), node('Bump', Strength=.16, Distance=.03); link(geo.outputs['Position'], n.inputs[0]); link(n.outputs[0], bp.inputs['Height']); link(bp.outputs[0], gl.inputs['Normal']); link(bp.outputs[0], fr.inputs['Normal'])
+    link(fr.outputs[0], mix.inputs[0]); link(inner.outputs[0], mix.inputs[1]); link(gl.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0]); mat.cycles.emission_sampling = 'NONE'
+
 def clear(mat):                                             # thin balustrade glass: see-through, reflecting at grazing angles
     t, node, link = graph(mat); a, g, f, mix, out = node('BsdfTransparent'), node('BsdfAnisotropic', Roughness=0.02), node('Fresnel'), node('MixShader'), node('OutputMaterial'); a.inputs[0].default_value = (.93, .96, .955, 1)
     geo, ior = node('NewGeometry'), node('MapRange'); ior.inputs['To Min'].default_value = 1.5; ior.inputs['To Max'].default_value = 1/1.5; link(geo.outputs['Backfacing'], ior.inputs[0]); link(ior.outputs[0], f.inputs[0])      # panes have two sides; the back must not turn into a mirror
@@ -107,7 +145,7 @@ def frosted(mat):                                           # etched, slightly g
 for m in bpy.data.materials:
     n = m.name.split('.')[0]
     if n in MAN['materials']: pbr(m, n)
-    elif n in ('glass', 'lit'): simple(m, 0.03, 0.4 if n == 'glass' else 0.42, glass=True)
+    elif n in ('glass', 'lit'): window(m)
     elif n in ('clear', 'pane'): clear(m)
     elif n == 'frost': frosted(m)
     elif n == 'polished': simple(m, 0.16, 0.9)
@@ -178,12 +216,21 @@ for o in list(bpy.data.objects):
 sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); scene.collection.objects.link(sun)
 sun.data.energy, sun.data.angle, sun.data.color = 5.2, math.radians(0.6), (1, 0.89, 0.74)
 world = scene.world = bpy.data.worlds.new('Sky'); world.use_nodes = True; wt = world.node_tree; wt.nodes.clear()
-sky, bg, wo = wt.nodes.new('ShaderNodeTexSky'), wt.nodes.new('ShaderNodeBackground'), wt.nodes.new('ShaderNodeOutputWorld')
-sky.sky_type = 'MULTIPLE_SCATTERING'; sky.sun_disc = False
-bg.inputs[1].default_value = 0.085; wt.links.new(sky.outputs[0], bg.inputs[0]); wt.links.new(bg.outputs[0], wo.inputs[0])
+env, spin, co, bg, wo = (wt.nodes.new('ShaderNode'+k) for k in ('TexEnvironment', 'Mapping', 'TexCoord', 'Background', 'OutputWorld'))
+import cv2
+def sky_image():
+    """Poly Haven's photographed sky without its sun disc; the sun lamp gives the direct light. Returns the image and the sun's azimuth in it."""
+    src, dst = ROOT/'textures/src/sky/sky_8k.hdr', ROOT/'textures/full/sky.hdr'; h = cv2.imread(str(src), -1); L = cv2.GaussianBlur(cv2.resize(h.sum(2), (1024, 512), interpolation=cv2.INTER_AREA), (0, 0), 2); x = L.argmax() % 1024
+    if not dst.exists(): cv2.imwrite(str(dst), np.minimum(h, 5.0))
+    return bpy.data.images.load(str(dst)), -(((x+.5)/1024)-.5)*2*math.pi
+env.image, SUN_AT = sky_image(); SKY = 0.85
+wt.links.new(co.outputs['Generated'], spin.inputs[0]); wt.links.new(spin.outputs[0], env.inputs[0]); path, more = (wt.nodes.new('ShaderNode'+k) for k in ("LightPath", "Mix")); more.data_type = 'RGBA'; more.blend_type = 'MULTIPLY'; more.inputs[0].default_value = 1; seen = wt.nodes.new('ShaderNodeCombineColor')
+for i, (a, b) in enumerate(((1, 2.05), (1, 2.0), (1, 1.85))):      # the sky seen directly and in mirrors is exposed as in a photograph, its light on the scene stays physical
+    m = wt.nodes.new('ShaderNodeMapRange'); m.inputs['To Min'].default_value = b; m.inputs['To Max'].default_value = a; wt.links.new(path.outputs['Is Diffuse Ray'], m.inputs[0]); wt.links.new(m.outputs[0], seen.inputs[i])
+wt.links.new(env.outputs[0], more.inputs[6]); wt.links.new(seen.outputs[0], more.inputs[7]); wt.links.new(more.outputs[2], bg.inputs[0]); wt.links.new(bg.outputs[0], wo.inputs[0]); bg.inputs[1].default_value = SKY
 
 def light(azimuth, elevation):
-    az, el = math.radians(azimuth), math.radians(elevation); sky.sun_elevation, sky.sun_rotation = el, az
+    az, el = math.radians(azimuth), math.radians(elevation); spin.inputs['Rotation'].default_value[2] = SUN_AT-(math.pi/2-az); w = min(1, max(0, (elevation-18)/30)); sun.data.color = (1, .84+.12*w, .66+.25*w); sun.data.energy = 4.2+1.2*w
     sun.rotation_euler = Vector((math.sin(az)*math.cos(el), math.cos(az)*math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
 
 def lamps(name):
@@ -214,15 +261,15 @@ def blades(cam, radius):
     v = np.stack([p-s, p+s, p+np.column_stack([lean, h])], 1).reshape(-1, 3).astype(np.float32)
     me = bpy.data.meshes.new('Blades'); me.vertices.add(3*n); me.vertices.foreach_set('co', v.ravel()); me.loops.add(3*n); me.loops.foreach_set('vertex_index', np.arange(3*n, dtype=np.int32))
     me.polygons.add(n); me.polygons.foreach_set('loop_start', np.arange(0, 3*n, 3, dtype=np.int32)); me.update()
-    c = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); g = (0.7+0.6*r.random(n))[:, None]; col = np.concatenate([np.array([.155, .235, .055])*g, np.ones((n, 1))], 1)
+    c = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); g = (0.7+0.6*r.random(n))[:, None]; col = np.concatenate([np.array([.105, .165, .042])*g, np.ones((n, 1))], 1)
     c.data.foreach_set('color', np.repeat(col, 3, 0).astype(np.float32).ravel()); me.color_attributes.active_color = c
     mat = bpy.data.materials.new('blades'); simple(mat, 0.55, leaf=True); me.materials.append(mat); ob = bpy.data.objects.new('Blades', me); scene.collection.objects.link(ob); return ob
 
 # --- renderer
-scene.render.engine = 'CYCLES'; cy = scene.cycles; cy.samples = A.samples; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.04
+scene.render.engine = 'CYCLES'; cy = scene.cycles; cy.shading_system = True; cy.samples = A.samples; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.04
 cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces = 6, 3, 3, 3; cy.sample_clamp_indirect = 6; cy.volume_bounces = 1; cy.transparent_max_bounces = 24
 scene.render.use_persistent_data = True; scene.render.resolution_x, scene.render.resolution_y = A.width, round(A.width*9/16)
-view = scene.view_settings; look = 'AgX - Medium High Contrast'
+view = scene.view_settings; look = 'AgX - High Contrast'
 cam = scene.camera = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); scene.collection.objects.link(cam); cam.data.clip_end = 6000
 fog = bpy.data.materials.new('distance'); t, node, link = graph(fog); cd, em, o, dv = node('CameraData'), node('Emission'), node('OutputMaterial'), node('Math', _operation='DIVIDE'); dv.inputs[1].default_value = 1500
 link(cd.outputs['View Distance'], dv.inputs[0]); link(dv.outputs[0], em.inputs[0]); link(em.outputs[0], o.inputs[0])
@@ -230,8 +277,8 @@ layer = scene.view_layers[0]; out = ROOT/'render'; out.mkdir(exist_ok=True)
 
 def shoot(path, depth, lift=0):
     im = scene.render.image_settings; im.file_format, im.color_mode, im.color_depth = 'PNG', 'BW' if depth else 'RGB', '16'
-    layer.material_override = fog if depth else None; cy.samples = 4 if depth else A.samples; cy.use_denoising = not depth; bg.inputs[1].default_value = 0 if depth else 0.085; sun.hide_render = depth
-    view.view_transform = 'Raw' if depth else 'AgX'; view.look = 'None' if depth else look; view.exposure = 0 if depth else 0.15+lift
+    layer.material_override = fog if depth else None; cy.samples = 4 if depth else A.samples; cy.use_denoising = not depth; bg.inputs[1].default_value = 0 if depth else SKY; sun.hide_render = depth
+    view.view_transform = 'Raw' if depth else 'AgX'; view.look = 'None' if depth else look; view.exposure = 0 if depth else 0.34+lift
     scene.render.filepath = str(path); bpy.ops.render.render(write_still=True)
 
 import cv2

@@ -16,14 +16,15 @@ python3 -m http.server 8000
 
 ![](render/gravity.jpg)
 
-**PBR 贴图**：13 种材质（砖、混凝土、铺装、沥青、碎石、草、木、织物、旗面、石材、两种树皮、钢），每种有基础色、粗糙度、法线、高度四张图。UV 以米为单位，纹理按真实尺寸重复，例如砖墙贴图一张对应 2.01 m。
+**真实感（Cycles 渲染图）**：天空是 Poly Haven 的实拍 HDRI [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)（CC0，8K），玻璃反射的就是这片云；窗后是 `tools/rooms.osl` 算出的有进深的房间，桌子、屏幕、灯和门都是示意；墙面、铺地和草地叠加了大片色差、雨痕和墙角积灰。这三项只在渲染图里有，网页版没有。
 
-- 12 种来自 [Poly Haven](https://polyhaven.com) 的扫描材质（CC0），真实尺寸从官方 API 读取：
+**PBR 贴图**：14 种材质（条砖、旧砖、混凝土、铺装、沥青、碎石、草、木、织物、旗面、石材、两种树皮、钢），每种有基础色、粗糙度、法线、高度四张图。UV 以米为单位，纹理按真实尺寸重复，例如砖墙贴图一张对应 2.01 m。
+
+- 11 种来自 [Poly Haven](https://polyhaven.com) 的扫描材质（CC0），真实尺寸从官方 API 读取：
 
 | 用途 | 材质 | 实际尺寸 | 分辨率 |
 |---|---|---|---|
-| 砖墙 | [brick_wall_09](https://polyhaven.com/a/brick_wall_09) | 2.01 m | 4K |
-| 铺装 | [concrete_pavement](https://polyhaven.com/a/concrete_pavement) | 1.80 m | 4K |
+| 旧厂房砖墙 | [brick_wall_09](https://polyhaven.com/a/brick_wall_09) | 2.01 m | 4K |
 | 木材 | [oak_wood_planks](https://polyhaven.com/a/oak_wood_planks) | 1.20 m | 4K |
 | 混凝土 | [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008) | 2.71 m | 2K |
 | 沥青 | [asphalt_04](https://polyhaven.com/a/asphalt_04) | 4.04 m | 2K |
@@ -35,6 +36,7 @@ python3 -m http.server 8000
 | 阔叶树干 | [bark_platanus](https://polyhaven.com/a/bark_platanus) | 1.50 m | 2K |
 | 松树干 | [pine_bark](https://polyhaven.com/a/pine_bark) | 2.00 m | 2K |
 
+- 校园的外墙是约 49 × 4 cm 的细长条砖，广场是宽约 40 cm、长短错缝的石板，Poly Haven 没有这两种。`tools/make_masonry.py` 按照片里的比例和真实尺寸画出砌法与砖缝，表面颗粒取自 Poly Haven 的 brick_wall_09 和 concrete_pavement。
 - 钢材用 `tools/make_textures.py` 生成的贴图：Poly Haven 的金属多为锈蚀板、花纹板或波纹板，与校园的钢构件不符。
 - 基础色去掉了平均色和大块明暗，建筑颜色由 `src/campus.js` 的色调决定，贴图只提供纹理变化。
 - 高度图的起伏深度（`textures/materials.json` 里的 `height`）是估计值。
@@ -44,7 +46,7 @@ python3 -m http.server 8000
 pip install numpy scipy opencv-python-headless
 python3 tools/make_textures.py          # 钢材，以及离线时的备用贴图
 python3 tools/fetch_polyhaven.py        # 可加 2k、4k 或 8k 统一分辨率
-python3 tools/prepare_textures.py
+python3 tools/make_masonry.py && python3 tools/prepare_textures.py
 npm install && npm run export
 ```
 

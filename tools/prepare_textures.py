@@ -16,6 +16,7 @@ def even(c):
     m = (big.shape[0]-c.shape[0])//2; big = big[m:m+c.shape[0], m:m+c.shape[1]]; c = c/np.maximum(big, 1e-4)**0.85; return c/c.reshape(-1, 3).mean(0)
 out = {}
 for name, m in json.loads((T/'materials.json').read_text()).items():
+    if name == 'oldpaving': continue
     s = T/'src'/name; info = json.loads((s/'info.json').read_text()); hi, web = T/'full'/name, T/'web'
     hi.mkdir(parents=True, exist_ok=True); web.mkdir(exist_ok=True)
     c = lin(cv2.imread(str(s/'diff.jpg')).astype(np.float32)/255); c = np.clip(even(c)*BASE, 0, 1)
@@ -23,7 +24,7 @@ for name, m in json.loads((T/'materials.json').read_text()).items():
     d = cv2.imread(str(s/'disp.png'), cv2.IMREAD_UNCHANGED); d = d[..., 0] if d.ndim == 3 else d
     q = [cv2.IMWRITE_JPEG_QUALITY, 92]
     cv2.imwrite(str(hi/'diff.jpg'), c, q); cv2.imwrite(str(hi/'rough.jpg'), r, q); cv2.imwrite(str(hi/'nor_gl.jpg'), n, q); cv2.imwrite(str(hi/'disp.png'), d)
-    small = lambda a: cv2.resize(a, (1024, 1024), interpolation=cv2.INTER_AREA); w = lambda f, a, k: cv2.imwrite(str(web/f'{name}_{f}.webp'), a, [cv2.IMWRITE_WEBP_QUALITY, k])
+    k = 2048 if name in ('brick', 'paving') else 1024; small = lambda a: cv2.resize(a, (k, k), interpolation=cv2.INTER_AREA); w = lambda f, a, q: cv2.imwrite(str(web/f'{name}_{f}.webp'), a, [cv2.IMWRITE_WEBP_QUALITY, q])
     orm = np.stack([np.full_like(r, 255*m['metal']), r, np.full_like(r, 255)], -1)      # BGR = metal, rough, AO
     w('diff', small(c), 78); w('orm', small(orm), 70); w('nor', small(n), 82)
     out[name] = dict(size=info['size'], height=info['height'], metal=m['metal'], source=info['source'])

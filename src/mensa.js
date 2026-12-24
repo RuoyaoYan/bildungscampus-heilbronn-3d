@@ -33,7 +33,7 @@ export function plan(mounds) {
     hills: [{ ...hill(big.poly, { low: [-25.1, -20.5], peak: [-46.5, -41.6], end: [-60.6, -33], h: 3.7, dome: .75 }), eye, doors: true }, hill(small.poly, { low: [-18.9, -44.2], peak: [-40.4, -47], end: [-39.5, -54.4], h: 3.2, dome: .3 })] };
 }
 
-const PALE = hex('#d9d8d2'), BAND = hex('#b9bbb8'), DARK = hex('#33383a'), GLASS = hex('#4c625c'), CLEAR = hex('#a9c6bd'), STONES = hex('#4b4b4a'), LOW = hex('#86a552'), TOP = hex('#94b45c');
+const PALE = hex('#d9d8d2'), BAND = hex('#b9bbb8'), DARK = hex('#33383a'), GLASS = hex('#4c625c'), CLEAR = hex('#a9c6bd'), STONES = hex('#4b4b4a'), LOW = hex('#74904a'), TOP = hex('#7f9b51');
 const normal = (l, i, s = 1) => { const n = l.length, a = l[(i+n-1)%n], b = l[(i+1)%n], k = H(b[0]-a[0], b[1]-a[1]); return [(b[1]-a[1])/k*s, -(b[0]-a[0])/k*s]; };
 // Upright band between two heights along a curve, shaded as one curved surface; `both` adds the back.
 function band(m, l, idx, lo, hi, c, { sgn = 1, off = 0, both = false } = {}) {

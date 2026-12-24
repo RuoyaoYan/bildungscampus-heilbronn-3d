@@ -1,7 +1,9 @@
 {
-  "brick": {"polyhaven": "brick_wall_09", "res": "4k", "size": 2.0, "height": 0.012, "metal": 0, "use": "Klinker facades"},
+  "brick": {"polyhaven": null, "size": 3.016, "height": 0.0055, "metal": 0, "use": "long-format clinker of the campus buildings, tools/make_masonry.py"},
+  "oldbrick": {"polyhaven": "brick_wall_09", "res": "4k", "size": 2.0, "height": 0.012, "metal": 0, "use": "older halls; grain of the clinker"},
   "concrete": {"polyhaven": "concrete_wall_008", "res": "2k", "size": 3.0, "height": 0.006, "metal": 0, "use": "concrete, render, context buildings"},
-  "paving": {"polyhaven": "concrete_pavement", "res": "4k", "size": 2.4, "height": 0.008, "metal": 0, "use": "stone paving"},
+  "paving": {"polyhaven": null, "size": 3.6, "height": 0.004, "metal": 0, "use": "stone slabs of the squares, tools/make_masonry.py"},
+  "oldpaving": {"polyhaven": "concrete_pavement", "res": "4k", "size": 2.4, "height": 0.008, "metal": 0, "use": "grain of the slabs only"},
   "asphalt": {"polyhaven": "asphalt_04", "res": "2k", "size": 2.0, "height": 0.006, "metal": 0, "use": "streets, car parks"},
   "gravel": {"polyhaven": "gravel_floor_02", "res": "2k", "size": 1.5, "height": 0.03, "metal": 0, "use": "track ballast, flat roofs"},
   "grass": {"polyhaven": "leafy_grass", "res": "2k", "size": 2.0, "height": 0.04, "metal": 0, "use": "lawns"},
