@@ -23,11 +23,13 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'lobby':    ((-71.2, 11.2, 3.3), (-86, 17.6, 1.7), 20, 0, 0),
     'court':    ((-60.4, -2.6, 0.95), (-86, 1.2, 0.35), 22, 0, 0),
     'lift':     ((86, -146, 9.5), (45, -113, 6.0), 34, 0, 0),
-    'entrance': ((-27, -58, 1.7), (-2, -32, 5.6), 24, 0, 30),
+    'entrance': ((-26.83, -69.84, 1.83), (-26.83+20*0.42101, -69.84+20*0.89272, 1.83+20*0.17631), 27.7, 0, 30),      # same place and lens as Kiliansmännle's photograph, solved from 25 points
     'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
+ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
 EXPOSURE = {'lobby': 1.1, 'court': 1.5}
-MORNING = {'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+SPRING = {'entrance'}      # taken in April: thin young leaves
+MORNING = {'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
 MIST = {'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
         'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}
@@ -139,6 +141,19 @@ def foliage(name, L, R, twigs, size, tint, seed, squash=1.0):
     return coloured(name, np.concatenate(V), np.concatenate(C), 0.5, 1.5)
 def crown(seed, tint):
     r = np.random.default_rng(seed); L = r.normal(size=(20, 3)); L /= np.linalg.norm(L, axis=1)[:, None]; L = L*np.array([1.3, 1.3, 1.5])*r.uniform(.55, 1, (20, 1))+np.array([0, 0, 4.05]); return foliage('Crown', L, r.uniform(.5, .85, 20), 3000, .085, tint, seed+1)
+def spring(seed):
+    """A crown in April: bare twigs with small, light leaves."""
+    r = np.random.default_rng(seed); V, C = [], []
+    def twig(a, b, w0, w1):
+        d = b-a; s = np.cross(d, r.normal(size=3)); s /= np.linalg.norm(s); t = np.cross(d, s); t /= np.linalg.norm(t)
+        for q in (s, t): V.append(np.array([a-q*w0, a+q*w0, b+q*w1, a-q*w0, b+q*w1, b-q*w1])); C.append(np.tile([.16, .125, .085, 1], (6, 1)))
+    tips = []
+    for i in range(26):
+        z = 2.0+2.5*(i/26); ang = i*2.4+r.random(); reach = 1.45*math.sin(math.pi*(.2+.62*i/26))*r.uniform(.8, 1.1); a = np.array([0, 0, z]); b = a+np.array([math.cos(ang)*reach, math.sin(ang)*reach, reach*1.05+.35]); m = (a+b)/2+r.normal(size=3)*.07; twig(a, m, .022, .015); twig(m, b, .015, .006)
+        for _ in range(11):
+            f = r.uniform(.3, 1); c = a+(m-a)*2*f if f < .5 else m+(b-m)*(2*f-1); e = c+(b-a)/np.linalg.norm(b-a)*r.uniform(.25, .6)+r.normal(size=3)*.2; twig(c, e, .006, .003); tips += [c+(e-c)*.6, e]
+    leaf = foliage('tmp', np.array(tips), np.full(len(tips), .05), 700, .03, (.30, .34, .10), seed+1); n = len(leaf.vertices); v = np.empty(3*n, np.float32); leaf.vertices.foreach_get('co', v); V.append(v.reshape(-1, 3)); C.append(np.tile([.30, .34, .10, 1], (n, 1)))
+    return coloured('Spring', np.concatenate(V).astype(np.float32), np.concatenate(C).astype(np.float32), 0.6, 1.0)
 TINT = [(.105, .15, .04), (.14, .18, .045), (.085, .125, .042)]; made = {}
 def replacement(kind, k):
     if (kind, k) not in made:
@@ -219,13 +234,18 @@ def shoot(path, depth, lift=0):
 import cv2
 for name in A.shots or SHOTS:
     pos, target, lens, stop, grass = SHOTS[name]; light(*MORNING.get(name, (A.azimuth, A.sun))); cam.location = pos; aim = Vector(target)-Vector(pos); cam.rotation_euler = aim.to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens
+    if name in ROLL: cam.rotation_euler = (cam.rotation_euler.to_matrix() @ Matrix.Rotation(ROLL[name][0], 3, 'Z')).to_euler()
+    scene.render.resolution_y = round(A.width*ROLL[name][1]) if name in ROLL else round(A.width*9/16)
     cam.data.dof.use_dof = stop > 0; cam.data.dof.focus_distance = aim.length; cam.data.dof.aperture_fstop = stop or 8
+    swap = [o for o in bpy.data.objects if o.type == 'MESH' and o.data.name.startswith('Crown')] if name in SPRING else []; keep = [o.data for o in swap]; bare = {d: spring(40+i) for i, d in enumerate(dict.fromkeys(keep))}
+    for o in swap: o.data = bare[o.data]
     extra = blades(pos, grass) if grass else None; fogbox = mist(name); extra_l = lamps(name)
     shoot(out/f'{name}_raw.png', False, EXPOSURE.get(name, 0))
     if fogbox: bpy.data.objects.remove(fogbox)
     for o in extra_l: bpy.data.objects.remove(o)
     shoot(out/f'{name}_z.png', True)
     if extra: bpy.data.objects.remove(extra)
+    for o, d in zip(swap, keep): o.data = d
     # aerial perspective: distant surfaces fade towards the warm light of the sky
     c = cv2.imread(str(out/f'{name}_raw.png'), -1).astype(np.float32)/65535; z = cv2.imread(str(out/f'{name}_z.png'), -1).astype(np.float32)/65535*1500
     f = np.where(z > 1, 1-np.exp(-np.maximum(z-40, 0)/2100), 0)[..., None]; c = c*(1-f)+np.array([0.74, 0.83, 0.93], np.float32)*f

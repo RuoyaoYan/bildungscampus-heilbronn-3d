@@ -30,7 +30,8 @@ function letters(kit, e, y, size) {
 // The cloths carry the names of the institutions in plain block letters; their logos are not reproduced.
 function flags(kit) {
   const A = [[-141,-65.9],[-139.5,-69.2],[-138.2,-72.5],[-136.3,-76],[-134.2,-79.2]], B = [[-138.3,-66.3],[-136.9,-69.6],[-135.5,-72.9],[-133.2,-76],[-131.1,-78.8]], blue = '#1f4f9e', white = '#f3f3f0';
-  const text = [['BILDUNGSCAMPUS', '#8fb4ea', '#ffffff'], ['TUM', white, '#2a66b0'], ['HHN', white, '#1d3f77'], ['JOSEF SCHWARZ SCHULE', white, '#a3323a'], ['AIM', white, '#27548f'], ['DIETER SCHWARZ STIFTUNG', '#2c58a8', '#ffffff'], ['FRAUNHOFER', white, '#2b7a68'], ['DHBW', white, '#c03530'], ['CAMPUS FOUNDERS', white, '#2a2c2e'], ['BILDUNGSCAMPUS', '#8fb4ea', '#ffffff']];
+  // order from north to south as on two photographs by Kiliansmännle (2021, 2022); the third and eighth cloth cannot be read there
+  const text = [['FRAUNHOFER', white, '#2b7a68'], ['DIETER SCHWARZ STIFTUNG', '#2c58a8', '#ffffff'], ['ETH ZÜRICH', white, '#1c1d1f'], ['BILDUNGSCAMPUS', '#8fb4ea', '#ffffff'], ['HHN', white, '#1d3f77'], ['JOSEF SCHWARZ SCHULE', white, '#a3323a'], ['DHBW CAS', white, '#c03530'], ['MAX PLANCK INSTITUT', white, '#0f6b5c'], ['TUM', white, '#2a66b0'], ['AIM', white, '#27548f']];
   A.flatMap((p, i) => [p, B[i]]).forEach(([x, y], i) => { const z = ground(x, y) + .06, a = -1.4 + .22*Math.sin(i*2.3), dir = [Math.cos(a), Math.sin(a)], [t, c, ink] = text[i];
     kit.put('mast', [], spot(x, y, z, dir), { far: 900 }); kit.put('flag', [c, [0, 2.1, 4.2][i % 3], t, ink], spot(x, y, z + 7.45, dir), { near: 40, far: 900 }); });
 }

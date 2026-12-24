@@ -68,7 +68,7 @@ python tools/render_cycles.py lift court flags lobby entrance steps flag_detail 
 npm run check     # 核对没有两份相同的网格数据
 ```
 
-当前结果：774 份网格，28,580 个副本；存储 51 万个三角面，显示 556 万个；几何数据 33.7 MB，不共享则为 327.5 MB。网页版按距离切换精细和简化两种形状。
+当前结果：939 份网格，28,264 个副本；存储 56 万个三角面，显示 552 万个；几何数据 36.4 MB，不共享则为 324.3 MB。网页版按距离切换精细和简化两种形状。
 
 GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网栏杆的夹层和绿色钢梁依据设计方照片，房间尺寸是从照片估读的，接待台后面的部分为示意。其他楼没有室内，窗帘是随机分布的。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
 
@@ -88,7 +88,7 @@ GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网
 |---|---|---|
 | 行人隧道（Mannheimer Straße 铁路桥下，北侧步道） | 分缝的混凝土桥面、上宽下窄带凹槽的桥墩、比车道高的铺装步道、蓝底白字的 CAMPUS 指示墙 | 深度、净高、墩距；指示墙中段在照片里被桥墩挡住，文字排列是推测；灯是示意 |
 | 入口台阶（I、H 之间） | 两段宽台阶、斜穿的坡道、扶手、草地上的立体字、松树 | 级数、总高差约 2.1 m |
-| 西入口 | 两排交错的 10 面竖旗（位置量自卫星图）、浅蓝色立体字、暗红绿篱、信号灯 | 旗上只印机构名称，用自绘字体，不复制标志；各旗的顺序是推测 |
+| 西入口 | 两排交错的 10 面竖旗（位置量自卫星图）、浅蓝色立体字、暗红绿篱、信号灯 | 旗上只印机构名称，用自绘字体，不复制标志；顺序依据 2021、2022 年两张照片；第 3、8 面在照片里认不出，放的是用户现场见到的 ETH Zürich 和 Max-Planck-Institut，这两面的位置是推测 |
 | 校园桥 | 斜拉桥：31 m 斜桅杆、5 根拉索、77 m 主跨无桥墩、钢箱梁、两端玻璃电梯塔、东端带休息平台的钢楼梯 | 桥端高 8 m、轨道上方 9 m；电梯轿厢和背索锚点的细节 |
 | GRAVITY 前的下沉地面 | 建筑比 L 楼前的地面低，南侧和东侧有台阶 | 5 级、共 0.75 m，级数和范围为估算 |
 | 树木 | 约 390 个树位和冠幅从正射航拍提取（`data/planting.json`） | 树种、树高；GRAVITY 南侧一排树按卫星图目测 |
@@ -103,6 +103,7 @@ GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网
 |---|---|
 | 建筑名称、层数、层高、用途 | `tools/build_data.py` 里的 `CAMPUS` |
 | 立面颜色、开间、窗间墙宽度 | `src/campus.js` 里的 `STYLES` |
+| M、N、V、I、L 每个窗的位置 | `src/facades.js`（单位为米） |
 | 视角、光照、界面 | `src/main.js`、`index.html` |
 
 改完数据后重新生成：
@@ -120,11 +121,13 @@ npm run export    # campus.json → .glb
 | 建筑 | 依据照片确定的特征 | 仍是示意的部分 |
 |---|---|---|
 | O GRAVITY | 两层木框玻璃基座；三个绿灰色钢框架盒子与两个缩进露台层交替；西侧悬挑 | 每层错开的距离由照片目测；北面没有照片 |
-| L | 白砖；长窗成组左右错开；底部高开口 | 西、南两面的窗位 |
-| M、N | 灰米色砖、长条窗；3 层基座加 3 层高起部分，M 在南端，N 在北端 | 每条窗的确切起止点 |
+| L | 白砖；四面的长窗位置量自照片；底部两层高柱廊 | 总高 40 m 由照片比例推算；北面和西面底层；柱廊的柱数 |
+| M | 南面、东面的窗位和层高量自照片；东南角两层高玻璃厅；高起部分长 19.6 m | 西面、北面的窗位 |
+| N | 西面的窗位和层高量自照片；西北角玻璃厅；高起部分长 19 m | 东面、北面的窗位，南面中段 |
 | S、T | 浅色砖、落地大窗 | 窗的数量 |
-| V | 红褐色砖、规则方窗 | 窗的数量 |
-| H、I、D | 砖墙、横向长窗 | 窗位；A、B、C 没有找到照片，按 D 处理 |
+| V | 灰褐色砖；南面方窗、底部实墙和两层高深色门框量自照片 | 东面、北面的窗位；西面被树挡住的部分 |
+| I | 西面、南面、东面的窗位依据照片；灰色混凝土底座 | 北面的窗位 |
+| H、D | 砖墙、横向长窗 | 窗位；A、B、C 没有找到照片，按 D 处理 |
 | K | 横向金属百叶 | G 没有找到照片，按 K 处理 |
 | R | 双层玻璃幕墙 | 分格 |
 | 食堂 | 两座相对切开的草丘、玻璃立面、眼形天窗、椭圆采光井 | 坡度和高度 |
@@ -135,7 +138,8 @@ npm run export    # campus.json → .glb
 
 - 平面轮廓、位置、道路、轨道来自 OpenStreetMap（2026-12-23 提取）。
 - 层数来自 OpenStreetMap；L 楼按 Auer Weber 的 10 层（OSM 记 9 层）。O 楼报道称 8 层，照片和 OSM 都是地上 7 层，这里用 7 层。
-- 高度：V 楼 23 m 来自 OSM，HIP 约 35 m 来自当地报道，其余按层数估算。
+- `render/entrance.jpg` 用的是照片反算出的机位和焦距，可以和 Kiliansmännle 的原照片逐点比较；树叶按拍摄月份（4 月）处理。
+- 高度：V 楼 23 m 来自 OSM，照片量得女儿墙顶约 24 m；HIP 约 35 m 来自当地报道，其余按层数估算。
 - 建成年份、面积、车位来自 DHBW 平面图（2018 年 12 月）；O 楼面积来自 Baumeister。
 - iL：三栋新楼还没有画进 OSM，用这几个地址留下的旧轮廓代替，4 层是估算。
 - E38 按 2 层处理；E3 的地址点落在标为 Fügerstraße 1 的建筑内，按同一栋处理。
@@ -157,6 +161,7 @@ npm run export    # campus.json → .glb
 - [Wikimedia Commons：Bildungscampus Heilbronn 照片](https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search=Bildungscampus+Heilbronn)
 - [Dieter Schwarz Stiftung：GRAVITY 启用](https://www.dieter-schwarz-stiftung.de/aktuelles/campus-founders-gravity-eroeffnet-in-heilbronn-eine-neue-adresse-fuer-entrepreneurship-und-co-innovation-in-europa.html)
 - [wissensstadt.hn：Hofkammer 地块新高楼计划](https://www.wissensstadt.hn/backstage/heilbronn-plant-in-die-hoehe-neues-hochhaus-fuer-den-bildungscampus/)
+- Auer Weber 各楼项目页：[13 号 M 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-cooperative-state-university-bw.html)、[12 号 N 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-hochschule-hn-gebaeude-n.html)、[9 号 L 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-instituts-und-buerohochhaus.html)（立面尺寸量自这些照片，照片本身不收录）
 - [Auer Weber：Bildungscampus 总体规划](https://www.auer-weber.de/en/projects/details/bildungscampus-masterplan-und-staedtebau.html)
 
 照片只用来核对外观，仓库里没有收录任何照片，模型是自己制作的，贴图来自 Poly Haven（CC0）和自制。

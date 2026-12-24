@@ -3,6 +3,7 @@
 // Data is x = east, y = north; the scene is X = east, Y = up, Z = south.
 import * as THREE from 'three';
 import { COURT, drape, ground, toXY } from './terrain.js';
+import { FACADES, HEADS } from './facades.js';
 import { surroundings } from './surroundings.js';
 import { bridge, resample, street } from './street.js';
 import { Library, block, local, place, span, spot } from './parts.js';
@@ -11,22 +12,18 @@ import { Library, block, local, place, span, spot } from './parts.js';
 const ribbon = {
   plain: (f, n, k) => f ? [[[.05, .95], [.05, .82], [.16, .95]][(f + k) % 3]] : [[.08, .4], [.5, .92]],
   hall: (f, n) => f === n-1 ? [[.03, .97]] : f ? [[.08, .3], [.55, .92]] : [[.06, .44], [.58, .94]],
-  tower: (f, n, k) => { const g = k % 2 ? 1 : 0, m = ([a, b]) => g ? [1-b, 1-a] : [a, b];       // groups of storeys, shifted against each other
-    return f < 2 ? [m([.05, .16]), m([.2, .34]), m([.4, .64])] : f < 4 ? [m([.05, .65])] : f < 8 ? [m([.2, .97])] : [m([.05, .65])]; },
-  slab: (f, n) => f === n-1 ? [[.03, .97]] : [[.03, .31], [.36, .64], [.69, .97]],
-  head: (f, n, k) => [f % 3 ? [.04, .82] : [.18, .96]],
 };
 // Colours, materials and window layouts follow photographs of the buildings; sizes in metres.
 const STYLES = {        // mat = PBR material, wall = its tint
   ost:      { mat: 'brick', wall: '#9f998f', band: 1.55, open: ribbon.plain },
   aula:     { mat: 'brick', wall: '#79706b', band: 1.5, open: ribbon.hall },
-  aim:      { mat: 'brick', wall: '#655e5a', band: 1.6, open: ribbon.plain },
-  tower10:  { mat: 'brick', wall: '#dbd9d3', band: 1.75, open: ribbon.tower },
-  greige:   { mat: 'brick', wall: '#d3d0ca', band: 1.6, open: ribbon.slab, head: ribbon.head },
-  grey:     { mat: 'brick', wall: '#bfbbb5', band: 1.6, open: ribbon.slab, head: ribbon.head },
+  aim:      { mat: 'brick', wall: '#655e5a' },
+  tower10:  { mat: 'brick', wall: '#dbd9d3' },
+  greige:   { mat: 'brick', wall: '#d3d0ca' },
+  grey:     { mat: 'brick', wall: '#bfbbb5' },
   beige:    { mat: 'brick', wall: '#bdb7ab', bay: 5.4, pier: 1.5, band: 0.95, shift: 0.3, mull: 4 },
   stone:    { mat: 'brick', wall: '#a3a099', bay: 5.4, pier: 1.5, band: 0.95, shift: 0.3, mull: 4 },
-  red:      { mat: 'brick', wall: '#84776f', bay: 3.2, pier: 1.3, band: 1.75 },
+  red:      { mat: 'brick', wall: '#7d7674' },
   glass:    { mat: 'steel', wall: '#dfe9ea', bay: 1.5, pier: 0.07, band: 0.28, glass: '#86a3a8' },
   gravity:  { glass: '#4a5a5e' },
   hall:     { mat: 'brick', wall: '#9b5d47', bay: 4.6, pier: 1.3, band: 1.5, gable: 4.2 },
@@ -216,10 +213,14 @@ function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open
     }
   };
   edges(poly).forEach((e, k) => face(e, 1, k)); holes.forEach(h => edges(h).forEach(e => face(e, -1)));
+  rooftop(kit, poly, holes, top, st, rnd, roofPlant);
+}
+
+function rooftop(kit, poly, holes, top, st, rnd, roofPlant) {
   const s = scaled(poly, 0.36), hasRoom = roofPlant && !holes.length && !st.unlit && !st.plain;
   if (hasRoom) {                                          // plant room with louvres
     kit.get('concrete').prism(s, [], top, top + 2.2, new THREE.Color('#8d8a85'), new THREE.Color('#9b9892'));
-    for (const e of edges(s)) for (let y = top + 0.25; y < top + 2; y += 0.22) F.box(e, 0.15, e.len - 0.15, y, y + 0.05, 0, 0.07, new THREE.Color('#77797a'), 'ilr');
+    for (const e of edges(s)) for (let y = top + 0.25; y < top + 2; y += 0.22) kit.get('steel', true).box(e, 0.15, e.len - 0.15, y, y + 0.05, 0, 0.07, new THREE.Color('#77797a'), 'ilr');
   }
   if (!st.unlit && !st.gable) {                          // air handling units and vents, schematic
     const xs = poly.map(q => q[0]), ys = poly.map(q => q[1]), in2 = scaled(poly, 0.78), out = scaled(poly, 0.46), e0 = edges(poly)[0], C = kit.get('steel', true);
@@ -230,6 +231,53 @@ function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open
       else { C.prism(rect(x, y, 2.6, 1.5, e0.u), [], top + 0.25, top + 1.6, col('#b1b4b3')); C.prism(rect(x, y, 2.2, 0.2, e0.u), [], top, top + 0.25, col('#666a6c')); C.tube(x, y, 0.5, 0.5, top + 1.6, top + 1.75, col('#55595b'), 12); }
     }
   }
+}
+
+// Walls with openings at measured places (src/facades.js). The brick is cut into rectangles around the openings.
+// `skip` lists edges without a wall; `flush` lists [edge, end] pairs where the wall runs on in the neighbouring volume.
+function elevation(kit, poly, faces, y0, top, st, rnd, { skip = [], flush = [], plinth = 0, core = [[poly, y0, top - .7]], coping = true } = {}) {
+  const W = kit.get(st.mat), C = kit.get('concrete'), wall = col(st.wall), D = .32, P = kit.get('paint'), F = kit.get('steel', true), tmp = new THREE.Color(), rb = rng(Math.round(poly[0][0]*97 + poly[0][1]*31 + y0)), mm = v => +v.toFixed(3), grey = col('#7e8083'), dark = col('#3a3c3f');
+  for (const [p, a, b] of core) W.walls(p, a, b, col('#33353a'));
+  edges(poly).forEach((e, k) => { if (skip.includes(k)) return;
+    const N = [e.n[0], 0, -e.n[1]], open = faces[k] || [], L = e.len, from = flush.some(q => q[0] === k && !q[1]) ? 0 : -D, to = flush.some(q => q[0] === k && q[1]) ? L : L + D;
+    const ys = [...new Set([y0, top, ...(plinth ? [plinth] : []), ...open.flatMap(o => [o[2], o[3]])])].filter(y => y >= y0 && y <= top).sort((a, b) => a - b);
+    for (let i = 0; i + 1 < ys.length; i++) { const lo = ys[i], hi = ys[i+1], mid = (lo + hi)/2, list = open.filter(o => o[2] < mid && o[3] > mid).sort((a, b) => a[0] - b[0]); let u = from;
+      for (const [p, q] of [...list, [1e9]]) { const a = Math.min(p <= .01 ? from : p, to); if (a > u + .01) (mid < plinth ? C : W).box(e, u, a, lo, hi, i + 2 === ys.length ? -.25 : 0, D, mid < plinth ? grey : wall, i + 2 === ys.length ? '' : 'i'); u = q >= L - .01 ? to : q; if (u >= to) break; } }
+    if (coping) kit.put('coping', [-.29, D + .04, STEEL], place(e, from - .03, 0, top, { w: to - from + .06, scale: [to - from + .06, 1, 1] }), { far: 900 });
+    for (const [a, b, lo, hi, kind] of open) { if (kind === 'o') continue;
+      const big = kind === 'c' || kind === 'p', m = kind === 'p' ? .42 : 0, u0 = a + m, u1 = b - m, y1 = hi - m, w = u1 - u0;
+      const n = kind === 'n' ? 2 : Math.max(1, Math.round(w/(big ? 1.75 : 1.3))), rows = big ? (y1 > 6 ? [lo, 2.7, 5, y1] : [lo, 2.7, y1]) : [lo, hi], drop = !big && rb() < (kind ? .12 : .22);
+      for (let c = 0; c < n; c++) for (let r = 0; r + 1 < rows.length; r++) { const x0 = u0 + w*c/n, x1 = u0 + w*(c + 1)/n, p = rows[r], q = rows[r+1], Q = (u, v) => at(e, x0 + (x1 - x0)*u, .052, p + (q - p)*v), G = (u, y) => at(e, u, .04, y);
+        kit.get(rnd() < (big ? .6 : .4) ? 'lit' : 'glass').quad(G(x0, p), G(x1, p), G(x1, q), G(x0, q), N, tmp.set(big ? '#43564f' : '#2f3a3f').multiplyScalar(.85 + rnd()*.35));
+        if (!big) behind(kit, rb, Q, N); kit.put('window', [mm(x1 - x0), mm(q - p), FRAME, big], place(e, x0, 0, p, { w: x1 - x0 }), { near: 38 });
+        if (drop && rb() < .75) kit.put('blind', [mm(x1 - x0), Math.round((q - p - .2)/.075*[.55, .8, 1][Math.floor(rb()*3)])], place(e, x0, 0, q, { w: x1 - x0 }), { near: 32 }); }
+      if (!big && lo > .5) kit.put('sill', ['#5b5e60'], place(e, a - .02, 0, lo, { w: b - a + .04, scale: [b - a + .04, 1, 1] }), { far: 160 });
+      if (kind === 'p') { const c = (a + b)/2; for (const [p, q, r, s] of [[a, u0, 0, hi], [u1, b, 0, hi], [u0, u1, y1, hi], [c - .25, c + .25, 0, y1]]) P.box(e, p, q, r, s, 0, D + .05, dark, 'i'); P.box(e, u0, u1, 4.1, 4.45, 0, .2, dark, 'i'); }
+      if (big && !m) for (const y of [2.7, 5]) if (y < y1 - 1) F.box(e, a, b, y - .05, y + .05, .04, .16, col(FRAME), 'i');
+    } });
+}
+
+// M and N: the head and the low body are two volumes whose brick skin runs through without a joint.
+function headed(kit, b, st, rnd) {
+  const H = HEADS[b.key], p = b.poly, n = p.length, dir = H.flip ? -1 : 1, i = p.map((q, j) => dir*(q[1] + p[(j+1)%n][1])).reduce((m, y, j, all) => y < all[m] ? j : m, 0);
+  const A = p[i], B = p[(i+1)%n], C = p[(i+2)%n], E = p[(i+3)%n], len = Math.hypot(C[0]-B[0], C[1]-B[1]), k = H.head/len, B1 = lerp(B, C, k), A1 = lerp(A, E, k), h = H.head;
+  const cut = (list, a, z, map) => list.filter(o => o[1] > a + .3 && o[0] < z - .3).map(([u, v, ...r]) => { const [x, y] = [map(Math.max(u, a)), map(Math.min(v, z))]; return [Math.min(x, y), Math.max(x, y), ...r]; });
+  elevation(kit, [A, B, B1, A1], [H.end, cut(H.long, 0, h, u => u), [], cut(H.back, 0, h, u => h - u)], 0, H.top, st, rnd, { skip: [2], flush: [[1, 1], [3, 0]] });
+  elevation(kit, [A, B, B1, A1], [[], [], H.inner, []], H.low - .6, H.top, st, rnd, { skip: [0, 1, 3], core: [] });
+  elevation(kit, [A1, B1, C, E], [[], cut(H.long, h, len, u => u - h), H.far, cut(H.back, h, len, u => len - u)], 0, H.low, st, rnd, { skip: [0], flush: [[1, 0], [3, 1]] });
+  const roof = col('#aba69d'), G = kit.get('gravel'); G.cap([A, B, B1, A1], [], H.top - .7, roof); G.cap([A1, B1, C, E], [], H.low - .7, roof);
+  rooftop(kit, [A, B, B1, A1], [], H.top - .7, st, rnd, true); return { head: [A, B, B1, A1], body: [A1, B1, C, E], low: H.low - .7 };
+}
+
+// V, I and L: one volume; L stands on an arcade along its south side.
+function measured(kit, b, st, rnd) {
+  const { top, faces, plinth, arcade } = FACADES[b.key], opt = { plinth };
+  if (arcade) { const { edge, depth, h } = arcade, e = edges(b.poly)[edge], q = b.poly.map((p, i) => i === edge || i === (edge + 1) % 4 ? [p[0] - e.n[0]*depth, p[1] - e.n[1]*depth] : p), W = kit.get(st.mat), wall = col(st.wall);
+    opt.core = [[q, 0, h], [b.poly, h, top - .7]]; kit.get('concrete').cap(b.poly, [], h, col('#d9d6cf'), -1);
+    const g = edges(q)[edge], blank = [[], [], [], []]; blank[edge] = [[.6, g.len - .6, 0, h, 'c']]; elevation(kit, q, blank, 0, h, { ...st }, rnd, { skip: [0, 1, 2, 3].filter(i => i !== edge), core: [], coping: false });
+    const gaps = faces[edge].filter(o => o[4] === 'o'), ends = [0, ...gaps.flatMap(o => [o[0], o[1]]), e.len]; for (let i = 0; i < ends.length; i += 2) W.box(e, ends[i], ends[i+1], 0, h, -.95, .01, wall, 'otu');      // depth of the piers
+  }
+  elevation(kit, b.poly, faces, 0, top, st, rnd, opt); kit.get('gravel').cap(b.poly, [], top - .7, col('#aba69d')); rooftop(kit, b.poly, [], top - .7, st, rnd, true);
 }
 export const triangulate = (poly, holes) => { const v = r => r.map(q => new THREE.Vector2(q[0], q[1])); return THREE.ShapeUtils.triangulateShape(v(poly), holes.map(v)); };
 export const col = c => new THREE.Color(c);
@@ -244,9 +292,11 @@ function furniture(kit, terrace, racks) {
     for (let k = 0; k < 4; k++) { const a = k*Math.PI/2 + .6 + i, r = .74 + .07*Math.sin(i*5 + k*3), b = a + Math.PI + .22*Math.sin(i*3 + k*7); kit.put('chair', [], spot(tx + r*Math.cos(a), ty + r*Math.sin(a), .05, [Math.cos(b), Math.sin(b)]), { near: 30, far: 160 }); }
   });
   for (let i = 0; i < 9; i++) kit.put('hoop', [], spot(...xy(racks, 3 + i*.95, 3), .05, racks.n), { far: 160 });
-  for (const [x, y] of [[12, 13], [17.5, 26], [23, 39], [-57, -20], [-66, -46], [-6, -30], [-20, -62], [-48, -58]]) kit.put('lamp', [], spot(x, y, ground(x, y) + .045, [.92, -.39]), { far: 420 });
+  for (const [x, y] of [[12, 13], [17.5, 26], [23, 39], [-57, -20], [-66, -46], [-6, -30], [-48, -58]]) kit.put('lamp', [], spot(x, y, ground(x, y) + .045, [.92, -.39]), { far: 420 });
   [[-20, -25.5, .2], [-19.6, -23, .1], [-19.8, -20.5, 0], [-20.4, -18, -.2]].forEach(([x, y, a], i) => kit.put('deck', [['#a8452f', '#efe6d6', '#5f7f86', '#d3a24c'][i]], spot(x, y, .045, [Math.cos(a), Math.sin(a)]), { far: 160 }));
-  for (let i = 0; i < 8; i++) kit.put('bollard', [], spot(-16 + i*1.5, -57.5 - i*1.05, .045), { far: 220 });      // beside the bridge stair
+  // bollards and signs beside the bridge stair, positions solved from Kiliansmännle's photograph
+  for (const [x, y] of [[-13.11,-53.52],[-13.47,-54.61],[-14.61,-56.59],[-15.44,-58.2],[-16.13,-59.67],[-16.66,-61.01],[-17.32,-62.48],[-17.79,-63.85]]) kit.put('bollard', [], spot(x, y, .045), { far: 220 });
+  kit.put('slab', [.62, .34, 2.35, '#2f3234'], spot(-9.92, -49.91, .04, [.92, -.39]), { far: 400 }); kit.put('slab', [.62, .16, 2.5, '#2b2d2f'], spot(-15.29, -59.28, .04, [.92, -.39]), { far: 400 });
 }
 
 // Pitched roof over the long rectangular part of a hall.
@@ -370,11 +420,15 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   gk.get('concrete').walls(slab, -5, 0, col('#8c4a36')); gk.get('concrete').cap(slab, [], 0, col('#a29f98'));
   let step = 0; const lift = () => (step = (step + 1) % 13)*0.0008;      // overlapping pieces never share a plane
   for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat); g.prism(a.poly, [], 0, y, col(c)); }
+  // the delivery road ends at the bollards; paths across the paved squares are not visible there, so only those across lawns are drawn
+  const lawns = data.areas.filter(a => ['grass', 'scrub'].includes(a.kind)).map(a => a.poly), squares = data.areas.filter(a => a.kind === 'campus').map(a => a.poly), shown = l => resample(l, 2).some(q => lawns.some(g => inPoly(...q, g)) || !squares.some(g => inPoly(...q, g)));
   for (const r of data.roads) if (r.kind === 'road') {
+    if (Math.hypot(r.line[0][0] + 23.81, r.line[0][1] + 62.41) < .1) r.line = [[-16.6, -64.98], ...r.line.slice(2)];
     gk.get('asphalt').ribbon(r.line, r.w, 0.082 + lift(), col('#7f7f80'), 0, 0.09);
     if (r.w >= 8) dashes(r.line, 3, 6, (a, b) => gk.get('concrete', true).ribbon([a, b], 0.14, 0.098, col('#efece4')));      // lane marking, schematic
   }
-  for (const r of data.roads) if (r.kind === 'path') gk.get('paving').ribbon(r.line, r.w, 0.105 + lift(), col('#b0aeaa'), 0, 0.11);
+  for (const r of data.roads) if (r.kind === 'path' && shown(r.line)) gk.get('paving').ribbon(r.line, r.w, 0.105 + lift(), col('#b0aeaa'), 0, 0.11);
+  gk.get('grass').prism([[-12.21,-54.15],[-12.52,-56.19],[-12.69,-57.8],[-11.71,-58.06],[-9.48,-58.61],[-5.43,-56.04],[-9.18,-52.04]], [], 0, .115, col('#75894a')); gk.get('asphalt').cap([[-13.3,-54.4],[-17.5,-62.9],[-17.3,-67.2],[-2.84,-72],[6,-68],[-5.4,-56]], [], .066, col('#7f7f80'));      // small lawn and yard beside the bridge stair
   gk.get('grass').cap([[-150,-78],[-60,-152],[-36,-177],[-9,-203],[14,-217],[14,-245],[-9,-252],[-60,-219],[-98,-186],[-134,-146],[-152,-118],[-150,-112]].reverse(), [], 0.055, col('#75894a'));      // verges and central strip
   gk.get('paving').ribbon([-24, -9, 3, 14, 26].map(t => toXY(21, t)), 6.9, 0.118, col('#a19f9b'), 0, 0.1);      // slabs of the footpath under the bridge
   for (const p of [[[-131.6,-86.4],[-97.2,-119.3],[-95.2,-113.1],[-89,-97.6],[-91.2,-99.2],[-126.8,-84.6]], [[-73.6,-121.3],[-77.5,-131],[-61,-147.5],[-24.5,-114.2],[-65.4,-96.6]], [[25.2,-10.2],[25.2,-24],[36,-24],[44,-10.2]].map(q => toXY(...q)), [[25.2,13.7],[44,13.7],[36,28],[25.2,28]].map(q => toXY(...q))]) gk.get('grass').cap(p.slice().reverse(), [], 0.07, col('#75894a'));      // grass banks beside the steps
@@ -419,19 +473,14 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     const m = new Kit(), st = STYLES[b.style], r = rng([...b.key].reduce((s, c) => s*31 + c.charCodeAt(0), 0)*991);
     let anchor = centroid(b.poly);
     if (b.key === 'M' || b.key === 'N') {
-      // Three-storey base with an atrium, three more storeys on the southern part.
-      // The raised part is a third of the length: at the southern end of M, at the northern end of N (architects' site plan).
-      const p = b.poly, n = p.length, k = 0.33, dir = b.key === 'M' ? 1 : -1;
-      const i = p.map((q, j) => dir*(q[1] + p[(j+1)%n][1])).reduce((best, y, j, all) => y < all[best] ? j : best, 0);
-      const A = p[i], B = p[(i+1)%n], south = [A, B, lerp(B, p[(i+2)%n], k), lerp(A, p[(i+n-1)%n], k)];
-      volume(m, b, b.poly, b.holes, 0, 3, st, r, false);
-      volume(m, b, south, [], 3*b.h, b.levels - 3, st, r, true, st.head);
-      const c = centroid(b.poly), s = centroid(south), far = [2*c[0]-s[0], 2*c[1]-s[1]];
-      const sky = scaled(south, 0.42, s).map(q => [q[0]-s[0]+far[0], q[1]-s[1]+far[1]]);
-      m.get('lit').cap(sky, [], 3*b.h + 1.1, col('#9fbcc0')); m.get('steel').walls(sky, 3*b.h, 3*b.h + 1.1, col('#c3c9ca'));
+      // Three-storey base with an atrium and three more storeys at the southern end of M and the northern end of N.
+      const v = headed(m, b, st, r), z0 = v.low;
+      const e = edges(v.body)[1], s = centroid(v.body), sky = rect(s[0], s[1], 17, 10.5, e.u);
+      m.get('lit').cap(sky, [], z0 + 1.1, col('#9fbcc0')); m.get('steel').walls(sky, z0, z0 + 1.1, col('#c3c9ca'));
       const [q0, q1, q2, q3] = sky;                      // glazing bars of the atrium roof
-      for (let k = 0; k <= 8; k++) { m.get('steel', true).ribbon([lerp(q0, q1, k/8), lerp(q3, q2, k/8)], 0.08, 3*b.h + 1.14, col('#c3c9ca')); m.get('steel', true).ribbon([lerp(q0, q3, k/8), lerp(q1, q2, k/8)], 0.08, 3*b.h + 1.14, col('#c3c9ca')); }
-      anchor = s;
+      for (let k = 0; k <= 8; k++) { m.get('steel', true).ribbon([lerp(q0, q1, k/8), lerp(q3, q2, k/8)], 0.08, z0 + 1.14, col('#c3c9ca')); m.get('steel', true).ribbon([lerp(q0, q3, k/8), lerp(q1, q2, k/8)], 0.08, z0 + 1.14, col('#c3c9ca')); }
+      anchor = centroid(v.head);
+    } else if (FACADES[b.key]) { measured(m, b, st, r);
     } else if (b.style === 'gravity') { gravity(m, b.poly, b.h, r);
     } else if (b.parts) {
       b.parts.forEach(p => { volume(m, b, p, [], 0, b.levels - 1, st, r, false); volume(m, b, scaled(p, 0.86), [], (b.levels - 1)*b.h, 1, { ...st, shift: 0 }, r, false); balconies(m, p, b.h, b.levels); });
@@ -441,7 +490,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     const grp = m.group(mats, `${b.key} ${b.name}`); grp.children.forEach(k => { k.userData.key = b.key; });
     if (b.style === 'gravity') grp.position.y = COURT.low;
     grp.userData = { key: b.key }; root.add(grp);
-    const height = b.levels*b.h, radius = Math.max(...(b.parts || [b.poly]).flat().map(p => Math.hypot(p[0]-anchor[0], p[1]-anchor[1])));
+    const height = (FACADES[b.key] || HEADS[b.key])?.top || b.levels*b.h, radius = Math.max(...(b.parts || [b.poly]).flat().map(p => Math.hypot(p[0]-anchor[0], p[1]-anchor[1])));
     buildings.set(b.key, { ...b, height, radius, group: grp, anchor: new THREE.Vector3(anchor[0], height + (st.gable || 0) + 5, -anchor[1]) });
   }
 
@@ -464,7 +513,8 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   const pines = (x, y, h) => tk.put('pinetree', [Math.floor(rnd()*2)], spot(x, y, ground(x, y), [Math.cos(x), Math.sin(x)], h/14), { near: 70, far: 6000 }), noPine = p => !PINES.some(q => Math.hypot(p[0]-q[0], p[1]-q[1]) < 5);
   for (const p of data.trees) if (noPine(p)) trees(p, 1.05 + rnd()*0.5, true);
   const steps = [[-94,-122],[-72,-128],[-62,-98],[-90,-94]], flags = [[-146,-60],[-128,-60],[-124,-82],[-138,-84]], ring = [-187, -59], keep = [[44,-119],[53,-119],[53,-109],[44,-109]], lane = data.bridges.flatMap(b => resample(b.line, 2));
-  for (const [x, y, w] of data.canopy || []) { const p = [x, y]; if (!noPine(p) || inPoly(x, y, steps) || inPoly(x, y, flags) || inPoly(x, y, keep) || Math.hypot(x-65, y+80) < 11 || Math.hypot(x+57.6, y+10) < 5.5) continue; const under = Math.min(...lane.map(q => Math.hypot(q[0]-x, q[1]-y))) < 6, isle = Math.hypot(x - ring[0], y - ring[1]) < 24;
+  for (const [cx, cy, w] of data.canopy || []) { const p = cx === -21.2 && cy === -57.3 ? [-19.53, -55.71] : [cx, cy], [x, y] = p;      // one trunk is placed after a photograph
+     if (!noPine(p) || inPoly(x, y, steps) || inPoly(x, y, flags) || inPoly(x, y, keep) || Math.hypot(x-65, y+80) < 11 || Math.hypot(x+57.6, y+10) < 5.5) continue; const under = Math.min(...lane.map(q => Math.hypot(q[0]-x, q[1]-y))) < 6, isle = Math.hypot(x - ring[0], y - ring[1]) < 24;
     if (isle || under) tk.put('shrub', [Math.floor(rnd()*3)], spot(x, y, ground(x, y) + .05, [Math.cos(x), Math.sin(x)], 1 + rnd()*.6), { near: 45, far: 1500 }); else trees(p, Math.min(2.5, w/1.75)*(.9 + rnd()*.2)); }
   for (const [x, y] of [[-140.5,-49.5],[-139.2,-55.4],[-134.6,-52.2],[-135.6,-57.2],[-131.4,-59.2]]) trees([x, y], 1.2 + rnd()*.25);      // young trees between the letters and building I
   for (const [a, b] of [[15.5, -14.5], [15.5, 18.5], [0, -14], [0, 18], [-13, 17.5]]) trees(toXY(a, b), 0.62 + rnd()*0.12);      // evergreens at both ends of the piers
