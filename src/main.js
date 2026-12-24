@@ -34,7 +34,7 @@ async function start() {
   dome.material.uniforms.mieCoefficient.value = 0.004; dome.material.uniforms.mieDirectionalG.value = 0.75; skyScene.add(dome);
   function updateSky(day) {
     dome.material.uniforms.sunPosition.value.copy(sun.position).sub(mid).normalize();
-    const next = pmrem.fromScene(skyScene, 0.02, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear']) { mats[k].envMap = next.texture; mats[k].envMapIntensity = (k === 'steel' ? 0.4 : 0.26)*(0.06 + 0.94*day); }      // matt surfaces keep the plain sky light
+    const next = pmrem.fromScene(skyScene, 0.02, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane']) { mats[k].envMap = next.texture; mats[k].envMapIntensity = (k === 'steel' ? 0.4 : 0.26)*(0.06 + 0.94*day); }      // matt surfaces keep the plain sky light
     env?.dispose(); env = next; if (picked) pick(picked);
   }
 
@@ -73,10 +73,11 @@ async function start() {
     '核心校区': [[-335, 300, 430], [35, 0, 15]],
     '中央广场': [[-75, 38, 105], [-8, 8, -8]],
     '北区主轴': [[-16, 15, 42], [27, 8, -62]],
-    '西入口旗阵': [[-198, 5, 54], [-142, 3.2, 60]],
-    '入口台阶': [[-92, 3.4, 139], [-80, 0.6, 105]],
-    '行人隧道': [[-66.6, -2.3, 148.8], [-48, -2.7, 166.5]],
-    '校园桥与东区': [[-55, 62, 215], [80, 0, 135]],
+    '旗阵': [[-198, 5, 54], [-142, 3.2, 60]],
+    '台阶': [[-92, 3.4, 139], [-80, 0.6, 105]],
+    '隧道': [[-66.6, -2.3, 148.8], [-48, -2.7, 166.5]],
+    '大厅': [[-71.6, 1.7, -6.4], [-62.6, 2.6, -21]],
+    '桥与东区': [[-55, 62, 215], [80, 0, 135]],
     '俯视': [[-40, 1640, -186], [-40, 0, -187]],
   };
   for (const [name, v] of Object.entries(VIEWS)) {
@@ -124,9 +125,9 @@ async function start() {
 
   // --- level of detail: window frames, sills, sleepers, furniture only near the camera
   const near = [];
-  campus.root.traverse(o => { if (o.userData.detail) { const g = o.isInstancedMesh ? o : o.geometry; g.computeBoundingBox(); near.push([o, g.boundingBox]); } });
+  campus.root.traverse(o => { if (o.userData.detail) { const g = o.isInstancedMesh || o.isBatchedMesh ? o : o.geometry; g.computeBoundingBox(); near.push([o, g.boundingBox]); } });
   const LOD = wide0 ? 330 : 200;
-  const lod = () => { for (const [o, box] of near) o.visible = box.distanceToPoint(cam.position) < LOD; };
+  const lod = () => { for (const [o, box] of near) { o.visible = box.distanceToPoint(cam.position) < (o.isBatchedMesh ? 1500 : LOD); if (o.visible) o.userData.lod?.(cam.position); } };
 
   // --- PBR textures: loaded after the first picture is on screen
   async function textures() {

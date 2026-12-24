@@ -49,6 +49,30 @@
    "metal": 0,
    "source": "https://polyhaven.com/a/rough_linen (CC0)"
   },
+  "stone": {
+   "size": 1.802,
+   "height": 0.003,
+   "metal": 0,
+   "source": "https://polyhaven.com/a/granite_tile_03 (CC0)"
+  },
+  "flag": {
+   "size": 0.2657,
+   "height": 0.0004,
+   "metal": 0,
+   "source": "https://polyhaven.com/a/terlenka (CC0)"
+  },
+  "bark": {
+   "size": 1.5,
+   "height": 0.012,
+   "metal": 0,
+   "source": "https://polyhaven.com/a/bark_platanus (CC0)"
+  },
+  "pinebark": {
+   "size": 2.0,
+   "height": 0.03,
+   "metal": 0,
+   "source": "https://polyhaven.com/a/pine_bark (CC0)"
+  },
   "steel": {
    "size": 1.0,
    "height": 0.00043,

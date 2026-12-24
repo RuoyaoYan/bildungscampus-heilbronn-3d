@@ -12,10 +12,10 @@ globalThis.FileReader = class {           // the exporter expects this browser A
 const warn = console.warn; console.warn = (...a) => { if (!/normalized normal/.test(a[0])) warn(...a); };
 const url = p => new URL(p, import.meta.url), json = async p => JSON.parse(await readFile(url(p), 'utf8'));
 const man = await json('../textures/manifest.json');
-const { root, buildings, scrub } = buildCampus(await json('../data/campus.json'), undefined, { leaves: 6000, core: 0.22 });
-let tris = 0; root.updateMatrixWorld();
+const { root, buildings, scrub } = buildCampus(await json('../data/campus.json'), undefined, { leaves: 6000, core: 0.22, mode: 'instanced' });
+let tris = 0; const done = new Set(); root.updateMatrixWorld();
 root.traverse(o => { if (!o.isMesh) return; tris += o.geometry.index.count/3*(o.count || 1);
-  if (PBR.includes(o.material.name)) { const c = o.geometry.attributes.color.array; for (let i = 0; i < c.length; i++) c[i] = Math.min(255, Math.round(c[i]/man.base)); } });      // base colours average man.base
+  if (PBR.includes(o.material.name) && !done.has(o.geometry)) { done.add(o.geometry); const c = o.geometry.attributes.color.array; for (let i = 0; i < c.length; i++) c[i] = Math.min(255, Math.round(c[i]/man.base)); } });      // base colours average man.base
 const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).readBinary(new Uint8Array(await new GLTFExporter().parseAsync(root, { binary: true })));
 const transform = doc.createExtension(KHRTextureTransform);
 for (const m of doc.getRoot().listMaterials()) {

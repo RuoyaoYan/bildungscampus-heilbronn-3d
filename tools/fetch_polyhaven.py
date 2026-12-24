@@ -1,21 +1,23 @@
 """Download the Poly Haven (CC0) scans named in textures/materials.json.
 
-Run: python3 tools/fetch_polyhaven.py [2k|4k|8k]     (default: the resolution set per material) needs api.polyhaven.com and dl.polyhaven.org
+Run: python3 tools/fetch_polyhaven.py [2k|4k|8k] [material ...]     (default: the resolution set per material) needs api.polyhaven.com and dl.polyhaven.org
 Then: python3 tools/prepare_textures.py && npm run export
 The real-world tile size is read from Poly Haven, so bricks and slabs keep their true scale.
 """
 import hashlib, json, pathlib, sys, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-RES = sys.argv[1] if len(sys.argv) > 1 else None
+RES = next((a for a in sys.argv[1:] if a[:1].isdigit()), None)
 MAPS = {'diff.jpg': ('Diffuse', 'jpg'), 'rough.jpg': ('Rough', 'jpg'), 'nor_gl.jpg': ('nor_gl', 'jpg'), 'disp.png': ('Displacement', 'png')}
 
 def get(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'bildungscampus-heilbronn-3d'})
     with urllib.request.urlopen(req, timeout=120) as r: return r.read()
 
+ONLY = [a for a in sys.argv[1:] if not a[:1].isdigit()]
 for name, m in json.loads((ROOT/'textures/materials.json').read_text()).items():
     slug = m['polyhaven']
+    if ONLY and name not in ONLY: continue
     if not slug: print(f'{name}: stays procedural'); continue
     info = json.loads(get(f'https://api.polyhaven.com/info/{slug}')); files = json.loads(get(f'https://api.polyhaven.com/files/{slug}'))
     d = ROOT/'textures/src'/name; got = {}; res = RES or m['res']

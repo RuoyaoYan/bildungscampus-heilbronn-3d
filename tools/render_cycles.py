@@ -21,8 +21,14 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'steps':    ((-91, -127.5, 0.55), (-79.8, -103, 1.35), 24, 8, 0),
     'tunnel':   ((-68.5, -147.0, -2.55), (-49.5, -166.2, -2.95), 23, 0, 0),
     'aerial':   ((82, -190, 105), (-38, 4, 4), 31, 0, 0),
+    'lobby':    ((-71.6, 6.4, 1.65), (-61.2, 23.4, 2.5), 20, 0, 0),
+    'flag_detail': ((-141.5, -70.5, 3.2), (-130.9, -73.2, 5.0), 34, 5.6, 0),
 }
-MORNING = {'gravity': (128, 24)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+EXPOSURE = {'lobby': 0.95}
+MORNING = {'gravity': (128, 24), 'lobby': (150, 24)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+# thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
+MIST = {'tunnel': (0.009, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.012, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
+        'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}
 ap = argparse.ArgumentParser(); ap.add_argument('shots', nargs='*'); ap.add_argument('--samples', type=int, default=96)
 ap.add_argument('--width', type=int, default=1920); ap.add_argument('--sun', type=float, default=26); ap.add_argument('--azimuth', type=float, default=218)
 A = ap.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:])
@@ -45,6 +51,11 @@ def graph(mat):
 def image(name, f, data=True):
     im = bpy.data.images.load(str(ROOT/'textures/full'/name/f), check_existing=True); im.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; return im
 
+def rounded(node, link, normal, radius):
+    """Soft edges: add the difference between the bevelled and the flat normal to the textured one."""
+    bev, geo = node('Bevel', Radius=radius, _samples=3), node('NewGeometry'); d, a, n = (node('VectorMath', _operation=o) for o in ('SUBTRACT', 'ADD', 'NORMALIZE'))
+    link(bev.outputs[0], d.inputs[0]); link(geo.outputs['Normal'], d.inputs[1]); link(d.outputs[0], a.inputs[0]); link(normal, a.inputs[1]); link(a.outputs[0], n.inputs[0]); return n.outputs[0]
+
 def pbr(mat, name):
     """Base colour x tint, roughness, normal map and height (bump), all scaled to real size."""
     info = MAN['materials'][name]; t, node, link = graph(mat)
@@ -54,14 +65,17 @@ def pbr(mat, name):
         tex[k] = node('TexImage', _image=image(name, f, data)); link(mp.outputs[0], tex[k].inputs[0])
     tint, mul = node('VertexColor'), node('Mix', _data_type='RGBA', _blend_type='MULTIPLY'); mul.inputs[0].default_value = 1
     link(tex['diff'].outputs[0], mul.inputs[6]); link(tint.outputs[0], mul.inputs[7])
-    nm, bump = node('NormalMap', Strength=0.8), node('Bump', Strength=0.35, Distance=info['height'])      # the height map only adds the fine relief on top
+    dg = 1.6 if name in ('flag', 'fabric') else 1
+    nm, bump = node('NormalMap', Strength=0.8*dg), node('Bump', Strength=0.35, Distance=info['height'])      # the height map only adds the fine relief on top
     link(tex['nor'].outputs[0], nm.inputs['Color']); link(tex['disp'].outputs[0], bump.inputs['Height']); link(nm.outputs[0], bump.inputs['Normal'])
-    b, out = node('BsdfPrincipled'), node('OutputMaterial'); link(mul.outputs[2], b.inputs['Base Color']); link(tex['rough'].outputs[0], b.inputs['Roughness']); link(bump.outputs[0], b.inputs['Normal'])
+    b, out = node('BsdfPrincipled'), node('OutputMaterial'); link(mul.outputs[2], b.inputs['Base Color']); link(tex['rough'].outputs[0], b.inputs['Roughness']); normal = bump.outputs[0]
+    if name in ('concrete', 'stone', 'steel', 'wood', 'brick'): normal = rounded(node, link, normal, 0.004 if name in ('steel', 'wood') else 0.009)
+    link(normal, b.inputs['Normal'])
     b.inputs['IOR'].default_value = {'brick': 1.45, 'paving': 1.5, 'fabric': 1.3}.get(name, 1.45); surface = b.outputs[0]
     if name == 'steel': b.inputs['Metallic'].default_value = 1; b.inputs['Anisotropic'].default_value = 0.35      # directional highlight of brushed metal
-    if name == 'fabric':                                     # soft edge sheen, and light shining through the cloth
+    if name in ('fabric', 'flag'):                                     # soft edge sheen, and light shining through the cloth
         b.inputs['Sheen Weight'].default_value = 0.45; b.inputs['Sheen Roughness'].default_value = 0.4; b.inputs['Specular IOR Level'].default_value = 0.15
-        tr, mix = node('BsdfTranslucent'), node('MixShader'); mix.inputs[0].default_value = 0.3; link(mul.outputs[2], tr.inputs[0]); link(b.outputs[0], mix.inputs[1]); link(tr.outputs[0], mix.inputs[2]); surface = mix.outputs[0]
+        tr, mix = node('BsdfTranslucent'), node('MixShader'); mix.inputs[0].default_value = 0.3 if name == 'fabric' else 0.42; link(mul.outputs[2], tr.inputs[0]); link(b.outputs[0], mix.inputs[1]); link(tr.outputs[0], mix.inputs[2]); surface = mix.outputs[0]
     link(surface, out.inputs[0])
 
 def simple(mat, rough, dark=1.0, leaf=False, glass=False):
@@ -76,22 +90,50 @@ def simple(mat, rough, dark=1.0, leaf=False, glass=False):
     link(surface, out.inputs[0])
 
 def clear(mat):                                             # thin balustrade glass: see-through, reflecting at grazing angles
-    t, node, link = graph(mat); a, g, f, mix, out = node('BsdfTransparent'), node('BsdfAnisotropic', Roughness=0.02), node('Fresnel', IOR=1.5), node('MixShader'), node('OutputMaterial'); a.inputs[0].default_value = (.86, .92, .91, 1)
+    t, node, link = graph(mat); a, g, f, mix, out = node('BsdfTransparent'), node('BsdfAnisotropic', Roughness=0.02), node('Fresnel'), node('MixShader'), node('OutputMaterial'); a.inputs[0].default_value = (.93, .96, .955, 1)
+    geo, ior = node('NewGeometry'), node('MapRange'); ior.inputs['To Min'].default_value = 1.5; ior.inputs['To Max'].default_value = 1/1.5; link(geo.outputs['Backfacing'], ior.inputs[0]); link(ior.outputs[0], f.inputs[0])      # panes have two sides; the back must not turn into a mirror
     link(f.outputs[0], mix.inputs[0]); link(a.outputs[0], mix.inputs[1]); link(g.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
 
 for m in bpy.data.materials:
     n = m.name.split('.')[0]
     if n in MAN['materials']: pbr(m, n)
     elif n in ('glass', 'lit'): simple(m, 0.03, 0.16 if n == 'glass' else 0.24, glass=True)
-    elif n == 'clear': clear(m)
+    elif n in ('clear', 'pane'): clear(m)
     elif n == 'paint': simple(m, 0.42)
     elif n == 'water': simple(m, 0.04, 0.35)
     elif n in ('leaves', 'plants'): simple(m, 0.6, 1.9 if n == 'leaves' else 0.6, leaf=True)
 
-# --- leaves for the planting along the tracks (instances of the crown the GLB already holds)
-crown = next(o for o in bpy.data.objects if o.type == 'MESH' and any(s.material and s.material.name.startswith('leaves') for s in o.material_slots))
+# --- trees: the crowns in the GLB stand in for these
+stand = next(o for o in bpy.data.objects if o.type == 'MESH' and any(s.material and s.material.name.startswith('leaves') for s in o.material_slots)).data
+def needles():
+    """One pine clump: about 260 shoots with 70 needles each, in the space of one crown lump (unit scale of the GLB crown)."""
+    r = np.random.default_rng(8); V = []; C = []
+    for _ in range(260):
+        d = r.normal(size=3); d /= np.linalg.norm(d); c = np.array([0, 0, 4.1])+d*np.array([1.75, 1.75, 1.35])*r.random()**0.4; ax = d*0.6+r.normal(size=3)*0.35+np.array([0, 0, .5]); ax /= np.linalg.norm(ax)
+        t = r.random(70); p = c+ax*(t[:, None]-.5)*.62; n = r.normal(size=(70, 3)); n -= ax*(n@ax)[:, None]; n /= np.linalg.norm(n, axis=1)[:, None]; n = n*.8+ax*.6
+        L = .26+.14*r.random(70); w = np.cross(n, r.normal(size=(70, 3))); w /= np.linalg.norm(w, axis=1)[:, None]
+        V.append(np.stack([p-w*.0075, p+w*.0075, p+n*L[:, None]], 1).reshape(-1, 3)); g = (.7+.6*r.random())*np.array([.055, .095, .04]); C.append(np.tile(np.append(g, 1), (210, 1)))
+    V, C = np.concatenate(V), np.concatenate(C); me = bpy.data.meshes.new('Needles'); me.from_pydata(V.tolist(), [], np.arange(len(V)).reshape(-1, 3).tolist())
+    c = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); c.data.foreach_set('color', C.astype(np.float32).ravel()); me.color_attributes.active_color = c
+    m = bpy.data.materials.new('needles'); simple(m, 0.5, 1.6, leaf=True); me.materials.append(m); return me
+def broadleaf():
+    """One crown: 2600 twigs on overlapping lumps, 9 folded leaves each, in the space of the GLB crown (unit scale)."""
+    r = np.random.default_rng(4); L = r.normal(size=(17, 3)); L /= np.linalg.norm(L, axis=1)[:, None]; L = L*np.array([1.2, 1.2, 1.5])*r.uniform(.55, 1, (17, 1))+np.array([0, 0, 4.05]); R = r.uniform(.5, .85, 17); V, C = [], []
+    for i in range(2600):
+        k = i % 17; d = r.normal(size=3); d /= np.linalg.norm(d); c = L[k]+d*R[k]*r.random()**.33; g = np.array([.115, .2, .038])*r.uniform(.65, 1.35); n = 9
+        ax = d*.7+r.normal(size=3)*.5+np.array([0, 0, -.15]); ax /= np.linalg.norm(ax); p = c+ax*(np.linspace(0, .3, n)[:, None]); f = r.normal(size=(n, 3))+ax*.7; f /= np.linalg.norm(f, axis=1)[:, None]
+        up = np.array([0, 0, 1.])+r.normal(size=(n, 3))*.45; w = np.cross(f, up); w /= np.linalg.norm(w, axis=1)[:, None]; q = np.cross(w, f); l = r.uniform(.07, .12, n)[:, None]
+        a, b, m1, m2, e = p, p+f*l, p+f*l*.42+w*l*.4+q*l*.14, p+f*l*.42-w*l*.4+q*l*.14, p+f*l*.45
+        V.append(np.stack([a, m1, b, a, b, m2], 1).reshape(-1, 3)); C.append(np.tile(np.append(g, 1), (6*n, 1)))
+    V, C = np.concatenate(V), np.concatenate(C); me = bpy.data.meshes.new('Crown'); me.from_pydata(V.tolist(), [], np.arange(len(V)).reshape(-1, 3).tolist())
+    c = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); c.data.foreach_set('color', C.astype(np.float32).ravel()); me.color_attributes.active_color = c
+    m = bpy.data.materials.new('crown'); simple(m, 0.5, 1.5, leaf=True); me.materials.append(m); return me
+pine, crown = needles(), broadleaf()
+for o in [o for o in bpy.data.objects if o.data == stand]:
+    sc = o.matrix_world.to_scale(); o.data = pine if sc[2] < 0.8*sc[0] else crown
 for i, (x, y, s, z) in enumerate(json.loads((ROOT/'model/scrub.json').read_text())):
-    o = bpy.data.objects.new('Scrub', crown.data); o.matrix_world = Matrix.LocRotScale(Vector((x, y, z)), Euler((0, 0, i*2.4)), Vector((s, s, s))); scene.collection.objects.link(o)
+    o = bpy.data.objects.new('Scrub', crown); o.matrix_world = Matrix.LocRotScale(Vector((x, y, z)), Euler((0, 0, i*2.4)), Vector((s, s, s))); scene.collection.objects.link(o)
+for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith('Bäume')]: bpy.data.objects.remove(o)      # solid cores, only needed in the viewer
 
 # --- low, slanting sun and a clear evening sky
 sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); scene.collection.objects.link(sun)
@@ -110,6 +152,11 @@ t, node, link = graph(m); b, o = node('BsdfPrincipled', Roughness=0.95), node('O
 def light(azimuth, elevation):
     az, el = math.radians(azimuth), math.radians(elevation); sky.sun_elevation, sky.sun_rotation = el, az
     sun.rotation_euler = Vector((math.sin(az)*math.cos(el), math.cos(az)*math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
+
+def mist(name):
+    if name not in MIST: return None
+    dens, c, size = MIST[name]; bpy.ops.mesh.primitive_cube_add(size=1, location=c); o = bpy.context.object; o.scale = size; m = bpy.data.materials.new('mist'); o.data.materials.append(m)
+    t, node, link = graph(m); v, out = node('VolumeScatter', Density=dens, Anisotropy=0.55), node('OutputMaterial'); v.inputs['Color'].default_value = (1, .97, .93, 1); link(v.outputs[0], out.inputs['Volume']); return o
 
 def blades(cam, radius):
     """Real grass blades on the lawns close to the camera."""
@@ -130,7 +177,7 @@ def blades(cam, radius):
 
 # --- renderer
 scene.render.engine = 'CYCLES'; cy = scene.cycles; cy.samples = A.samples; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.04
-cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces = 6, 3, 3, 3; cy.sample_clamp_indirect = 6
+cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces = 6, 3, 3, 3; cy.sample_clamp_indirect = 6; cy.volume_bounces = 1; cy.transparent_max_bounces = 24
 scene.render.use_persistent_data = True; scene.render.resolution_x, scene.render.resolution_y = A.width, round(A.width*9/16)
 view = scene.view_settings; look = 'AgX - Medium High Contrast'
 cam = scene.camera = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); scene.collection.objects.link(cam); cam.data.clip_end = 6000
@@ -138,18 +185,20 @@ fog = bpy.data.materials.new('distance'); t, node, link = graph(fog); cd, em, o,
 link(cd.outputs['View Distance'], dv.inputs[0]); link(dv.outputs[0], em.inputs[0]); link(em.outputs[0], o.inputs[0])
 layer = scene.view_layers[0]; out = ROOT/'render'; out.mkdir(exist_ok=True)
 
-def shoot(path, depth):
+def shoot(path, depth, lift=0):
     im = scene.render.image_settings; im.file_format, im.color_mode, im.color_depth = 'PNG', 'BW' if depth else 'RGB', '16'
     layer.material_override = fog if depth else None; cy.samples = 4 if depth else A.samples; cy.use_denoising = not depth; bg.inputs[1].default_value = 0 if depth else 0.085; sun.hide_render = depth
-    view.view_transform = 'Raw' if depth else 'AgX'; view.look = 'None' if depth else look; view.exposure = 0 if depth else 0.15
+    view.view_transform = 'Raw' if depth else 'AgX'; view.look = 'None' if depth else look; view.exposure = 0 if depth else 0.15+lift
     scene.render.filepath = str(path); bpy.ops.render.render(write_still=True)
 
 import cv2
 for name in A.shots or SHOTS:
     pos, target, lens, stop, grass = SHOTS[name]; light(*MORNING.get(name, (A.azimuth, A.sun))); cam.location = pos; aim = Vector(target)-Vector(pos); cam.rotation_euler = aim.to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens
     cam.data.dof.use_dof = stop > 0; cam.data.dof.focus_distance = aim.length; cam.data.dof.aperture_fstop = stop or 8
-    extra = blades(pos, grass) if grass else None
-    shoot(out/f'{name}_raw.png', False); shoot(out/f'{name}_z.png', True)
+    extra = blades(pos, grass) if grass else None; fogbox = mist(name)
+    shoot(out/f'{name}_raw.png', False, EXPOSURE.get(name, 0))
+    if fogbox: bpy.data.objects.remove(fogbox)
+    shoot(out/f'{name}_z.png', True)
     if extra: bpy.data.objects.remove(extra)
     # aerial perspective: distant surfaces fade towards the warm light of the sky
     c = cv2.imread(str(out/f'{name}_raw.png'), -1).astype(np.float32)/65535; z = cv2.imread(str(out/f'{name}_z.png'), -1).astype(np.float32)/65535*1500

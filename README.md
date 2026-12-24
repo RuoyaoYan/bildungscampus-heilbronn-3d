@@ -16,9 +16,9 @@ python3 -m http.server 8000
 
 ![](render/gravity.jpg)
 
-**PBR 贴图**：9 种材质（砖、混凝土、铺装、沥青、碎石、草、木、织物、钢），每种有基础色、粗糙度、法线、高度四张图。UV 以米为单位，纹理按真实尺寸重复，例如砖墙贴图一张对应 2.01 m。
+**PBR 贴图**：13 种材质（砖、混凝土、铺装、沥青、碎石、草、木、织物、旗面、石材、两种树皮、钢），每种有基础色、粗糙度、法线、高度四张图。UV 以米为单位，纹理按真实尺寸重复，例如砖墙贴图一张对应 2.01 m。
 
-- 8 种来自 [Poly Haven](https://polyhaven.com) 的扫描材质（CC0），真实尺寸从官方 API 读取：
+- 12 种来自 [Poly Haven](https://polyhaven.com) 的扫描材质（CC0），真实尺寸从官方 API 读取：
 
 | 用途 | 材质 | 实际尺寸 | 分辨率 |
 |---|---|---|---|
@@ -30,8 +30,12 @@ python3 -m http.server 8000
 | 碎石 | [gravel_floor_02](https://polyhaven.com/a/gravel_floor_02) | 2.00 m | 2K |
 | 草地 | [leafy_grass](https://polyhaven.com/a/leafy_grass) | 2.00 m | 2K |
 | 织物 | [rough_linen](https://polyhaven.com/a/rough_linen) | 0.27 m | 2K |
+| 台阶、路缘、伞座 | [granite_tile_03](https://polyhaven.com/a/granite_tile_03) | 1.80 m | 4K |
+| 旗面 | [terlenka](https://polyhaven.com/a/terlenka) | 0.27 m | 4K |
+| 阔叶树干 | [bark_platanus](https://polyhaven.com/a/bark_platanus) | 1.50 m | 2K |
+| 松树干 | [pine_bark](https://polyhaven.com/a/pine_bark) | 2.00 m | 2K |
 
-- 钢材用 `tools/make_textures.py` 生成的贴图。
+- 钢材用 `tools/make_textures.py` 生成的贴图：Poly Haven 的金属多为锈蚀板、花纹板或波纹板，与校园的钢构件不符。
 - 基础色去掉了平均色和大块明暗，建筑颜色由 `src/campus.js` 的色调决定，贴图只提供纹理变化。
 - 高度图的起伏深度（`textures/materials.json` 里的 `height`）是估计值。
 - 2K/4K 原图不进仓库，重新获取：
@@ -47,10 +51,26 @@ npm install && npm run export
 **Cycles 渲染**（Blender 5，`pip install bpy`）：
 
 ```bash
-python tools/render_cycles.py tunnel steps flags gravity plaza gravity_w aerial axis terrace --samples 56 --width 1920
+python tools/render_cycles.py lobby flag_detail tunnel steps flags gravity plaza gravity_w aerial axis terrace --samples 20 --width 1920
 ```
 
-法线图与高度图（Bump）叠加；织物有绒毛和透光，钢材为各向异性金属，玻璃按菲涅尔反射。太阳高度角 26°，空气透视由深度图合成。
+法线图与高度图（Bump）叠加；织物有绒毛和透光，钢材为各向异性金属，玻璃按菲涅尔反射。太阳高度角 24–26°，远处的空气透视由深度图合成。棱边用 Bevel 节点柔化 4–9 mm；各空间有低密度体积雾（`MIST`，每米 0.0016–0.012；航拍和旗面特写不加）。树冠和松针在渲染脚本里单独生成。
+
+| 大厅的窗格投影 | 旗面褶皱 |
+|---|---|
+| ![](render/lobby.jpg) | ![](render/flag_detail.jpg) |
+
+## 精细构件与共享网格
+
+`src/parts.js` 里每种构件只建一次：带窗扇和密封条的窗框、外遮阳百叶、窗台板、压顶、圆管扶手、法兰立柱、栏杆、遮阳伞、桌椅、躺椅、旗帜与旗杆、灯杆、镂空树池箅子、轨枕与扣件、桥墩、踏步。每个副本只保存位置、旋转和缩放。
+
+```bash
+npm run check     # 核对没有两份相同的网格数据
+```
+
+当前结果：716 份网格，23,583 个副本；存储 30 万个三角面，显示 532 万个；几何数据 16.3 MB，不共享则为 308.8 MB。网页版按距离切换精细和简化两种形状。
+
+GRAVITY 底层是透明的：立面依据照片，室内的楼板、柱子、核心筒和桌椅都是示意。其他楼没有室内。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
 
 **网页性能**：窗框、窗台、枕木、家具、树叶只在镜头靠近时绘制；看不见的面已删除；贴图为 1K WebP，在首帧之后加载；帧率低时自动降低分辨率。网页版不用高度图，Cycles 才用。
 
@@ -113,7 +133,7 @@ npm run export    # campus.json → .glb
 - iL：三栋新楼还没有画进 OSM，用这几个地址留下的旧轮廓代替，4 层是估算。
 - E38 按 2 层处理；E3 的地址点落在标为 Fügerstraße 1 的建筑内，按同一栋处理。
 - 遮阳伞、桌椅、灯杆、自行车架、屋顶设备、车道线都是示意；松树的位置依据照片目测。
-- 除南侧和西侧街面外，地形按平地处理；没有室内。F 楼（Hofkammer）没有建模，那里计划改建高楼。
+- 除南侧和西侧街面外，地形按平地处理；除 GRAVITY 底层的示意室内外，没有室内。F 楼（Hofkammer）没有建模，那里计划改建高楼。
 
 ## 数据来源
 

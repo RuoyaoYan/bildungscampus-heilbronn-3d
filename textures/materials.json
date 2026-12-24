@@ -1,11 +1,15 @@
 {
-  "brick":    {"polyhaven": "brick_wall_09",     "res": "4k", "size": 2.0, "height": 0.012, "metal": 0, "use": "Klinker facades"},
+  "brick": {"polyhaven": "brick_wall_09", "res": "4k", "size": 2.0, "height": 0.012, "metal": 0, "use": "Klinker facades"},
   "concrete": {"polyhaven": "concrete_wall_008", "res": "2k", "size": 3.0, "height": 0.006, "metal": 0, "use": "concrete, render, context buildings"},
-  "paving":   {"polyhaven": "concrete_pavement", "res": "4k", "size": 2.4, "height": 0.008, "metal": 0, "use": "stone paving"},
-  "asphalt":  {"polyhaven": "asphalt_04",        "res": "2k", "size": 2.0, "height": 0.006, "metal": 0, "use": "streets, car parks"},
-  "gravel":   {"polyhaven": "gravel_floor_02",   "res": "2k", "size": 1.5, "height": 0.030, "metal": 0, "use": "track ballast, flat roofs"},
-  "grass":    {"polyhaven": "leafy_grass",       "res": "2k", "size": 2.0, "height": 0.040, "metal": 0, "use": "lawns"},
-  "wood":     {"polyhaven": "oak_wood_planks",   "res": "4k", "size": 1.2, "height": 0.003, "metal": 0, "use": "benches, soffits, table tops"},
-  "fabric":   {"polyhaven": "rough_linen",       "res": "2k", "size": 0.3, "height": 0.0008, "metal": 0, "use": "parasols, deck chairs"},
-  "steel":    {"polyhaven": null,                "size": 1.0, "metal": 1, "use": "frames, copings, railings, rails"}
+  "paving": {"polyhaven": "concrete_pavement", "res": "4k", "size": 2.4, "height": 0.008, "metal": 0, "use": "stone paving"},
+  "asphalt": {"polyhaven": "asphalt_04", "res": "2k", "size": 2.0, "height": 0.006, "metal": 0, "use": "streets, car parks"},
+  "gravel": {"polyhaven": "gravel_floor_02", "res": "2k", "size": 1.5, "height": 0.03, "metal": 0, "use": "track ballast, flat roofs"},
+  "grass": {"polyhaven": "leafy_grass", "res": "2k", "size": 2.0, "height": 0.04, "metal": 0, "use": "lawns"},
+  "wood": {"polyhaven": "oak_wood_planks", "res": "4k", "size": 1.2, "height": 0.003, "metal": 0, "use": "benches, soffits, table tops"},
+  "fabric": {"polyhaven": "rough_linen", "res": "2k", "size": 0.3, "height": 0.0008, "metal": 0, "use": "parasols, deck chairs"},
+  "stone": {"polyhaven": "granite_tile_03", "res": "4k", "size": 1.8, "height": 0.003, "metal": 0, "use": "steps, kerbs, parasol bases, hall floor"},
+  "flag": {"polyhaven": "terlenka", "res": "4k", "size": 0.27, "height": 0.0004, "metal": 0, "use": "flags, polyester weave"},
+  "bark": {"polyhaven": "bark_platanus", "res": "2k", "size": 1.5, "height": 0.012, "metal": 0, "use": "broadleaf trunks"},
+  "pinebark": {"polyhaven": "pine_bark", "res": "2k", "size": 2.0, "height": 0.03, "metal": 0, "use": "pine trunks"},
+  "steel": {"polyhaven": null, "size": 1.0, "metal": 1, "use": "frames, copings, railings, rails"}
 }
