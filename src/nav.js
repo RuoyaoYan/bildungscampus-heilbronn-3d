@@ -4,6 +4,7 @@ import { FACADES } from './facades.js';
 import { hex, local, block } from './parts.js';
 import { COURT, STEPS, ground } from './terrain.js';
 import { GREEN } from './ost.js';
+import { TIERS } from './etzel.js';
 const inside = (x, y, p) => { let r = false; for (let i = 0, j = p.length-1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0]) r = !r; return r; };
 const len = Math.hypot;
 
@@ -23,7 +24,7 @@ export function walkPlan({ data, canteen, hall, os, lobby, crossing, solids, gat
   const walls = [], posts = solids.map(p => p), floors = [], rooms = [hall, os, lobby];
   const side = (a, b, lo, hi) => { const l = len(b[0]-a[0], b[1]-a[1]), u = [(b[0]-a[0])/l, (b[1]-a[1])/l]; for (const g of gates) { const x = g.m[0]-a[0], y = g.m[1]-a[1], s = x*u[0] + y*u[1], d = x*u[1] - y*u[0]; if (Math.abs(d) > .5 || s < g.w/2 || s > l - g.w/2 || hi < g.z + g.h) continue; const P = t => [a[0] + u[0]*t, a[1] + u[1]*t]; side(a, P(s - g.w/2), lo, hi); side(P(s + g.w/2), b, lo, hi); walls.push([P(s - g.w/2), P(s + g.w/2), g.z + g.h + .02, hi]); if (g.z > .3) walls.push([P(s - g.w/2), P(s + g.w/2), lo, g.z - .1]); return; } walls.push([a, b, lo, hi]); };      // an outer wall, open where there is a door
   const ring = (p, lo, hi) => p.forEach((v, i) => side(v, p[(i+1)%p.length], lo, hi));
-  for (const b of data.buildings) { if (b.key === 'O' || b.key === 'OS' || b.key === 'R') continue; const arc = FACADES[b.key]?.arcade;
+  for (const b of data.buildings) { if (b.key === 'O' || b.key === 'OS' || b.key === 'R') continue; const arc = FACADES[b.key]?.arcade; if (TIERS[b.key]) { for (const [p, lo, hi] of TIERS[b.key](b)) ring(p, lo, hi); continue; }
     for (const p of b.parts || [b.base || b.poly]) { if (!arc) { ring(p, -4, 60); continue; } const i = arc.edge, j = (i+1)%p.length, l = len(p[j][0]-p[i][0], p[j][1]-p[i][1]), n = [(p[j][1]-p[i][1])/l, -(p[j][0]-p[i][0])/l], q = p.map((v, k) => k === i || k === j ? [v[0]-n[0]*arc.depth, v[1]-n[1]*arc.depth] : v); ring(q, -4, 60);
       const gaps = FACADES[b.key].faces[i].filter(o => o[4] === 'o'), ends = [0, ...gaps.flatMap(o => [o[0], o[1]]), l], at = (s, d) => [p[i][0] + (p[j][0]-p[i][0])*s/l - n[0]*d, p[i][1] + (p[j][1]-p[i][1])*s/l - n[1]*d]; for (let k = 0; k < ends.length; k += 2) if (ends[k+1] - ends[k] > .05) ring([at(ends[k], -.32), at(ends[k+1], -.32), at(ends[k+1], .95), at(ends[k], .95)], -4, 8); } }
   for (const b of data.context) ring(b.poly, -8, 60);

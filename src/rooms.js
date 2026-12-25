@@ -5,6 +5,7 @@ import { Inner, S3, area, inside, tone } from './inner.js';
 import { COURT } from './terrain.js';
 import { SHOPS } from './shops.js';
 import { REWE, WEIPERT } from './weipert.js';
+import { UNITS, etzel } from './etzel.js';
 import { A_DOORS, aPlug, aShell, campusGarden, dShell } from './ost.js';
 import { frameOf, library, libraryPlug, libraryShell, LIV } from './library.js';
 const H = Math.hypot, rect = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]], rotOf = u => Math.atan2(-u[1], u[0]);
@@ -70,7 +71,7 @@ function twin(kit, b, x) {
   } else { const z = .06; I.wall([7, 0], [7, 9.6], z, 6.9, { c: '#aeaaa2', mat: 'concrete', holes: [[7.4, 9.0, z, z + 2.4, '']] }); I.wall([0, 9.6], [7, 9.6], z, 6.9, { glass: true, holes: [[2.6, 4.6, z, z + 2.4, '']] }); I.B('fabric', .4, 6.6, z + .002, z + .012, .3, 5, '#6b6862', 0); for (const s of [2, 5]) for (const d of [2.6, 7]) I.put('ledpanel', [], s, d, 7.1, 0, { near: 60, far: 80 }); I.rail([[.1, 9.6], [6.9, 9.6]], zs[1], { nav: false }); for (let i = 0; i < 6; i++) { const s = 41 + i*1.55; I.put('classtable', [1.6, '#f3f1ec'], s, 10.3, .06, Math.PI/2); I.thing(s, 10.3, .3, .8, 0, 0, .8); } }
   // office storeys
   for (let f = 3; f < 6; f++) { const z = zs[f], h = ch[f]; units(0, D, 8.3).forEach(([a, c], k) => I.cell([0, 7.2, a, c], z, h, 's0', k % 3 === 1 ? 'meeting' : 'office', { door: ['s1', (a + c)/2, 1] })); I.cell([11.7, W, 0, 8.8], z, h, 'd0', 'office', { door: ['s0', 7, 1] }); I.cell([11.7, W, 24.4, D], z, h, 'd1', 'meeting', { door: ['s0', 26, 1] }); hallLamps(I, [9.4, 1.5], [9.4, D - 1.5], z + h); hallLamps(I, [13, 10.1], [W - 1, 10.1], z + h); for (const d of [3, 30]) I.put('pot', [], 10.9, d, z, 0, { near: 30 }); }
-  const g = x.gate[0], out = (s, d, z) => z > 11.3 && s > W; return finish(I, isM ? 'DHBW（M 栋）' : 'HHN（N 栋）', zs, ch, { top: 23, holes: [hole], roof, out, spots: { enter: gateIn(g), start: isM ? { at: [...I.q(43.2, 16.6), .1], look: I.q(29, 16.9) } : { at: [...I.q(36, 15.2), .1], look: I.q(21, 18) }, views: isM ? { 'DHBW 咖啡厅': { at: [...I.q(1.4, 3.6), .1], look: I.q(7.4, 11) } } : { 'HHN 三楼走廊': { at: [...I.q(37.6, 12.2), 7.9], look: I.q(28, 18.6) } } } });
+  const g = x.gate[0], out = (s, d, z) => z > 11.3 && s > W; return finish(I, isM ? 'DHBW（M 栋）' : 'HHN（N 栋）', zs, ch, { top: 23, holes: [hole], roof, out, spots: { enter: gateIn(g), start: isM ? { at: [...I.q(43.2, 16.6), .1], look: I.q(29, 16.9) } : { at: [...I.q(36, 15.2), .1], look: I.q(21, 18) }, views: isM ? { 'DHBW 咖啡厅': { at: [...I.q(1.4, 3.6), .1], look: I.q(7.4, 11) } } : { 'HHN 2 楼走廊': { at: [...I.q(37.6, 12.2), 7.9], look: I.q(28, 18.6) } } } });
 }
 
 // --- S and T (Auer Weber, 2019): four storeys, white frames round one or two glass-roofed courts, light wood panels
@@ -228,8 +229,8 @@ function gravityUp(kit, b, x) {
 
 const sketch = '没有找到室内照片，房间布局是示意';
 export const HOUSES = {
-  R: { name: '图书馆', views: ['图书馆二楼', '图书馆四楼', '图书馆顶楼'], shell: libraryShell, plug: libraryPlug, build: library, rot: b => rotOf(frameOf(b).u), leaves: b => { const { A, u, n } = frameOf(b), q = (s, d) => [A[0] + u[0]*s + n[0]*d, A[1] + u[1]*s + n[1]*d]; return LIV.doors.map(([a, c]) => ({ a: q(a + .04, LIV.porch[2]), b: q(c - .04, LIV.porch[2]), z: .06, h: 2.3, room: q((a + c)/2, 9) })); } },
-  M: { name: 'DHBW（M 栋）', views: ['DHBW 咖啡厅'], gate: [[2, 14, 2.2]], build: twin, edge: 2 }, N: { name: 'HHN（N 栋）', views: ['HHN 三楼走廊'], gate: [[0, 3.4, 2.2]], build: twin, edge: 0 },
+  R: { name: '图书馆', views: ['图书馆 1 楼', '图书馆 3 楼', '图书馆 5 楼（顶楼）'], shell: libraryShell, plug: libraryPlug, build: library, rot: b => rotOf(frameOf(b).u), leaves: b => { const { A, u, n } = frameOf(b), q = (s, d) => [A[0] + u[0]*s + n[0]*d, A[1] + u[1]*s + n[1]*d]; return LIV.doors.map(([a, c]) => ({ a: q(a + .04, LIV.porch[2]), b: q(c - .04, LIV.porch[2]), z: .06, h: 2.3, room: q((a + c)/2, 9) })); } },
+  M: { name: 'DHBW（M 栋）', views: ['DHBW 咖啡厅'], gate: [[2, 14, 2.2]], build: twin, edge: 2 }, N: { name: 'HHN（N 栋）', views: ['HHN 2 楼走廊'], gate: [[0, 3.4, 2.2]], build: twin, edge: 0 },
   S: { name: 'HHN（S 栋）', gate: [[2, 28.6, 2.2]], build: pair, edge: 2 }, T: { name: 'HHN（T 栋）', views: ['大讲堂（T 栋）'], gate: [[3, 33.8, 2.2]], build: pair, edge: 3 },
   L: { name: 'TUM（L 栋高楼）', views: ['TUM 顶楼会议室'], gate: [[1, 18.2, 2.2, 2.5, 0, 4.1]], build: tower, edge: 1 },
   H: { name: '礼堂 Aula', views: ['Aula 门厅', 'Aula 会议层'], gate: [[2, 4.8, 2.4]], build: aula, edge: 7 }, A: { name: '论坛楼 Forum', gate: A_DOORS.map(([e, s, w]) => [e, s, w, 2.45, 0, .5]), bare: true, views: ['Campus Garden'], shell: aShell, plug: aPlug, build: forum, edge: 0 },
@@ -243,7 +244,7 @@ export const HOUSES = {
   K: { name: '中停车楼（K）', sketch: 1, note: '车位和坡道按常见尺寸排布，是示意', gate: [[2, 5, 2.2, 2.2]], edge: 2, build: (k, b, x) => garage(k, b, x, { edge: 2, name: '中停车楼', ramp: [26, 45], zs: [.06, 2.9, 5.8, 8.7, 11.6, 14.5, 17.4] }) },
   HIP: { name: 'hip 高楼', sketch: 1, note: sketch, gate: [[3, 26, 2.2]], edge: 3, build: (k, b, x) => plain(k, b, x, { edge: 3, name: 'hip 高楼', near: 7, far: 0, e: 0, unit: 7.5, core: [22, 29.1, 10.4, 16.6], rest: [30.5, 38, 10, 17], type: firm, seed: 22, look: { floor: '#8f8b85', floorMat: 'fabric' } }) },
   E3: { name: 'TUM Edisonstraße', sketch: 1, note: sketch, gate: [[17, 39, 2.2]], edge: 17, build: (k, b, x) => plain(k, b, x, { edge: 17, name: 'TUM Edisonstraße', near: 8, far: 0, e: 0, unit: 8.4, core: [40, 47.1, 10.6, 16.8], rest: [50, 66, 11, 20], type: (f, i) => ({ type: ['seminar', 'lab', 'office', 'lecture', 'group'][(i + f) % 5] }), seed: 24, look: { floor: '#a19c92' } }) },
-  E38: { name: 'TUM Etzelstraße', sketch: 1, note: '一楼是商店，二楼是 TUM 教室；室内布局是示意', gate: [[0, 60, 2.2]], edge: 0, build: (k, b, x) => plain(k, b, x, { edge: 0, name: 'TUM Etzelstraße', near: 9, far: 0, e: 0, unit: 9.2, core: [57, 64.1, 11.5, 18.2], rest: [68, 90, 13, 26], type: (f, i) => f ? { type: ['lecture', 'seminar', 'seminar', 'group'][i % 4] } : null, seed: 26, look: { floor: '#c9c4b8' }, floor: (I, z, h, f) => { if (f) { I.wall([1, 34], [118, 34], z, z + h, {}); return false; } for (const s of [48, 68]) I.wall([s, .2], [s, 38], z, z + h, { holes: [[6, 9, z, z + 2.6, '']] }); I.room([.8, 47.6, 3, 34], z, h, 's1', 'shop', {}); I.room([68.4, 112, 3, 34], z, h, 's0', 'shop', {}); I.lamps(49, 67, 2, 10, z + h); lobbyRoom(I, 60, [56, 64, .3, 9], z, h); return true; } }) },
+  E38: { name: 'TUM Etzelstraße', sketch: 1, note: '0 楼是商店，1 楼是 TUM 教室；房间编号有依据，布局是示意', gate: [[0, 68, 2.2], [19, 1.0, 1.7, 2.4], [25, 36.6, 2.6, 2.43, 0, .25]], edge: 0, views: ['Etzelstraße 大讲堂 101', 'Etzelstraße 休息区 116', 'Etzelstraße 楼下入口'], build: (k, b, x) => etzel(k, b, x, { finish, hallLamps }), units: UNITS({ finish }) },
   iL: { name: '学生公寓', sketch: 1, note: sketch, gate: [[1, 14, 1.8, 2.3, 0, 0, 0], [2, 17, 1.8, 2.3, 0, 0, 1], [0, 9.2, 1.8, 2.3, 0, 0, 2], [1, 13.5, 1.8, 2.3, 0, 0, 3]], edge: 0, build: flats },
   O: { name: 'GRAVITY 楼上', sketch: 1, note: '中庭、楼梯和楼层数有报道依据，隔间和家具是示意', edge: 1, build: gravityUp },
   OS: { name: 'TUM（OpenSpace 南端）', label: 'OpenSpace 楼的 TUM / 42 部分', sketch: 1, note: sketch, views: ['42 Heilbronn'], gate: [[3, 122.6, 2.0, 2.4], [3, 3.6, 2.0, 2.4]], edge: 3, build: wing },

@@ -48,6 +48,8 @@ ROOMS = {
     'liv_hall':   ('interior-library', 'R', 2, (19.4, 5.2, 1.62), (16.6, 17.0, 1.75), 20, [(3, 31, 4, 30, 3.3, 4, 4, 70)]),
     'aldi_in':    ('rooms/AL', 'AL', 3, (17.6, 12.3, 1.6), (-8, 13.4, 1.3), 20, [(-20, 32, 7, 23, 3.0, 8, 4, 60)]),
     'rewe_in':    ('rooms/RW', 'RW', 0, (6.3, 7.6, 1.62), (9.6, 20, 1.35), 19, [(2, 36, 2, 25, 3.05, 7, 5, 55)]),
+    'dm_in':      ('rooms/DM', 'E38', 25, (36.4, 4.6, 1.62), (42.5, 15, 1.5), 18, [(32, 55, 1.5, 20, 3.3, 6, 4, 55)]),
+    'etzel':      ('rooms/E38', 'E38', 0, (75.3, 38.6, 1.75), (67.2, 31, 2.7), 18, [(63.5, 76.5, 30, 41, 4.15, 3, 3, 60), (58, 86, 23, 27, 8.0, 6, 1, 60), (60, 80, 40, 46, 9.4, 4, 2, 70)]),
     'liv_hill':   ('interior-library', 'R', 2, (27.9, 13.2, 5.35), (11.0, 11.4, 6.6), 17, [(3, 31, 4, 30, z, 4, 4, 55) for z in (7.2, 11.1, 15.0, 18.9, 22.8)]),
     'liv_atrium': ('interior-library', 'R', 2, (27.9, 7.4, 17.2), (11.2, 9.8, 12.4), 17, [(3, 31, 4, 30, z, 4, 4, 55) for z in (7.2, 11.1, 15.0, 18.9, 22.8)]),
     'liv_top':    ('interior-library', 'R', 2, (20.9, 22.6, 21.0), (15.4, 6, 20.8), 18, [(3, 31, 4, 30, 22.8, 4, 4, 70)]),
@@ -84,7 +86,7 @@ bpy.ops.import_scene.gltf(filepath=str(ROOT/'model/bildungscampus-heilbronn.glb'
 scene = bpy.context.scene
 need = {ROOMS[s][0] for s in A.shots if s in ROOMS} | ({'interior-library'} if {'liv', 'liv_night'} & set(A.shots) else set())      # rooms come from files of their own; only the building of the shot is kept
 for f in need:
-    keep = {ROOMS[s][1] for s in A.shots if s in ROOMS} | {'R'}; old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=str(ROOT/f'model/{f}.glb'))
+    keep = {ROOMS[s][1] for s in A.shots if s in ROOMS} | {ROOMS[s][0].split('/')[-1] for s in A.shots if s in ROOMS} | {'R'}; old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=str(ROOT/f'model/{f}.glb'))
     for o in [o for o in bpy.data.objects if o not in old and o.type == 'MESH' and (o.parent.name if o.name.startswith('Mesh_') and o.parent else o.name).split(' ')[0] not in keep]: bpy.data.objects.remove(o)
     for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith(tuple(f'{k} Glas' for k in keep))]: bpy.data.objects.remove(o)
 for d in (bpy.data.meshes,): [d.remove(m) for m in list(d) if not m.users]

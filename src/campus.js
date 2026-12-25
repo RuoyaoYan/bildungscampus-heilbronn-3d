@@ -536,7 +536,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     } else { const court = b.key === 'S' || b.key === 'T'; volume(m, b, b.poly, b.holes, 0, b.levels, st, r, !st.gable && !court); if (court) courtRoof(m, b, b.levels*b.h); }
     house?.front?.(m, b);
     if (st.gable) gable(m.get('oldbrick'), b.poly, b.levels*b.h + 0.76, st.gable, st.hollow);
-    if (gate && house.bare) { m.cuts = null; for (const k of m.parts.values()) k.cuts = null; } else if (gate) for (const g of gate) doorway(m, g); if (house) later.push({ b, house, gate, open: m.open });
+    if (gate && house.bare) { m.cuts = null; for (const k of m.parts.values()) k.cuts = null; } else if (gate) for (const g of gate) doorway(m, g); if (house) { later.push({ b, house, gate, open: m.open }); for (const u of house.units || []) later.push({ b: { key: u.key, poly: u.poly(b) }, house: { ...u, rot: () => house.rot(b), leaves: () => [], build: (k, _, x) => u.build(k, b, x), ...(u.plug ? { plug: k => u.plug(k, b) } : {}) }, gate: [], open: m.open }); }
     const grp = m.group(mats, `${b.key} ${b.name}`); grp.children.forEach(k => { k.userData.key = b.key; });
     if (b.style === 'gravity') grp.position.y = COURT.low;
     grp.userData = { key: b.key }; root.add(grp);

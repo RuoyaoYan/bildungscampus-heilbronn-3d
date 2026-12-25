@@ -35,8 +35,9 @@ root.traverse(o => { if (!o.isMesh) return; tris += o.geometry.index.count/3*(o.
 const group = (name, list) => { const g = new Group(); g.name = name; for (const r of list) g.add(r.build().object); return g; };
 if (process.argv[2] === 'rooms') { await mkdir(url('../model/rooms'), { recursive: true }); for (const k of process.argv.slice(3)) await save(group(`${k} innen`, walk.later.filter(r => r.key === k)), `rooms/${k}.glb`); process.exit(); }      // single buildings for render_cycles.py, which runs out of memory with all of them
 await save(root, 'bildungscampus-heilbronn.glb');
-// Rooms of the other buildings in two files of their own: the library, and all the rest. Same origin, so they fit into the campus model.
+// Rooms of the other buildings in files of their own: the library, Etzelstraße 38, and all the rest. Same origin, so they fit into the campus model.
 await save(group('Bibliothek LIV innen', walk.later.filter(r => r.key === 'R')), 'interior-library.glb');
-await save(group('Innenräume', walk.later.filter(r => r.key !== 'R')), 'interiors.glb');
+const ETZEL = ['E38', 'DM', 'MX', 'RW']; await save(group('Etzelstraße 38 innen', walk.later.filter(r => ETZEL.includes(r.key))), 'interior-etzelstrasse.glb');
+await save(group('Innenräume', walk.later.filter(r => r.key !== 'R' && !ETZEL.includes(r.key))), 'interiors.glb');
 await writeFile(url('../model/pines.json'), JSON.stringify([0, 1].map(k => pineClumps(k).map(p => p.map(v => +v.toFixed(3))))));      // render_cycles.py puts needles on these
 console.log(`${buildings.size} buildings`);

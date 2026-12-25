@@ -14,7 +14,7 @@ X0, X1, Y0, Y1 = -480, 400, -275, 670   # edge of the model base
 # Facts per building. levels = storeys above ground, h = storey height in m.
 # Storeys: OSM, except L (ten, as stated by the architects Auer Weber). gfa/year/spaces: DHBW site plan, Dec 2018.
 CAMPUS = {
- 'r2593757':  dict(key='A', name='Forum', no='1', use='论坛楼，一层是餐厅 Campus Garden', levels=2, h=5.05, style='ost', year=2011, gfa=3357, zone='Ost'),
+ 'r2593757':  dict(key='A', name='Forum', no='1', use='论坛楼，0 楼是餐厅 Campus Garden', levels=2, h=5.05, style='ost', year=2011, gfa=3357, zone='Ost'),
  'w130362423':dict(key='D', name='D-Bau', no='2', use='教学楼（TUM / GGS）', levels=5, h=4.36, style='ost', year=2011, gfa=5163, zone='Ost'),
  'w130362357':dict(key='B', name='DHBW', no='4', use='巴符州双元制大学', levels=4, h=3.8, style='ost', year=2011, gfa=5963, zone='Ost'),
  'w130362412':dict(key='C', name='DHBW', no='5', use='巴符州双元制大学', levels=3, h=4.2, style='ost', year=2011, gfa=3324, zone='Ost'),
@@ -24,7 +24,7 @@ CAMPUS = {
  'w443802898':dict(key='L', name='TUM', no='9', use='慕尼黑工业大学与 Dieter Schwarz 基金会，校园地标高楼', levels=10, h=3.8, style='tower10', year=2018, zone='Mitte'),
  'w53308944': dict(key='V', name='Josef-Schwarz-Schule', no='10', use='学校', levels=6, h=23/6, style='red', year=2012, gfa=3783, zone='Mitte', surveyed=True),
  'w443802900':dict(key='N', name='HHN', no='12', use='海尔布隆应用技术大学', levels=6, h=3.8, style='grey', year=2016, gfa=9324, zone='Nord'),
- 'w443802899':dict(key='M', name='DHBW CAS', no='13', use='双元制大学高等研究中心，底层有咖啡厅', levels=6, h=3.8, style='greige', year=2016, gfa=12920, zone='Nord'),
+ 'w443802899':dict(key='M', name='DHBW CAS', no='13', use='双元制大学高等研究中心，0 楼有咖啡厅', levels=6, h=3.8, style='greige', year=2016, gfa=12920, zone='Nord'),
  'w721224007':dict(key='T', name='HHN', no='14', use='海尔布隆应用技术大学', levels=4, h=3.9, style='stone', year=2019, gfa=11145, zone='Nord'),
  'w721195956':dict(key='R', name='LIV Bibliothek', no='15', use='图书馆，双层玻璃幕墙', levels=6, h=3.9, style='glass', year=2019, gfa=8172, zone='Nord'),
  'w721224006':dict(key='S', name='HHN', no='17', use='海尔布隆应用技术大学', levels=4, h=3.9, style='beige', year=2019, gfa=7973, zone='Nord'),
@@ -36,7 +36,7 @@ CAMPUS = {
  'w1420183535': dict(key='CB', name='care.box', no='Bildungscampus Nord', use='S | Medical-Center 远程问诊；2025 年前是 collect.box', levels=1, h=3.5, style='box', year=2021, zone='Nord', surveyed='ca'),
  'w48925351': dict(key='AL', name='ALDI SÜD', no='Gaswerkstraße 41', use='超市', levels=1, h=7.2, style='box', zone='Extern', surveyed='ca'),
  'w35710237': dict(key='OS', name='OpenSpace · 42', no='Weipertstraße 8–10', use='OpenSpace 活动空间、编程学校 42 Heilbronn，TUM 也在这里', levels=2, h=4.5, style='hall', zone='Extern'),
- 'w89070893': dict(key='E38', name='Weipertzentrum · TUM', no='Etzelstraße 38', use='TUM 教室在二楼，楼下是 REWE、dm、Takko 等商店', levels=2, h=5, style='retail', zone='Extern'),
+ 'w89070893': dict(key='E38', name='Weipertzentrum · TUM', no='Etzelstraße 38', use='TUM 教室和 magic X 在 1 楼，0 楼是 REWE、dm、Takko 等商店', levels=2, h=5, style='retail', zone='Extern'),
  'w33874755': dict(key='E3', name='TUM Edisonstraße', no='Edisonstraße 3', use='TUM 场地', levels=3, h=4, style='retail', zone='Extern'),
  'w1457907541': dict(key='HIP', name='hip-Turm', no='Edisonstraße 15', use='ETH Zürich 与 TUM', levels=9, h=35/9, style='tower', year=2025, gfa=8000, approx=True, surveyed='ca', zone='Extern'),
 }
@@ -47,7 +47,7 @@ def weipert(b):
     p = b['poly']; i = p.index(W0); j = next(k for k, q in enumerate(p) if q[0] == 2.91)
     arc = [[round(c[0]+r*math.cos(math.radians(a)), 2), round(c[1]+r*math.sin(math.radians(a)), 2)] for a in range(85, 236, 15)]
     b['poly'] = p[:i]+[corner, back, W1, [17.47, 575.28], [14.85, 568.94]]+arc+p[j:]
-    return dict(id=b['id']+'-rewe', key='RW', name='REWE', no='Etzelstraße 38', use='超市，在 Weipertzentrum 北翼一层', levels=2, h=5, style='box', zone='Extern', surveyed='ca', poly=[W0, W1, back, corner], holes=[])
+    return dict(id=b['id']+'-rewe', key='RW', name='REWE', no='Etzelstraße 38', use='超市，在 Weipertzentrum 北翼 0 楼', levels=2, h=5, style='box', zone='Extern', surveyed='ca', poly=[W0, W1, back, corner], holes=[])
 # i Live Campus Living: three blocks with 180 flats, not yet drawn in OSM. The outlines OSM
 # still holds for these addresses stand in for them; four storeys is an estimate from the flat count.
 ILIVE = dict(id='ilive', key='iL', name='i Live Campus Living', no='Paulinenstraße 23–25', use='学生公寓，三栋楼共 180 套', levels=4, h=3.0, style='housing', zone='Wohnen', sketch=True)
