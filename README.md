@@ -27,13 +27,18 @@ python3 -m http.server 8000
 - 电脑：W A S D 或方向键走路，Shift 跑，拖动鼠标转视角，滚轮调远近，E 坐电梯或坐下。手机：左侧摇杆走路，拖动画面转视角。
 - 每栋楼都能从大门走进去，门会自动打开，楼梯和电梯能到每一层；在电梯前点楼层按钮，或按数字键。左上角的「进入其他楼」可以直接跳到某栋楼里。
 - 没有找到室内资料的楼，屏幕左下角会标「示意」：层数、窗户和大门跟外立面一致，房间布局和家具是示意，不代表真实情况。
+- 顶部的「时间」按钮在白天、傍晚、夜晚之间切换；不在步行模式时用底部的时间滑块。喷泉在 `src/fountain.js`，灯光在 `src/lights.js`。
 - 可行走的地面、墙和电梯在 `src/nav.js`，操控和镜头在 `src/walk.js`，人物由 `tools/make_student.py` 生成。食堂和 OpenSpace 大厅在 `src/interior.js`，图书馆在 `src/library.js`，其他楼在 `src/rooms.js`，画墙、窗、楼梯、电梯和家具的工具在 `src/inner.js`。
 
 | 图书馆二楼 | 图书馆中庭 |
 |---|---|
 | ![](render/liv_hill.jpg) | ![](render/liv_atrium.jpg) |
 
-![图书馆外观](render/liv.jpg)
+![图书馆顶楼](render/liv_top.jpg)
+
+| 图书馆和喷泉 | 夜景 |
+|---|---|
+| ![](render/liv.jpg) | ![](render/liv_night.jpg) |
 
 | DHBW（M 栋）中庭 | HHN（S 栋）中庭 | 礼堂 |
 |---|---|---|
@@ -111,7 +116,7 @@ npm install && npm run export
 
 ```bash
 node tools/export_glb.mjs rooms M S H      # dhbw、hhn、aula 三张用的单栋室内
-for s in liv liv_hill liv_atrium dhbw hhn aula hall counters cafe osyard woodtables openspace mensa mensa_edge entrance lift court flags lobby steps flag_detail gravity plaza aerial tunnel terrace axis; do python tools/render_cycles.py $s --samples 20 --width 1600; done   # 每张单独一个进程，省内存
+for s in liv liv_night liv_hill liv_atrium liv_top dhbw hhn aula hall counters cafe osyard woodtables openspace mensa mensa_edge entrance lift court flags lobby steps flag_detail gravity plaza aerial tunnel terrace axis; do python tools/render_cycles.py $s --samples 20 --width 1600; done   # 每张单独一个进程，省内存
 ```
 
 法线图与高度图（Bump）叠加；织物有绒毛和透光，钢材为各向异性金属，玻璃按菲涅尔反射。太阳高度角 33–38°，远处的空气透视由深度图合成。棱边用 Bevel 节点柔化 4–9 mm；各空间有低密度体积雾（`MIST`，每米 0.0016–0.004；航拍和旗面特写不加）。树冠和松针在渲染脚本里单独生成。
@@ -206,6 +211,8 @@ npm run export    # campus.json → .glb
 - iL：三栋新楼还没有画进 OSM，用这几个地址留下的旧轮廓代替，4 层是估算。
 - E38 按 2 层处理；E3 的地址点落在标为 Fügerstraße 1 的建筑内，按同一栋处理。
 - M 楼南侧的木桌椅、GRAVITY 前的野餐桌和大花盆依据用户 2025 年秋的实拍，数量和间距从照片估读。
+- 图书馆前的喷泉依据 Roland Halbe 的照片：船形混凝土池沿、接近满沿的深色水面、约 7 股矮水柱、同一圈池沿围着的草坡。每股水的位置和高度从照片估读。
+- 夜间灯光是估算：没有找到喷泉的夜景照片，水下灯的有无、灯光颜色、亮度和门口灯的位置都不是实测。
 - 遮阳伞、灯杆、自行车架、屋顶设备、车道线都是示意；松树的位置依据照片目测。
 - 除南侧和西侧街面外，地形按平地处理；F 楼（Hofkammer）没有建模，那里计划改建高楼。
 

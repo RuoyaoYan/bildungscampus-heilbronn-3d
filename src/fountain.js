@@ -30,7 +30,7 @@ export function basin(kit) {
   return { outline: line, water: inner, floors: [{ poly: line, z: () => .475, hill: true }, { poly: lawn, z: (x, y) => h(kOf(x, y)) + .01, hill: true }], walls, seats };
 }
 // frozen spray for the exported model
-function still(kit) { let q = 91; const r = () => (q = (q*16807) % 2147483647)/2147483647, F = kit.get('frost'), w = hex('#f3f8f8'); for (const [x, y, t] of JETS) { lathe(F, Array.from({ length: 12 }, (_, i) => { const k = i/11; return [(.028 + .05*Math.sin(k*9 + x)*k*.6 + .03*(1 - k))*(k > .96 ? .3 : 1), LEVEL + t*k]; }), 9, w, x, -y); for (let i = 0; i < 230; i++) { const k = Math.sqrt(r()), a = r()*6.283, s = .03 + .2*r()*r()*(1.2 - k*.7), R = .005 + .011*r(); lathe(F, [[0, LEVEL + t*k*1.05 - R], [R, LEVEL + t*k*1.05], [0, LEVEL + t*k*1.05 + R]], 5, w, x + s*Math.cos(a), -y + s*Math.sin(a)); } } }
+function still(kit) { let q = 91; const r = () => (q = (q*16807) % 2147483647)/2147483647, F = kit.get('frost'), w = hex('#f3f8f8'); for (const [x, y, t] of JETS) { lathe(F, Array.from({ length: 12 }, (_, i) => { const k = i/11; return [(.014 + .016*Math.abs(Math.sin(k*13 + x)) + .012*k)*(k > .96 ? .3 : 1), LEVEL + t*k]; }), 9, w, x, -y); for (let i = 0; i < 420; i++) { const k = Math.sqrt(r()), a = r()*6.283, s = .03 + .2*r()*r()*(1.2 - k*.7), R = .005 + .011*r(); lathe(F, [[0, LEVEL + t*k*1.05 - R], [R, LEVEL + t*k*1.05], [0, LEVEL + t*k*1.05 + R]], 5, w, x + s*Math.cos(a), -y + s*Math.sin(a)); } } }
 
 // Moving water for the viewer: rippling surface and foaming jets, both driven by one clock.
 export function liveWater(outline, mats) {

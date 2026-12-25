@@ -34,6 +34,7 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'osyard':   ((-88.5, 330.5, 1.7), (-68.5, 343, 2.9), 22, 0, 0),
     'woodtables': ((-37.6, -11.8, 1.65), (-22.5, -7.2, 1.2), 26, 0, 14),
     'liv':      ((52.5, 61.5, 1.65), (24.5, 86, 9.4), 20, 0, 14),
+    'liv_night': ((52.5, 60.5, 1.65), (30.5, 80.5, 5.6), 20, 0, 14),
     'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
 # Shots inside other buildings: file, building, edge of its outline that carries the plan frame, camera and target as (along, inwards, z), lens, lamps (s0, s1, d0, d1, z, count, count, watt)
@@ -59,7 +60,8 @@ SHIFT = {
 }
 for k, v in SHIFT.items(): SHOTS[k] = (v[:3], (v[0]+20*math.sin(v[3]), v[1]+20*math.cos(v[3]), v[2]), v[4], 0, 24 if v[2] < 3 else 0)
 ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
-EXPOSURE = {'liv': .25, 'liv_hill': -.05, 'liv_atrium': 0, 'liv_top': .1, 'dhbw': .8, 'hhn': .7, 'aula': .9, 'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
+NIGHT = {'liv_night'}; EVENING = any(s in NIGHT for s in sys.argv)      # blue hour; render these in a run of their own
+EXPOSURE = {'liv_night': 1.75, 'liv': .25, 'liv_hill': -.05, 'liv_atrium': 0, 'liv_top': .1, 'dhbw': .8, 'hhn': .7, 'aula': .9, 'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
 SPRING = {'entrance', *SHIFT}      # taken in April: thin young leaves
 MORNING = {'liv': (128, 38), 'liv_hill': (112, 42), 'liv_atrium': (112, 42), 'liv_top': (200, 48), 'dhbw': (210, 56), 'hhn': (210, 56), 'aula': (200, 40), 'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
@@ -73,7 +75,7 @@ MAN = json.loads((ROOT/'textures/manifest.json').read_text())
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(ROOT/'model/bildungscampus-heilbronn.glb'))
 scene = bpy.context.scene
-need = {ROOMS[s][0] for s in A.shots if s in ROOMS} | ({'interior-library'} if 'liv' in A.shots else set())      # rooms come from files of their own; only the building of the shot is kept
+need = {ROOMS[s][0] for s in A.shots if s in ROOMS} | ({'interior-library'} if {'liv', 'liv_night'} & set(A.shots) else set())      # rooms come from files of their own; only the building of the shot is kept
 for f in need:
     keep = {ROOMS[s][1] for s in A.shots if s in ROOMS} | {'R'}; old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=str(ROOT/f'model/{f}.glb'))
     for o in [o for o in bpy.data.objects if o not in old and o.type == 'MESH' and (o.parent.name if o.name.startswith('Mesh_') and o.parent else o.name).split(' ')[0] not in keep]: bpy.data.objects.remove(o)
@@ -174,8 +176,8 @@ def clear(mat):                                             # thin balustrade gl
     geo, ior = node('NewGeometry'), node('MapRange'); ior.inputs['To Min'].default_value = 1.5; ior.inputs['To Max'].default_value = 1/1.5; link(geo.outputs['Backfacing'], ior.inputs[0]); link(ior.outputs[0], f.inputs[0])      # panes have two sides; the back must not turn into a mirror
     link(f.outputs[0], mix.inputs[0]); link(a.outputs[0], mix.inputs[1]); link(g.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
 
-def lamp(mat):                                              # lamps: shine, but the light in the rooms comes mainly from area lights
-    t, node, link = graph(mat); tint, em, out = node('VertexColor'), node('Emission'), node('OutputMaterial'); em.inputs[1].default_value = 3.2; link(tint.outputs[0], em.inputs[0]); link(em.outputs[0], out.inputs[0]); mat.cycles.emission_sampling = 'NONE'
+def lamp(mat, colour=None, power=3.2):                                              # lamps: shine, but the light in the rooms comes mainly from area lights
+    t, node, link = graph(mat); tint, em, out = node('VertexColor'), node('Emission'), node('OutputMaterial'); em.inputs[1].default_value = power; em.inputs[0].default_value = (*(colour or (1, 1, 1)), 1); colour or link(tint.outputs[0], em.inputs[0]); link(em.outputs[0], out.inputs[0]); mat.cycles.emission_sampling = 'NONE'
 
 def frosted(mat):                                           # etched, slightly green glass: half see-through, half scattering
     t, node, link = graph(mat); tint, a, d, g, m1, m2, out = node('VertexColor'), node('BsdfTransparent'), node('BsdfTranslucent'), node('BsdfAnisotropic', Roughness=0.12), node('MixShader'), node('MixShader'), node('OutputMaterial')
@@ -200,6 +202,7 @@ def made_floor(mat, kind):
 for m in bpy.data.materials:
     n = m.name.split('.')[0]
     if n in MAN['materials']: pbr(m, n)
+    elif n == 'lit' and EVENING: lamp(m, (1, .74, .42), .55)
     elif n in ('glass', 'lit'): window(m)
     elif n in ('clear', 'pane'): clear(m)
     elif n == 'frost': frosted(m)
@@ -296,6 +299,7 @@ wt.links.new(co.outputs['Generated'], spin.inputs[0]); wt.links.new(spin.outputs
 for i, (a, b) in enumerate(((1, 2.05), (1, 2.0), (1, 1.85))):      # the sky seen directly and in mirrors is exposed as in a photograph, its light on the scene stays physical
     m = wt.nodes.new('ShaderNodeMapRange'); m.inputs['To Min'].default_value = b; m.inputs['To Max'].default_value = a; wt.links.new(path.outputs['Is Diffuse Ray'], m.inputs[0]); wt.links.new(m.outputs[0], seen.inputs[i])
 wt.links.new(env.outputs[0], more.inputs[6]); wt.links.new(seen.outputs[0], more.inputs[7]); wt.links.new(more.outputs[2], bg.inputs[0]); wt.links.new(bg.outputs[0], wo.inputs[0]); bg.inputs[1].default_value = SKY
+if EVENING: wt.links.remove(bg.inputs[0].links[0]); bg.inputs[0].default_value = (.16, .27, .62, 1); SKY = .11
 
 def light(azimuth, elevation):
     az, el = math.radians(azimuth), math.radians(elevation); spin.inputs['Rotation'].default_value[2] = SUN_AT-(math.pi/2-az); w = min(1, max(0, (elevation-18)/30)); sun.data.color = (1, .84+.12*w, .66+.25*w); sun.data.energy = 4.2+1.2*w
@@ -313,11 +317,15 @@ def lamps(name):
             o.location = (-102.89+.92365*u+.38324*d, 17.24-.38324*u+.92365*d, 6.55); o.rotation_euler = (0, 0, -.393); o.visible_camera = o.visible_glossy = False; out.append(o)
     if name in ('hall', 'counters'):
         for x, y, z, w in ((-50, -30, .2, 8), (-41, -22, .2, 7), (-40, -31, 1.8, 6), (-33, -22, .1, 6), (-29, -31.5, -1.85, 6), (-33, -38, -1.85, 6), (-37, -44, -1.85, 6), (-44, -44, -1.85, 6), (-24.5, -25, -1.85, 5)): out.append(area((x, y, z), w, w, 42*w, (1, .87, .7)))
-    for key, edge, rows in ([ROOMS[name][1:3]+(ROOMS[name][6],)] if name in ROOMS else [ROOMS['liv_hill'][1:3]+(ROOMS['liv_hill'][6],)] if name == 'liv' else []):
+    for key, edge, rows in ([ROOMS[name][1:3]+(ROOMS[name][6],)] if name in ROOMS else [ROOMS['liv_hill'][1:3]+(ROOMS['liv_hill'][6]+([(3, 31, 4, 30, 3.45, 4, 4, 55)] if name == 'liv_night' else []),)] if name in ('liv', 'liv_night') else []):
         q = framed(key, edge)
         for s0, s1, d0, d1, z, n, m, watt in rows:
             for i in range(n):
                 for j in range(m): out.append(area(q(s0+(s1-s0)*(i+.5)/n, d0+(d1-d0)*(j+.5)/m, z), (s1-s0)/n*.6, max(1, (d1-d0)/m*.6), watt, (1, .95, .87)))
+    if name == 'liv_night':      # lamps under the jets, light over the doors, the two lamps on the axis; colours and power are estimates
+        def bulb(at, power, colour, size=.05): l = bpy.data.lights.new('Bulb', 'POINT'); l.energy = power; l.color = colour; l.shadow_soft_size = size; o = bpy.data.objects.new('Bulb', l); scene.collection.objects.link(o); o.location = at; o.visible_camera = o.visible_glossy = False; out.append(o)
+        for x, y in ((36.35, 71.1), (37.2, 68.3), (38.95, 66.9), (40.7, 66.3), (42.5, 66.7), (44.1, 67.35), (45.4, 68.15)): bulb((x+.16, y-.1, .52), 5, (.62, .95, .86)); bulb((x-.16, y+.1, .52), 5, (.62, .95, .86))
+        for x, y in ((12, 13), (17.5, 26), (23, 39)): bulb((x, y, 4.35), 160, (1, .82, .6), .15)
     if name in ('openspace', 'cafe', 'osyard'):
         for s in range(66, 132, 7):
             for d in (3.4, 20.2): out.append(area((-106.75+.3771*s+.9262*d, 250.2+.9262*s-.3771*d, 3.36), 5, 4, 120, (1, .95, .88)))
@@ -360,7 +368,7 @@ layer = scene.view_layers[0]; out = ROOT/'render'; out.mkdir(exist_ok=True)
 
 def shoot(path, depth, lift=0):
     im = scene.render.image_settings; im.file_format, im.color_mode, im.color_depth = 'PNG', 'BW' if depth else 'RGB', '16'
-    layer.material_override = fog if depth else None; cy.samples = 4 if depth else A.samples; cy.use_denoising = not depth; bg.inputs[1].default_value = 0 if depth else SKY; sun.hide_render = depth
+    layer.material_override = fog if depth else None; cy.samples = 4 if depth else A.samples; cy.use_denoising = not depth; bg.inputs[1].default_value = 0 if depth else SKY; sun.hide_render = depth or EVENING
     view.view_transform = 'Raw' if depth else 'AgX'; view.look = 'None' if depth else look; view.exposure = 0 if depth else 0.34+lift
     scene.render.filepath = str(path); bpy.ops.render.render(write_still=True)
 
@@ -382,7 +390,7 @@ for name in A.shots or [k for k in SHOTS if k not in SHIFT]:
     for o, d in zip(swap, keep): o.data = d
     # aerial perspective: distant surfaces fade towards the warm light of the sky
     c = cv2.imread(str(out/f'{name}_raw.png'), -1).astype(np.float32)/65535; z = cv2.imread(str(out/f'{name}_z.png'), -1).astype(np.float32)/65535*1500
-    f = np.where(z > 1, 1-np.exp(-np.maximum(z-40, 0)/2100), 0)[..., None]; c = c*(1-f)+np.array([0.74, 0.83, 0.93], np.float32)*f
+    f = np.where(z > 1, 1-np.exp(-np.maximum(z-40, 0)/2100), 0)[..., None]; c = c*(1-f)+np.array([0.10, 0.14, 0.25] if name in NIGHT else [0.74, 0.83, 0.93], np.float32)[::-1 if name in NIGHT else 1]*f
     glow = cv2.GaussianBlur(np.clip(c-0.82, 0, 1), (0, 0), A.width/90); c = np.clip(c+0.5*glow, 0, 1)
     cv2.imwrite(str(out/f'{name}.jpg'), (c*255+0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 93])
     for s in ('raw', 'z'): (out/f'{name}_{s}.png').unlink()
