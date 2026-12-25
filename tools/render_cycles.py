@@ -44,7 +44,7 @@ CAMPUS = {b['key']: b['poly'] for b in json.loads((ROOT/'data/campus.json').read
 def framed(key, edge):
     a, b = CAMPUS[key][edge], CAMPUS[key][(edge+1) % len(CAMPUS[key])]; l = math.dist(a, b); u = ((b[0]-a[0])/l, (b[1]-a[1])/l); return lambda s, d, z: (a[0]+u[0]*s-u[1]*d, a[1]+u[1]*s+u[0]*d, z)
 ROOMS = {
-    'liv_hall':   ('interior-library', 'R', 2, (14.4, 7.2, 1.62), (7.0, 16.2, 1.75), 20, [(3, 31, 4, 30, 3.3, 4, 4, 70)]),
+    'liv_hall':   ('interior-library', 'R', 2, (19.4, 5.2, 1.62), (16.6, 17.0, 1.75), 20, [(3, 31, 4, 30, 3.3, 4, 4, 70)]),
     'aldi_in':    ('rooms/AL', 'AL', 3, (17.6, 12.3, 1.6), (-8, 13.4, 1.3), 20, [(-20, 32, 7, 23, 3.0, 8, 4, 60)]),
     'liv_hill':   ('interior-library', 'R', 2, (27.9, 13.2, 5.35), (11.0, 11.4, 6.6), 17, [(3, 31, 4, 30, z, 4, 4, 55) for z in (7.2, 11.1, 15.0, 18.9, 22.8)]),
     'liv_atrium': ('interior-library', 'R', 2, (27.9, 7.4, 17.2), (11.2, 9.8, 12.4), 17, [(3, 31, 4, 30, z, 4, 4, 55) for z in (7.2, 11.1, 15.0, 18.9, 22.8)]),
