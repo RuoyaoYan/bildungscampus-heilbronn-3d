@@ -5,7 +5,7 @@ import { Inner, S3, area, inside, tone } from './inner.js';
 import { COURT } from './terrain.js';
 import { SHOPS } from './shops.js';
 import { REWE, WEIPERT } from './weipert.js';
-import { UNITS, etzel } from './etzel.js';
+import { UNITS, etzel, roofHoles } from './etzel.js';
 import { OS_UNIT, UG, basement, lightWell, nxtSpace, plate } from './labs.js';
 import { frameOf as hallFrame } from './interior.js';
 import { A_DOORS, aPlug, aShell, campusGarden, dShell, hShell } from './ost.js';
@@ -249,10 +249,10 @@ export const HOUSES = {
   K: { name: '中停车楼（K）', sketch: 1, note: '车位和坡道按常见尺寸排布，是示意', gate: [[2, 5, 2.2, 2.2]], edge: 2, build: (k, b, x) => garage(k, b, x, { edge: 2, name: '中停车楼', ramp: [26, 45], zs: [.06, 2.9, 5.8, 8.7, 11.6, 14.5, 17.4] }) },
   HIP: { name: 'hip 高楼', sketch: 1, note: sketch, gate: [[3, 26, 2.2]], edge: 3, build: (k, b, x) => plain(k, b, x, { edge: 3, name: 'hip 高楼', near: 7, far: 0, e: 0, unit: 7.5, core: [22, 29.1, 10.4, 16.6], rest: [30.5, 38, 10, 17], type: firm, seed: 22, look: { floor: '#8f8b85', floorMat: 'fabric' } }) },
   E3: { name: 'TUM Edisonstraße', sketch: 1, note: sketch, gate: [[17, 39, 2.2]], edge: 17, build: (k, b, x) => plain(k, b, x, { edge: 17, name: 'TUM Edisonstraße', near: 8, far: 0, e: 0, unit: 8.4, core: [40, 47.1, 10.6, 16.8], rest: [50, 66, 11, 20], type: (f, i) => ({ type: ['seminar', 'lab', 'office', 'lecture', 'group'][(i + f) % 5] }), seed: 24, look: { floor: '#a19c92' } }) },
-  E38: { name: 'TUM Etzelstraße', sketch: 1, note: '0 楼是商店，1 楼是 TUM 教室；房间编号有依据，布局是示意', gate: [[0, 68, 2.2], [19, 1.0, 1.7, 2.4], [25, 36.6, 2.6, 2.43, 0, .25]], edge: 0, views: ['Etzelstraße 大讲堂 101', 'Etzelstraße 大讲堂 102', 'Etzelstraße 休息区 116', 'Etzelstraße 楼下入口'], build: (k, b, x) => etzel(k, b, x, { finish, hallLamps }), units: UNITS({ finish }) },
+  E38: { name: 'TUM Etzelstraße', sketch: 1, note: '1 楼通道按实景照片和航拍图；楼梯、电梯和教室的具体位置是推测', gate: [[11, 2.5, 2.6, 2.45], [0, 68, 2.2], [19, 1.0, 1.7, 2.4], [25, 36.6, 2.6, 2.43, 0, .25]], edge: 0, views: ['Etzelstraße 楼下入口', 'Etzelstraße 门厅 103', 'Etzelstraße 大讲堂 101', 'Etzelstraße 大讲堂 102'], sky: roofHoles, build: (k, b, x) => etzel(k, b, x, { finish, hallLamps }), units: UNITS({ finish }) },
   iL: { name: '学生公寓', sketch: 1, note: sketch, gate: [[1, 14, 1.8, 2.3, 0, 0, 0], [2, 17, 1.8, 2.3, 0, 0, 1], [0, 9.2, 1.8, 2.3, 0, 0, 2], [1, 13.5, 1.8, 2.3, 0, 0, 3]], edge: 0, build: flats },
   O: { name: 'GRAVITY 楼上', sketch: 1, note: '中庭、楼梯和楼层数有报道依据，隔间和家具是示意', edge: 1, build: gravityUp },
   OS: { name: 'TUM（OpenSpace 南端）', label: 'OpenSpace 楼的 TUM / 42 部分', sketch: 1, note: sketch, views: ['42 Heilbronn'], gate: [[3, 122.6, 2.0, 2.4], [3, 3.6, 2.0, 2.4]], edge: 3, build: wing, units: OS_UNIT({ finish, frameOf: hallFrame }) },
 };
-Object.assign(HOUSES, SHOPS(planFrame, finish), { RW: REWE(planFrame, finish) }); Object.assign(HOUSES.E38, WEIPERT);
+Object.assign(HOUSES, SHOPS(planFrame, finish), { RW: { ...REWE(planFrame, finish), low: [1, 2] } }); Object.assign(HOUSES.E38, WEIPERT);
 for (const h of Object.values(HOUSES)) h.rot ||= b => { const f = planFrame(b.poly, h.edge || 0); return rotOf(f.u); };
