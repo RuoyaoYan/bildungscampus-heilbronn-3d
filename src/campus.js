@@ -8,6 +8,7 @@ import { mensa, plan } from './mensa.js';
 import { diningHall, factoryShell, openSpace } from './interior.js';
 import { doorLeaves, walkPlan } from './nav.js';
 import { surroundings } from './surroundings.js';
+import { JETS, basin } from './fountain.js';
 import { bridge, resample, street } from './street.js';
 import { HOUSES, courtRoof, gateOf, planFrame } from './rooms.js';
 import { Library, block, local, place, smooth, span, spot } from './parts.js';
@@ -129,10 +130,11 @@ class Mesher {                  // collects coloured faces into one indexed geom
 }
 const SOLID = { trunk: .2, pinetree: .28, lamp: .12, streetlamp: .12, mast: .09, spotmast: .16, fingerpost: .1, signal: .12, catenary: .2, bollard: .1, parasol: .06, table: .42, woodtable: .62, picnic: .8, planter: .7, car: .95, hedge: .5 };      // things one walks around
 const SHADE = { longtable: [4.4, 2.5], roundtable: [2.4, 2.4], sofa: [3, 1.7], seat: [1.7, 1.4], cube: [1.1, 1.1], desk: [2.4, 1.6], pouf: [1.5, 1.1], sidetable: [1.2, 1.2], hightable: [2.3, 2.1], shelf: [2, .95], board: [2, 1], screen: [1.5, 1.2], pot: [1.2, 1.2], lattice: [1.3, 1.2], counter: [1, 1] };      // soft contact shadows, only in the viewer
-let solids = [], REAL = false;
+let solids = [], lamps = [], REAL = false;
 class Kit {                     // one Mesher per material; `detail` parts are only drawn close to the camera
   constructor({ rot = 0, cuts = null, quiet = false } = {}) { this.parts = new Map(); this.lib = new Library(Mesher); this.rot = rot; this.cuts = cuts; this.quiet = quiet; this.real = REAL; this.open = []; }
-  put(...a) { if (this.cuts && blocked(a, this.cuts)) return; const r = !this.quiet && SOLID[a[0]]; if (r && !a[0].endsWith('Lo')) { const e = a[2].elements, k = Math.hypot(e[0], e[1], e[2]); if (a[0] === 'car') for (const s of [-1.35, 0, 1.35]) solids.push([e[12] + e[0]*s, -(e[14] + e[2]*s), r, e[13] - .5, e[13] + 1.6]); else solids.push([e[12], -e[14], r*Math.min(k, 1.6), e[13] - 1, e[13] + 2.2]); } const f = SHADE[a[0]]; if (f) { const m = a[2].clone(); m.elements[13] += a[0] === 'lattice' ? .012 : .008; this.lib.put('shade', f, m, { far: 70 }); } this.lib.put(...a); }        // a copy of a shared shape from parts.js
+  put(...a) { if (['lamp', 'streetlamp', 'spotmast'].includes(a[0])) { const p = new THREE.Vector3(...({ lamp: [0, 4.35, 0], streetlamp: [1.5, 7.95, 0], spotmast: [0, 8.7, 0] }[a[0]])).applyMatrix4(a[2]); lamps.push({ x: p.x, y: -p.z, z: p.y, ground: a[2].elements[13], halo: true, ...(a[0] === 'lamp' ? { colour: '#ffe3ba', power: 70, r: 8 } : a[0] === 'spotmast' ? { colour: '#ffeccf', power: 85, r: 17 } : { colour: '#ffd6a0', power: 170, r: 13 }) }); }
+    if (this.cuts && blocked(a, this.cuts)) return; const r = !this.quiet && SOLID[a[0]]; if (r && !a[0].endsWith('Lo')) { const e = a[2].elements, k = Math.hypot(e[0], e[1], e[2]); if (a[0] === 'car') for (const s of [-1.35, 0, 1.35]) solids.push([e[12] + e[0]*s, -(e[14] + e[2]*s), r, e[13] - .5, e[13] + 1.6]); else solids.push([e[12], -e[14], r*Math.min(k, 1.6), e[13] - 1, e[13] + 2.2]); } const f = SHADE[a[0]]; if (f) { const m = a[2].clone(); m.elements[13] += a[0] === 'lattice' ? .012 : .008; this.lib.put('shade', f, m, { far: 70 }); } this.lib.put(...a); }        // a copy of a shared shape from parts.js
   get(mat, detail = false) {
     if (mat === 'shade' && REAL) return null; const k = mat + (detail ? '+' : ''); if (!this.parts.has(k)) this.parts.set(k, new Mesher(mat === 'paving' ? PAVING_ANGLE : this.rot, this.cuts)); return this.parts.get(k);
   }
@@ -442,18 +444,16 @@ function dashes(line, on, off, f) {   // calls f(a, b) for each dash along a pol
 }
 
 export function buildCampus(data, mats = makeMaterials(), opt = {}) {
-  solids = []; REAL = opt.mode === 'instanced'; mats.mode = opt.mode; mats.shared = new Map(); const root = new THREE.Group(); root.name = 'Bildungscampus Heilbronn';
+  solids = []; lamps = []; REAL = opt.mode === 'instanced'; mats.mode = opt.mode; mats.shared = new Map(); const root = new THREE.Group(); root.name = 'Bildungscampus Heilbronn';
   const [X0, X1, Y0, Y1] = data.base, rnd = rng(74076);
 
   // ground, streets, tracks
   const gk = new Kit(), rk = new Kit(), slab = [[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]];
   gk.get('concrete').walls(slab, -5, 0, col('#8c4a36')); const canteen = plan(data.mounds), within = p => canteen.holes.filter(h => h.every(q => inPoly(...q, p))).map(h => h.slice().reverse()); gk.get('concrete').cap(slab, within(slab), 0, col('#a29f98'));
   let step = 0; const lift = () => (step = (step + 1) % 13)*0.0008;      // overlapping pieces never share a plane
-  const knoll = [];
-  for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat), m = centroid(a.poly), here = Math.hypot(m[0] - 42, m[1] - 78) < 16;
-    if (here && a.kind === 'water') { gk.get('concrete').prism(a.poly, [scaled(a.poly, .9).reverse()], 0, .42, col('#a5a199')); gk.get('water').cap(scaled(a.poly, .905), [], .3, col('#3f5a5c')); continue; }      // basin in front of the library: concrete rim, dark water
-    if (here && a.kind === 'grass') { const n = 8, H = k => .07 + .95*(1 - k*k)**1.5, P = (i, j) => { const q = lerp(m, a.poly[j % a.poly.length], i/n); return [q[0], H(i/n), -q[1]]; }; gk.get('concrete').walls(a.poly, 0, .3, col('#a5a199')); for (let i = 0; i < n; i++) for (let j = 0; j < a.poly.length; j++) { const N = i => { const k = i/n; return j => { const p = a.poly[j % a.poly.length], dx = p[0]-m[0], dy = p[1]-m[1], l = Math.hypot(dx, dy), s = 2.85*k*Math.sqrt(1 - k*k)/l, q = Math.hypot(1, s); return [dx/l*s/q, 1/q, -dy/l*s/q]; }; }, Q = [P(i, j), P(i+1, j), P(i+1, j+1), P(i, j+1)]; smooth(g, Q, [N(i)(j), N(i+1)(j), N(i+1)(j+1), N(i)(j+1)], Q.map(q => [q[0], -q[2]]), col(c)); }
-      const edge = (x, y) => { let b = 0; a.poly.forEach((p, i) => { const q = a.poly[(i+1)%a.poly.length], X = p[0]-m[0], Y = p[1]-m[1], U = q[0]-m[0], V = q[1]-m[1], d = X*V - Y*U, s = ((x-m[0])*V - (y-m[1])*U)/d, t = (X*(y-m[1]) - Y*(x-m[0]))/d; if (s >= -1e-6 && t >= -1e-6) b = s + t; }); return Math.min(1, b); }; knoll.push({ poly: a.poly, z: (x, y) => H(edge(x, y)) + .01, hill: true }); continue; } g.walls(a.poly, 0, y, col(c)); g.cap(a.poly, within(a.poly), y, col(c)); }
+  const wk = new Kit(), pool = basin(wk); root.add(wk.group(mats, 'Brunnen'));
+  for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat), m = centroid(a.poly); if ((a.kind === 'water' || a.kind === 'grass') && Math.hypot(m[0] - 42, m[1] - 78) < 16) continue;      // the basin and its mound come from fountain.js
+    g.walls(a.poly, 0, y, col(c)); g.cap(a.poly, within(a.poly), y, col(c)); }
   // the delivery road ends at the bollards; paths across the paved squares are not visible there, so only those across lawns are drawn
   const lawns = data.areas.filter(a => ['grass', 'scrub'].includes(a.kind)).map(a => a.poly), squares = data.areas.filter(a => a.kind === 'campus').map(a => a.poly), shown = q => !(q[0] > -100 && q[0] < -38 && q[1] > -22 && q[1] < 45) && lawns.some(g => inPoly(...q, g)) || !squares.some(g => inPoly(...q, g)), runs = l => { const out = []; let r = []; for (const q of resample(l, 1)) if (shown(q)) r.push(q); else { if (r.length > 8) out.push(r); r = []; } if (r.length > 8) out.push(r); return out; };
   for (const r of data.roads) if (r.kind === 'road') {
@@ -566,10 +566,13 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   root.add(tk.group(mats, 'Bäume'));
   leaves.push(...os.leaves, lobby.leaves); for (const { b, house, gate } of later) if (house.leaves) leaves.push(...house.leaves(b)); else for (const g of gate || []) { const P = t => [g.m[0] + g.u[0]*t - g.n[0]*.05, g.m[1] + g.u[1]*t - g.n[1]*.05]; leaves.push({ a: P(-g.w/2 + .02), b: P(g.w/2 - .02), z: g.z + .055, h: +(g.h - .07).toFixed(2), room: P(0).map((v, i) => v - g.n[i]*6) }); }
   const doors = (c => leaves.flatMap(l => doorLeaves(l, () => new Kit(), mats, c)))(new Map()); doors.forEach(d => root.add(d.object));
-  const walk = walkPlan({ data, canteen, hall, os, lobby, crossing, solids, knoll, gates: later.flatMap(l => l.gate || []) }); walk.doors = doors; hall.object = inner; os.object = osIn;
+  const walk = walkPlan({ data, canteen, hall, os, lobby, crossing, solids, pool, gates: later.flatMap(l => l.gate || []) }); walk.doors = doors; hall.object = inner; os.object = osIn;
   // Rooms of the other buildings are only drawn when somebody comes near. Until then a pane closes the doorway.
   const ctx = { ...mats }; walk.later = later.map(({ b, house, gate, open }) => { const pk = new Kit(); if (house.plug) house.plug(pk, b); else for (const g of gate || []) { const P = (t, y) => [g.m[0] + g.u[0]*t, y, -(g.m[1] + g.u[1]*t)]; pk.get('glass').quad(P(-g.w/2, g.z), P(g.w/2, g.z), P(g.w/2, g.z + g.h), P(-g.w/2, g.z + g.h), [g.n[0], 0, -g.n[1]], col('#3c4a4c')); } const plug = pk.group(ctx, `${b.key} Glas`); root.add(plug);
     const shell = (b.parts || [b.poly]).flat(), c = [0, 1].map(k => (Math.min(...shell.map(p => p[k])) + Math.max(...shell.map(p => p[k])))/2), room = { key: b.key, name: house.name, sketch: !!house.sketch, note: house.note, views: house.views || [], glass: !!house.plug, mid: c, R: Math.max(...shell.map(p => Math.hypot(p[0]-c[0], p[1]-c[1]))), shell, parts: b.parts || [b.poly], plug, built: null };
     room.build = () => { if (room.built) return room.built; const kit = new Kit({ quiet: true, rot: house.rot ? house.rot(b) : 0 }), r = house.build(kit, b, { open, data, gate }); room.built = Object.assign(r, { key: b.key, sketch: room.sketch, note: room.note, object: kit.group(ctx, `${b.key} innen`) }); if (!opt.apart) root.add(r.object); walk.join(r); return r; }; return room; });
-  delete mats.mode; delete mats.shared; return { root, buildings, context, mats, base: data.base, walk };
+  for (const [x, y] of [JETS[0], JETS[1], JETS[3], JETS[5]]) lamps.push({ x, y, z: .62, colour: '#bdeee0', power: 7, r: 5 });
+  for (const { b, house, gate } of later) for (const l of house.leaves ? house.leaves(b) : (gate || []).map(g => ({ a: g.m, b: g.m, n: g.n, z: g.z }))) { const m = lerp(l.a, l.b, .5), n = l.n || (([x, y]) => { const d = Math.hypot(x, y); return [x/d, y/d]; })([m[0] - l.room[0], m[1] - l.room[1]]); lamps.push({ x: m[0] + n[0]*1.3, y: m[1] + n[1]*1.3, z: l.z + 2.75, ground: .05, colour: '#ffe9c9', ...(house.plug ? { power: 60, r: 13 } : { power: 16, r: 5 }) }); }      // light over the entrances
+  for (const [l, depth, z, k] of [[lobby.leaves, 4, 3.6, { power: 130, r: 16 }], ...os.leaves.map(l => [l, -1.4, 2.8, { power: 20, r: 6 }])]) { const m = lerp(l.a, l.b, .5), d = Math.hypot(l.room[0] - m[0], l.room[1] - m[1]); lamps.push({ x: m[0] + (l.room[0] - m[0])/d*depth, y: m[1] + (l.room[1] - m[1])/d*depth, z: l.z + z, colour: '#ffe9c9', ...k }); }
+  delete mats.mode; delete mats.shared; return { lamps, pool, root, buildings, context, mats, base: data.base, walk };
 }

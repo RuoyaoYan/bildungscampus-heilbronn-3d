@@ -332,7 +332,7 @@ def mist(name):
 def blades(cam, radius):
     """Real grass blades on the lawns close to the camera."""
     V, F = [], []
-    for src in [o for o in bpy.data.objects if o.name.startswith(('Gelände grass', 'Mensa grass'))]: b = len(V); V += [src.matrix_world @ v.co for v in src.data.vertices]; F += [[b+i for i in p.vertices] for p in src.data.polygons]
+    for src in [o for o in bpy.data.objects if o.name.startswith(('Gelände grass', 'Mensa grass', 'Brunnen grass'))]: b = len(V); V += [src.matrix_world @ v.co for v in src.data.vertices]; F += [[b+i for i in p.vertices] for p in src.data.polygons]
     tree = BVHTree.FromPolygons(V, F)
     r = np.random.default_rng(3); n = 520000; q = radius*r.random(n)**0.62; a = r.random(n)*2*np.pi; pts = []
     for x, y in zip(cam[0]+q*np.cos(a), cam[1]+q*np.sin(a)):

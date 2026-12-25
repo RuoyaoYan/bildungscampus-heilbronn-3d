@@ -18,7 +18,7 @@ export function doorLeaves({ a, b, z, h, room }, newKit, mats, made = new Map())
   return out;
 }
 
-export function walkPlan({ data, canteen, hall, os, lobby, crossing, solids, gates = [], knoll = [] }) {
+export function walkPlan({ data, canteen, hall, os, lobby, crossing, solids, gates = [], pool }) {
   const walls = [], posts = solids.map(p => p), floors = [], rooms = [hall, os, lobby];
   const side = (a, b, lo, hi) => { const l = len(b[0]-a[0], b[1]-a[1]), u = [(b[0]-a[0])/l, (b[1]-a[1])/l]; for (const g of gates) { const x = g.m[0]-a[0], y = g.m[1]-a[1], s = x*u[0] + y*u[1], d = x*u[1] - y*u[0]; if (Math.abs(d) > .5 || s < g.w/2 || s > l - g.w/2 || hi < g.z + g.h) continue; const P = t => [a[0] + u[0]*t, a[1] + u[1]*t]; side(a, P(s - g.w/2), lo, hi); side(P(s + g.w/2), b, lo, hi); walls.push([P(s - g.w/2), P(s + g.w/2), g.z + g.h + .02, hi]); if (g.z > .3) walls.push([P(s - g.w/2), P(s + g.w/2), lo, g.z - .1]); return; } walls.push([a, b, lo, hi]); };      // an outer wall, open where there is a door
   const ring = (p, lo, hi) => p.forEach((v, i) => side(v, p[(i+1)%p.length], lo, hi));
@@ -28,7 +28,7 @@ export function walkPlan({ data, canteen, hall, os, lobby, crossing, solids, gat
   for (const b of data.context) ring(b.poly, -8, 60);
   for (const q of data.benches) ring(q, -1, .5);
   for (const r of rooms) { for (const w of r.walls) side(...w); posts.push(...r.posts); floors.push(...r.floors); }
-  floors.push(...crossing.floors, ...knoll); walls.push(...crossing.walls);
+  floors.push(...crossing.floors, ...pool.floors); walls.push(...pool.walls); walls.push(...crossing.walls);
   for (const [c, a, b, t] of [[[-17.2, -19.7], 3.9, 2.9, .5], [[-59.8, -49.6], 2.9, 2.2, .3]]) ring(Array.from({ length: 20 }, (_, i) => { const k = i*Math.PI/10, u = a*Math.cos(k), v = b*Math.sin(k); return [c[0] + u*Math.cos(t) - v*Math.sin(t), c[1] + u*Math.sin(t) + v*Math.cos(t)]; }), -1, .6);
   for (const q of canteen.hills) floors.push({ poly: q.line, z: (x, y) => q.height([x, y]) + .05, hill: true });
   // flight of steps between I and H, as drawn in surroundings.js
@@ -61,7 +61,7 @@ export function walkPlan({ data, canteen, hall, os, lobby, crossing, solids, gat
   const crosses = (p, q) => cell(p.x, p.y).walls.some(([a, b, lo, hi]) => p.z + .45 <= hi && p.z + 1.75 >= lo && hit([p.x, p.y], [q.x, q.y], a, b) <= 1);
   function sight(a, b, z0, z1, low = 1.2) {      // free part (0..1) of the line from a to b, for the camera
     let t = 1; const l = len(b[0]-a[0], b[1]-a[1]), n = Math.ceil(l/3), seen = new Set(); for (let i = 0; i <= n; i++) { const g = cell(a[0] + (b[0]-a[0])*i/n, a[1] + (b[1]-a[1])*i/n); if (seen.has(g)) continue; seen.add(g); for (const [c, d, lo, hi] of g.walls) { if (hi - lo < low) continue; const k = hit(a, b, c, d), z = z0 + (z1-z0)*k; if (k < t && z > lo && z < hi) t = k; } } return t; }
-  const lifts = [...crossing.lifts, ...(hall.lifts || [])], seats = rooms.flatMap(r => r.seats.map(s => [...s, r]));
+  const lifts = [...crossing.lifts, ...(hall.lifts || [])], seats = rooms.flatMap(r => r.seats.map(s => [...s, r])).concat(pool.seats.map(s => [...s, null]));
   const join = r => { rooms.push(r); add(r); lifts.push(...(r.lifts || [])); seats.push(...r.seats.map(s => [...s, r])); };      // rooms that are built later, when one comes near
   return { rooms, join, step, floorAt, levels, sight, lifts, seats };
 }

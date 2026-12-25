@@ -4,6 +4,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildCampus, PBR } from './campus.js';
 import { makeWalk } from './walk.js';
+import { liveWater } from './fountain.js';
+import { eveningLights } from './lights.js';
 
 const $ = id => document.getElementById(id);
 const ZONE = { Ost: '东区', Mitte: '中区', Nord: '北区', Extern: '核心区以外的校园建筑', Wohnen: '学生公寓' };
@@ -30,6 +32,7 @@ async function start() {
         #include <colorspace_fragment>
       }` }));
   vault.renderOrder = -1; vault.frustumCulled = false; scene.add(vault);
+  const few = matchMedia('(pointer:coarse)').matches, water = liveWater(campus.pool.water, mats), evening = eveningLights({ scene, lamps: campus.lamps, mats, few }); scene.add(water.group); for (const r of campus.walk.rooms) if (r.object) evening.shine(r.object); let clock = 3;
   const cam = new THREE.PerspectiveCamera(38, 1, 5, 9000);
   const ctl = new OrbitControls(cam, renderer.domElement);
   Object.assign(ctl, { enableDamping: !calm, dampingFactor: 0.09, maxPolarAngle: 1.52, minDistance: 5, maxDistance: 1900 });
@@ -44,7 +47,7 @@ async function start() {
   function aimShadow(p) {      // the whole campus, or a sharp patch around the walking figure
     const k = p ? 62 : 0; Object.assign(sun.shadow.camera, p ? { left: -k, right: k, top: k, bottom: -k } : wideShadow); sun.shadow.normalBias = p ? .035 : .25; sun.shadow.bias = p ? -.00012 : -.0004; spotAt = p; const c = p ? new THREE.Vector3(p[0], 0, -p[1]) : mid; sun.target.position.copy(c); sun.position.copy(sunDir).multiplyScalar(1200).add(c); sun.shadow.camera.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; redraw();
   }
-  let picked = null, spotAt = null;
+  let picked = null, spotAt = null, daytime = 17;
   // Reflections come from a physical sky that follows the time of day.
   const pmrem = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene(), dome = new Sky(); let env = null;
   dome.scale.setScalar(1000); Object.assign(dome.material.uniforms.turbidity, { value: 9 }); dome.material.uniforms.rayleigh.value = 0.45;
@@ -57,7 +60,7 @@ async function start() {
 
   const base = { color: new THREE.Color(), ground: new THREE.Color(), power: 1 }, shiny = ['steel', 'polished', 'glass', 'lit']; let indoor = 0;
   let lamps = null, indoors = false;
-  function roomLight(k, warm, tone, power = 2.15) { if ((k > .5) !== indoors) { indoors = k > .5; lamps ||= pmrem.fromScene(new RoomEnvironment(), .04).texture; for (const m of shiny) mats[m].envMap = indoors ? lamps : env.texture; } if (k === indoor && k === 0) return; indoor = k; sky.color.copy(base.color); sky.groundColor.copy(base.ground); if (k) { sky.color.lerp(warm, k); sky.groundColor.lerp(tone, k); } sky.intensity = base.power*(1 - k) + power*k; mats.plaster.emissiveIntensity = .2 - .12*k; for (const m of shiny) mats[m].envMapIntensity = indoors ? (m === 'steel' ? .55 : .3) : base[m]*(1 - .62*k); }
+  function roomLight(k, warm, tone, power = 2.15) { if ((k > .5) !== indoors) { indoors = k > .5; lamps ||= pmrem.fromScene(new RoomEnvironment(), .04).texture; for (const m of shiny) mats[m].envMap = indoors ? lamps : env.texture; } if (k === indoor && k === 0) return; indoor = k; sky.color.copy(base.color); sky.groundColor.copy(base.ground); if (k) { sky.color.lerp(warm, k); sky.groundColor.lerp(tone, k); } sky.intensity = base.power*(1 - k) + power*k; mats.plaster.emissiveIntensity = .2 - .12*k; for (const m of shiny) mats[m].envMapIntensity = indoors ? (m === 'steel' ? .55 : .3) : base[m]*(1 - .62*k); evening.dim(k); evening.sync(); }
   let dirty = true, fly = null;
   const redraw = () => { dirty = true; };
   ctl.addEventListener('change', redraw);
@@ -72,14 +75,15 @@ async function start() {
     const day = THREE.MathUtils.smoothstep(alt, -0.1, 0.25), up = Math.max(alt, 0.07), k = Math.cos(up)/Math.hypot(e, n);
     sunDir.set(e*k, Math.sin(up), -n*k).normalize(); sun.position.copy(sunDir).multiplyScalar(1200).add(sun.target.position);
     sun.intensity = 3.4*THREE.MathUtils.smoothstep(alt, -0.02, 0.2); sun.color = mix('#ff9a55', '#fff3e0', THREE.MathUtils.smoothstep(alt, 0, 0.6));
-    sky.intensity = 1.5 + 0.1*day; sky.color = mix('#8496cc', '#eaf1fb', day); sky.groundColor = mix('#4a4658', '#8f8d84', day); base.color.copy(sky.color); base.ground.copy(sky.groundColor); base.power = sky.intensity;
+    sky.intensity = 1.1 + .5*day; sky.color = mix('#8496cc', '#eaf1fb', day); sky.groundColor = mix('#4a4658', '#8f8d84', day); base.color.copy(sky.color); base.ground.copy(sky.groundColor); base.power = sky.intensity;
     const U = vault.material.uniforms, dusk = alt > -0.12 && alt < 0.24 ? 1 - Math.abs(alt - 0.05)/0.19 : 0; U.day.value = day; U.top.value.copy(mix('#0d1530', '#3f78bd', day)); U.low.value.copy(mix('#2a3350', '#c9dbea', day)).lerp(new THREE.Color('#eba77c'), .6*Math.max(0, dusk));
     U.sunDir.value.copy(sunDir); U.sunCol.value.copy(sun.color).multiplyScalar(THREE.MathUtils.smoothstep(alt, -0.02, 0.1)); scene.background = U.low.value.clone(); scene.fog.color.copy(U.low.value);
     mats.lit.emissiveIntensity = 1.5*(1 - day);
     const m = Math.round(h*60); $('clock').value = `${String(Math.floor(m/60)).padStart(2, '0')}:${String(m%60).padStart(2, '0')}`;
-    updateSky(day); renderer.shadowMap.needsUpdate = true; redraw();
+    updateSky(day); evening.set(day, indoor); water.light(day, new THREE.Color('#ffffff').lerp(sun.color, .35)); daytime = h; $('daytime').textContent = `时间：${h < 5.5 || h > 21.4 ? '夜晚' : h > 19 || h < 7 ? '傍晚' : '白天'}`; renderer.shadowMap.needsUpdate = true; redraw();
   }
   $('hour').oninput = e => setHour(+e.target.value);
+  const TIMES = [['白天', 14], ['傍晚', 21], ['夜晚', 22.4]]; $('daytime').onclick = () => { const k = TIMES.find(t => t[1] > daytime + .01) || TIMES[0]; $('hour').value = k[1]; setHour(k[1]); $('daytime').blur(); };
 
   // --- camera moves
   function goto(pos, target) {
@@ -94,6 +98,7 @@ async function start() {
     '中央广场': [[-75, 38, 105], [-8, 8, -8]],
     '北区主轴': [[-16, 15, 42], [27, 8, -62]],
     '电梯': [[84, 11, 141], [47, 5.5, 117]],
+    '喷泉': [[56, 4.2, -56], [38, 3.2, -74]],
     '旗阵': [[-184, 4.5, 62], [-140, 3.6, 66]],
     '台阶': [[-84, 1.6, 127], [-79.5, 1.2, 100]],
     '隧道': [[-66.6, -2.3, 148.8], [-48, -2.7, 166.5]],
@@ -149,9 +154,9 @@ async function start() {
   const LOD = wide0 ? 330 : 200;
   const middle = r => r.shell.reduce((s, p) => [s[0] + p[0]/r.shell.length, s[1] + p[1]/r.shell.length], [0, 0]), halls = campus.walk.rooms.filter(r => r.object).map(r => { const c = middle(r); return [r, c, Math.max(...r.shell.map(p => Math.hypot(p[0]-c[0], p[1]-c[1])))]; });
   // rooms of the other buildings: built when one comes near, hidden again behind their walls
-  const ensure = r => { if (!r.built) { r.build(); watch(r.built.object); renderer.shadowMap.needsUpdate = true; } return r.built; }, later = campus.walk.later;
+  const ensure = r => { if (!r.built) { r.build(); watch(r.built.object); evening.shine(r.built.object); renderer.shadowMap.needsUpdate = true; } return r.built; }, later = campus.walk.later;
   const gap = (r, x, y) => { let b = 1e9; for (const p of r.parts) p.forEach((a, i) => { const q = p[(i+1)%p.length], u = q[0]-a[0], v = q[1]-a[1], t = Math.max(0, Math.min(1, ((x-a[0])*u + (y-a[1])*v)/(u*u + v*v || 1))); b = Math.min(b, Math.hypot(a[0]+u*t-x, a[1]+v*t-y)); }); return b; };
-  const lod = () => { const cx = cam.position.x, cy = -cam.position.z; for (const r of later) { const d = Math.max(0, Math.hypot(cx - r.mid[0], cy - r.mid[1]) - r.R), on = r.glass ? d < 150 && cam.position.y < 120 : walk.on && d < 26 && (gap(r, cx, cy) < 22 || r.built?.within(cx, cy, cam.position.y)); if (on) ensure(r); if (r.built && r.built.object.visible !== on || r.plug.visible === on) { if (r.built) r.built.object.visible = on; r.plug.visible = !on; renderer.shadowMap.needsUpdate = true; } }
+  const lod = () => { evening.place(cam.position); const cx = cam.position.x, cy = -cam.position.z; for (const r of later) { const d = Math.max(0, Math.hypot(cx - r.mid[0], cy - r.mid[1]) - r.R), on = r.glass ? d < 150 && cam.position.y < 120 : walk.on && d < 26 && (gap(r, cx, cy) < 22 || r.built?.within(cx, cy, cam.position.y)); if (on) ensure(r); if (r.built && r.built.object.visible !== on || r.plug.visible === on) { if (r.built) r.built.object.visible = on; r.plug.visible = !on; renderer.shadowMap.needsUpdate = true; } }
     for (const [r, c, R] of halls) r.object.visible = Math.hypot(cam.position.x - c[0], cam.position.z + c[1]) < R + 190; for (const [o, box] of near) { if (o.parent.visible === false) continue; o.visible = box.distanceToPoint(cam.position) < (o.isBatchedMesh ? 1500 : LOD); if (o.visible) o.userData.lod?.(cam.position); } };
 
   // --- PBR textures: loaded after the first picture is on screen
@@ -162,7 +167,7 @@ async function start() {
     load.loadAsync('textures/web/leaf_diff.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; Object.assign(mats.leaves, { map: t, alphaTest: 0.36, visible: true, needsUpdate: true }); renderer.shadowMap.needsUpdate = true; redraw(); });
     await Promise.all(PBR.map(async k => {
       const { size } = man.materials[k], [diff, orm, nor] = await Promise.all([get(k, 'diff', size, true), get(k, 'orm', size), get(k, 'nor', size)]), m = mats[k];
-      m.map = diff; m.roughnessMap = m.metalnessMap = orm; m.normalMap = nor; m.roughness = m.metalness = 1; m.color.setScalar(1/man.base); m.needsUpdate = true;
+      m.map = diff; m.roughnessMap = m.metalnessMap = orm; m.normalMap = nor; m.roughness = m.metalness = 1; m.color.setScalar(1/man.base); m.needsUpdate = true; evening.sync();
       for (const c of glow.values()) if (c === m) pick(picked);        // refresh the highlighted copy
       redraw();
     }));
@@ -178,7 +183,9 @@ async function start() {
   }
   addEventListener('resize', resize);
   const v = new THREE.Vector3(), seen = new THREE.Vector3(1e9, 0, 0); let skip = 0;
+  const spring = new THREE.Vector3(41, .5, -68);
   function frame(dt) {
+    if (!calm && cam.position.distanceTo(spring) < 75) { clock += dt; dirty = true; } water.step(clock, renderer.domElement.height/(2*Math.tan(cam.fov*Math.PI/360)));
     if (walk.on) { const lively = walk.update(dt); if (!lively && !dirty && ++skip % 4) return; dirty = false; if (cam.position.distanceTo(seen) > 1.5) { seen.copy(cam.position); lod(); } vault.position.copy(cam.position); renderer.render(scene, cam); return; }
     if (fly) { fly.t = Math.min(1, fly.t + dt/1.1); const s = fly.t*fly.t*(3 - 2*fly.t);
       cam.position.lerpVectors(fly.p0, fly.p1, s); ctl.target.lerpVectors(fly.t0, fly.t1, s); if (fly.t === 1) fly = null; dirty = true; }

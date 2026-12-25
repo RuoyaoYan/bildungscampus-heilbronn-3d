@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeStudent } from './student.js';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const PLACES = {       // [x, y, height, looking towards x, y]
-  '中央广场': [-22, -66, .1, -34, -42], '食堂门口': [-44.6, -48.6, .1, -41.5, -39.8], '食堂里': null, 'GRAVITY': null, 'OpenSpace 门口': null, 'OpenSpace': null, '校园桥': [14.5, -62.5, 8.3, 45, -92], '人行隧道': [-66.6, -148.8, -2, -48, -166.5],
+  '中央广场': [-22, -66, .1, -34, -42], '食堂门口': [-44.6, -48.6, .1, -41.5, -39.8], '食堂里': null, 'GRAVITY': null, 'OpenSpace 门口': null, 'OpenSpace': null, '喷泉': [50.6, 60.4, .1, 41, 69], '校园桥': [14.5, -62.5, 8.3, 45, -92], '人行隧道': [-66.6, -148.8, -2, -48, -166.5],
 };
 const PEOPLE = [       // others: colours, and a loop they walk
   [{ jacket: '#6d7f5c', trousers: '#3a4356', hat: '#2b211b', pack: '#26282b' }, [[-20, -52], [-31, -58], [-46, -52], [-52, -46.5], [-58, -56], [-40, -64]]],
