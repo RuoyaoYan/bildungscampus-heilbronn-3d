@@ -117,6 +117,7 @@ out = dict(attribution='© OpenStreetMap contributors, ODbL 1.0', origin=ORIGIN,
 
 def building(uid, t, outer, holes=()):
     if uid in CAMPUS:
+        if CAMPUS[uid]['key'] == 'A': out['buildings'].append(dict(id=uid, **CAMPUS[uid], poly=ring(outer), holes=[[[40.38, -191.55], [53.15, -193.32], [54.41, -184.25], [41.63, -182.49]]])); return      # courtyard after the floor plan by Kami Blusch, OSM draws it 1.2 m too far south-west
         out['buildings'].append(dict(id=uid, **CAMPUS[uid], poly=ring(outer), holes=[ring(h) for h in holes])); return
     if uid in MOUNDS:
         out['mounds'].append(dict(id=uid, poly=ring(outer), h=MOUNDS[uid])); return
