@@ -58,6 +58,7 @@ ROOMS = {
 for k, (f, b, e, c, t, l, _) in ROOMS.items(): q = framed(b, e); SHOTS[k] = (q(*c), q(*t), l, 0, 0)
 # Positions, headings (rad), focal lengths, lens shifts and formats of photographs by Roland Halbe, solved from the facades. For comparison.
 SHIFT = {
+    'forum': (88.50, -158.80, 2.30, -2.4330, 29.84, 0.0, 0.0959, 0.675),      # the user's photograph of Forum and D-Bau
     'halbe_ne': (1.50, -15.43, 1.65, -2.0970, 27.72, 0.0005, 0.2208, 0.7503),
     'halbe_sw': (-56.30, -63.47, 1.56, 0.3697, 25.47, 0.0834, 0.1941, 0.7503),
     'halbe_e': (-5.24, -44.68, 1.59, -1.1815, 24.73, -0.0847, 0.1253, 0.7503),

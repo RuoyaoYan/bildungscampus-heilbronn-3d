@@ -10,6 +10,7 @@ import { doorLeaves, walkPlan } from './nav.js';
 import { surroundings } from './surroundings.js';
 import { shopYard } from './shops.js';
 import { weipertYard } from './weipert.js';
+import { CEDARS, GREEN, cedarBase, green as campusGreen } from './ost.js';
 import { JETS, basin } from './fountain.js';
 import { bridge, resample, street } from './street.js';
 import { HOUSES, courtRoof, gateOf, planFrame } from './rooms.js';
@@ -22,7 +23,7 @@ const ribbon = {
 };
 // Colours, materials and window layouts follow photographs of the buildings; sizes in metres.
 const STYLES = {        // mat = PBR material, wall = its tint
-  ost:      { mat: 'brick', wall: '#9f998f', band: 1.55, open: ribbon.plain },
+  ost:      { mat: 'brick', wall: '#8a7b73', band: 1.55, open: ribbon.plain },
   aula:     { mat: 'brick', wall: '#79706b', band: 1.5, open: ribbon.hall },
   aim:      { mat: 'brick', wall: '#655e5a' },
   tower10:  { mat: 'brick', wall: '#dbd9d3' },
@@ -458,10 +459,10 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
 
   // ground, streets, tracks
   const gk = new Kit(), rk = new Kit(), slab = [[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]];
-  gk.get('concrete').walls(slab, -5, 0, col('#8c4a36')); const canteen = plan(data.mounds), within = p => canteen.holes.filter(h => h.every(q => inPoly(...q, p))).map(h => h.slice().reverse()); gk.get('concrete').cap(slab, within(slab), 0, col('#a29f98'));
+  gk.get('concrete').walls(slab, -5, 0, col('#8c4a36')); const canteen = plan(data.mounds), within = p => [...canteen.holes, GREEN].filter(h => h.every(q => inPoly(...q, p))).map(h => h.slice().reverse()); gk.get('concrete').cap(slab, within(slab), 0, col('#a29f98'));
   let step = 0; const lift = () => (step = (step + 1) % 13)*0.0008;      // overlapping pieces never share a plane
   const wk = new Kit(), pool = basin(wk); root.add(wk.group(mats, 'Brunnen'));
-  for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat), m = centroid(a.poly); if ((a.kind === 'water' || a.kind === 'grass') && Math.hypot(m[0] - 42, m[1] - 78) < 16) continue;      // the basin and its mound come from fountain.js
+  for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat), m = centroid(a.poly); if ((a.kind === 'water' || a.kind === 'grass') && Math.hypot(m[0] - 42, m[1] - 78) < 16 || a.kind === 'grass' && Math.hypot(m[0] - 97.6, m[1] + 188.7) < 3) continue;      // the basin and its mound come from fountain.js
     g.walls(a.poly, 0, y, col(c)); g.cap(a.poly, within(a.poly), y, col(c)); }
   // the delivery road ends at the bollards; paths across the paved squares are not visible there, so only those across lawns are drawn
   const lawns = data.areas.filter(a => ['grass', 'scrub'].includes(a.kind)).map(a => a.poly), squares = data.areas.filter(a => a.kind === 'campus').map(a => a.poly), shown = q => !(q[0] > -100 && q[0] < -38 && q[1] > -22 && q[1] < 45) && lawns.some(g => inPoly(...q, g)) || !squares.some(g => inPoly(...q, g)), runs = l => { const out = []; let r = []; for (const q of resample(l, 1)) if (shown(q)) r.push(q); else { if (r.length > 8) out.push(r); r = []; } if (r.length > 8) out.push(r); return out; };
@@ -517,7 +518,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   for (const b of data.buildings) {
     let st = STYLES[b.style]; const house = HOUSES[b.key], gate = house?.gate ? gateOf(b, house) : null, m = new Kit({ cuts: gate }), r = rng([...b.key].reduce((s, c) => s*31 + c.charCodeAt(0), 0)*991);
     let anchor = centroid(b.poly);
-    if (house?.shell) house.shell(m, b);
+    if (house?.shell) house.shell(m, b, { elevation, rooftop, st, r });
     else if (b.key === 'M' || b.key === 'N') {
       // Three-storey base with an atrium and three more storeys at the southern end of M and the northern end of N.
       const v = headed(m, b, st, r), z0 = v.low;
@@ -548,7 +549,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   const crossing = bridge(bk, data);
   const link = [[77,109],[59,116],[58,113],[76,106]];
   br.glass.prism(link, [], 6, 9, col('#86a9b0'), col('#c9c4ba')); br.wall.prism(link, [], 5.7, 6, deck);
-  root.add(bk.group(mats, 'Campusbrücke')); const yard = {}; { const yk = new Kit(); Object.assign(yard, shopYard(yk, data)); { const w = weipertYard(yk, data); for (const k in w) yard[k].push(...w[k]); } pool.floors.push(...yard.floors); pool.walls.push(...yard.walls); for (const [x, y, z] of yard.lamp) lamps.push({ x, y, z, ground: .2, halo: true, colour: '#ffe9c9', power: 16, r: 8 }); root.add(yk.group(mats, 'Straße Läden')); } const vk = new Kit(); street(vk, data); root.add(vk.group(mats, 'Straße'));
+  root.add(bk.group(mats, 'Campusbrücke')); const yard = {}; { const yk = new Kit(); Object.assign(yard, shopYard(yk, data)); for (const w of [weipertYard(yk, data), campusGreen(yk)]) { for (const k in w) yard[k].push(...w[k]); } pool.floors.push(...yard.floors); pool.walls.push(...yard.walls); for (const [x, y, z] of yard.lamp) lamps.push({ x, y, z, ground: .2, halo: true, colour: '#ffe9c9', power: 16, r: 8 }); root.add(yk.group(mats, 'Straße Läden')); } const vk = new Kit(); street(vk, data); root.add(vk.group(mats, 'Straße'));
 
   const fk = new Kit(), M = data.buildings.find(b => b.key === 'M'), L = data.buildings.find(b => b.key === 'L');
   const pickEdge = (b, f) => edges(b.poly).filter(e => e.len > 15).sort((p, q) => f(q.n) - f(p.n))[0];
@@ -564,12 +565,12 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   for (const q of data.trees) { const p = q[0] === -19.59 && q[1] === -21.46 ? [-17.3, -19.5] : q; if (noPine(p)) trees(p, 1.05 + rnd()*0.5, true); }
   const steps = [[-94,-122],[-72,-128],[-62,-98],[-90,-94]], flags = [[-146,-60],[-128,-60],[-124,-82],[-138,-84]], ring = [-187, -59], keep = [[44,-119],[53,-119],[53,-109],[44,-109]], lane = data.bridges.flatMap(b => resample(b.line, 2));
   for (const [cx, cy, w] of [...(data.canopy || []), ...yard.trees]) { const p = cx === -21.2 && cy === -57.3 ? [-19.53, -55.71] : [cx, cy], [x, y] = p;      // one trunk is placed after a photograph
-     if (!noPine(p) || inPoly(x, y, steps) || inPoly(x, y, flags) || inPoly(x, y, keep) || Math.hypot(x-65, y+80) < 11 || Math.hypot(x+57.6, y+10) < 5.5) continue; const under = Math.min(...lane.map(q => Math.hypot(q[0]-x, q[1]-y))) < 6, isle = Math.hypot(x - ring[0], y - ring[1]) < 24;
+     if (!noPine(p) || inPoly(x, y, GREEN) || CEDARS.some(q => Math.hypot(q[0]-x, q[1]-y) < 3) || inPoly(x, y, steps) || inPoly(x, y, flags) || inPoly(x, y, keep) || Math.hypot(x-65, y+80) < 11 || Math.hypot(x+57.6, y+10) < 5.5) continue; const under = Math.min(...lane.map(q => Math.hypot(q[0]-x, q[1]-y))) < 6, isle = Math.hypot(x - ring[0], y - ring[1]) < 24;
     if (isle || under) tk.put('shrub', [Math.floor(rnd()*3)], spot(x, y, ground(x, y) + .05, [Math.cos(x), Math.sin(x)], 1 + rnd()*.6), { near: 45, far: 1500 }); else trees(p, Math.min(2.5, w/1.75)*(.9 + rnd()*.2)); }
   for (const [x, y] of [[-140.5,-49.5],[-139.2,-55.4],[-134.6,-52.2],[-135.6,-57.2],[-131.4,-59.2]]) trees([x, y], 1.2 + rnd()*.25);      // young trees between the letters and building I
   for (const [a, b] of [[15.5, -14.5], [15.5, 18.5], [0, -14], [0, 18], [-13, 17.5]]) trees(toXY(a, b), 0.62 + rnd()*0.12);      // evergreens at both ends of the piers
   for (let i = 0; i < 6; i++) { const u = 8 + i*6.6; trees([COURT.a[0] + COURT.u[0]*u + COURT.n[0]*13.4, COURT.a[1] + COURT.u[1]*u + COURT.n[1]*13.4], 1.35 + rnd()*.3); }      // row along the north side of L
-  for (const [x, y, h] of PINES) pines(x, y, h);
+  for (const [x, y, h] of PINES) pines(x, y, h); for (const c of CEDARS) tk.put('pinetree', [1], spot(c[0], c[1], cedarBase(c), [Math.cos(c[0]), Math.sin(c[0])], c[2]/14), { near: 70, far: 6000 });
   const photo = [[-95,225],[312,37],[171,-305],[-236,-117]];
   for (const a of data.areas) if (a.kind === 'scrub') {
     const xs = a.poly.map(q => q[0]), ys = a.poly.map(q => q[1]), w = Math.max(...xs)-Math.min(...xs), h = Math.max(...ys)-Math.min(...ys);

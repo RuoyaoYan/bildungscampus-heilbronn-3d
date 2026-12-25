@@ -29,7 +29,12 @@ const G = [[1.8, 4.75], [5.95, 8.45], [9.05, 11.6], [12.95, 15.15]], aim = (f, .
 const L = [[10.74, 13.1], [14.61, 17.02], [18.58, 20.94], [22.56, 24.92], [26.53, 28.89], null, [33.3, 36.25], [37.38, 40.28]];      // scale checked on five photographs
 // the tower shows one pattern on all four sides: five storeys start at the corner, three in the middle are pushed along; one storey has no windows
 const tower = l => L.flatMap((y, i) => y ? [[...(i > 1 && i < 5 ? [.2*l, .965*l] : [.045*l, .645*l]), ...y]] : []);
+// C after a photograph from the south-west; north and east are guesses
 export const FACADES = {
+  C: { top: 13.4, faces: [
+    [[0, 32.8, 9.35, 12.2], [0, 2.6, 5.3, 7.8], [12.7, 32.8, 5.3, 7.8], [0, 12.4, 0, 3.5, 'c'], [12.9, 26, 0, 3.5, 'c']],
+    [[1.5, 29.5, 9.35, 12.2], [1.5, 20, 5.3, 7.8], [3, 20, .9, 3.4]], [[1, 32, 9.35, 12.2], [4, 32, 5.3, 7.8], [1, 27, .9, 3.4]],
+    [[1, 20, 9.35, 12.2], [27.6, 30.9, 9.35, 12.2], [14.8, 30.9, 5.3, 7.8], [1, 20, 0, 3.5, 'c'], [21.6, 30.9, 0, 3.5, 'c']] ] },
   V: { top: 24.1, faces: [
     [...upper(rep(2.06, 2.2, 3.93, 5).map(([a, b]) => [a, Math.min(b, 20.3)])), [9.35, 17.65, 0, 8.28, 'p']],
     [...upper(rep(1.9, 2.2, 3.93, 6)), ...row(rep(1.4, 1.9, 3.5, 7), .1, 3.4, 'n'), ...row(rep(1.4, 1.9, 3.5, 7), 4.7, 6.95, 'n')],      // guess

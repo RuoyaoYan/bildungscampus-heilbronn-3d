@@ -14,10 +14,10 @@ X0, X1, Y0, Y1 = -480, 400, -275, 670   # edge of the model base
 # Facts per building. levels = storeys above ground, h = storey height in m.
 # Storeys: OSM, except L (ten, as stated by the architects Auer Weber). gfa/year/spaces: DHBW site plan, Dec 2018.
 CAMPUS = {
- 'r2593757':  dict(key='A', name='Forum', no='1', use='论坛楼', levels=2, h=4.4, style='ost', year=2011, gfa=3357, zone='Ost'),
- 'w130362423':dict(key='D', name='D-Bau', no='2', use='教学楼（2018 年平面图标注 TUM / GGS）', levels=5, h=3.8, style='ost', year=2011, gfa=5163, zone='Ost'),
+ 'r2593757':  dict(key='A', name='Forum', no='1', use='论坛楼，一层是餐厅 Campus Garden', levels=2, h=5.05, style='ost', year=2011, gfa=3357, zone='Ost'),
+ 'w130362423':dict(key='D', name='D-Bau', no='2', use='教学楼（TUM / GGS）', levels=5, h=4.36, style='ost', year=2011, gfa=5163, zone='Ost'),
  'w130362357':dict(key='B', name='DHBW', no='4', use='巴符州双元制大学', levels=4, h=3.8, style='ost', year=2011, gfa=5963, zone='Ost'),
- 'w130362412':dict(key='C', name='DHBW', no='5', use='巴符州双元制大学', levels=3, h=3.8, style='ost', year=2011, gfa=3324, zone='Ost'),
+ 'w130362412':dict(key='C', name='DHBW', no='5', use='巴符州双元制大学', levels=3, h=4.2, style='ost', year=2011, gfa=3324, zone='Ost'),
  'w192491951':dict(key='G', name='Parkhaus Ost', no='Dammstraße 1', use='停车楼，332 个车位', levels=3, h=3.0, style='parking', year=2011, gfa=8018, zone='Ost'),
  'w317145745':dict(key='H', name='Aula', no='6', use='礼堂与活动中心', levels=3, h=5.0, style='aula', year=2015, gfa=4700, zone='Mitte'),
  'w317145744':dict(key='I', name='aim', no='7', use='创新教育与管理学院 aim', levels=4, h=3.9, style='aim', year=2015, gfa=6770, zone='Mitte'),
@@ -157,6 +157,14 @@ for w in raw['ways']:
         soft = hw in ('footway', 'path', 'pedestrian', 'steps', 'cycleway', 'living_street')
         out['roads'] += [dict(kind='path' if soft else 'road', w=WIDTH[hw], line=l) for l in clip_line(p)]
 
+# ground floors of the Forum and D-Bau stand back below the brick storeys: distance per edge of the outline, read off photographs
+def base(b, back):
+    p, n = b['poly'], 4
+    def line(i):
+        (x0, y0), (x1, y1) = p[i], p[(i+1) % n]; l = math.dist(p[i], p[(i+1) % n]); u = ((x1-x0)/l, (y1-y0)/l); return (x0-u[1]*back[i], y0+u[0]*back[i]), u
+    def meet(i):
+        (a, u), (c, v) = line(i-1), line(i); d = u[0]*v[1]-u[1]*v[0]; t = ((c[0]-a[0])*v[1]-(c[1]-a[1])*v[0])/d; return [round(a[0]+u[0]*t, 2), round(a[1]+u[1]*t, 2)]
+    return [meet(i) for i in range(n)]
 out['buildings'].append(weipert(next(b for b in out['buildings'] if b['key'] == 'E38')))
 assert len(ilive) == len(ILIVE_PARTS)
 out['buildings'].append(dict(**ILIVE, poly=ilive[0], parts=ilive, holes=[]))
@@ -175,6 +183,10 @@ for r in raw['rels']:
 canopy = ROOT/'data/planting.json'                       # crowns traced from an aerial photo
 if canopy.exists(): out['canopy'] = json.loads(canopy.read_text())['canopy']
 out['trees'] += [q for n in raw['nodes'] if n['t'].get('natural') == 'tree' for q in [loc(n['p'])] if inside(q)]
+
+for b in out['buildings']:
+    if b['key'] in 'AD':      # the outline is the outer face of the brick, the shell is drawn 32 cm in front of `poly`
+        b['poly'] = base(b, [.32]*4); b['base'] = base(b, [0, .5, .5, 0] if b['key'] == 'A' else [2.3, 0, 0, .9])
 
 # Large areas first, so that small ones are drawn on top of them.
 out['areas'].sort(key=lambda a: -area(a['poly']))

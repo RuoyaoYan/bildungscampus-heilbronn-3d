@@ -31,7 +31,7 @@ python3 -m http.server 8000
 - 骑电动滑板车：按 F 或点顶部的「骑滑板车」，再按一次下车走路。W 加速，S 刹车和后退，A D 转弯，Shift 从 15 km/h 提到 20 km/h（德国的法定上限）。进楼时自动下车，车停在门口；下车后走开再按 F，车会到身边。车的造型是通用款，模型在 `src/scooter.js`。
 - 每栋楼都能从大门走进去，门会自动打开，楼梯和电梯能到每一层；在电梯前点楼层按钮，或按数字键。左上角的「进入其他楼」可以直接跳到某栋楼里。
 - 没有找到室内资料的楼，屏幕左下角会标「示意」：层数、窗户和大门跟外立面一致，房间布局和家具是示意，不代表真实情况。
-- 顶部的「时间」按钮在白天、傍晚、夜晚之间切换；不在步行模式时用底部的时间滑块。喷泉在 `src/fountain.js`，灯光在 `src/lights.js`，室内阴影在 `src/main.js`（顶灯投影）和 `src/occlusion.js`（墙角、家具脚下的遮蔽，手机上不开）。shop.box、care.box 和 ALDI 在 `src/shops.js`，REWE 和它所在的 Weipertzentrum 在 `src/weipert.js`。
+- 顶部的「时间」按钮在白天、傍晚、夜晚之间切换；不在步行模式时用底部的时间滑块。喷泉在 `src/fountain.js`，灯光在 `src/lights.js`，室内阴影在 `src/main.js`（顶灯投影）和 `src/occlusion.js`（墙角、家具脚下的遮蔽，手机上不开）。shop.box、care.box 和 ALDI 在 `src/shops.js`，REWE 和它所在的 Weipertzentrum 在 `src/weipert.js`，Forum、D-Bau 和两楼之间的 Campus Green 在 `src/ost.js`。
 - 可行走的地面、墙和电梯在 `src/nav.js`，操控和镜头在 `src/walk.js`，人物由 `tools/make_student.py` 生成。食堂和 OpenSpace 大厅在 `src/interior.js`，图书馆在 `src/library.js`，其他楼在 `src/rooms.js`，画墙、窗、楼梯、电梯和家具的工具在 `src/inner.js`。
 
 | 图书馆二楼 | 图书馆中庭 |
@@ -47,6 +47,8 @@ python3 -m http.server 8000
 | REWE，Etzelstraße 38 | REWE 店内 |
 |---|---|
 | ![](render/rewe.jpg) | ![](render/rewe_in.jpg) |
+
+![Forum、D-Bau 和 Campus Green，机位同用户实拍](render/forum.jpg)
 
 | 图书馆和喷泉 | 夜景 |
 |---|---|
@@ -72,11 +74,11 @@ python3 -m http.server 8000
 | S、T（HHN） | 照片：四层白色框架中庭、玻璃教室、木墙板、玻璃屋顶、中庭里的楼梯、约 200 座的讲堂；中庭的数量、位置和大小量自总平面图 | 照片没有注明是哪一栋，两栋用了同一种做法；讲堂放在 T 栋北端是推测；房间划分 |
 | L（TUM） | 照片：相对的电梯和白色墙板、橡木拼花地、顶层会议室的环形灯、白色教室 | 楼层平面、二层挑空的范围、会议室在哪一层 |
 | 礼堂 Aula（H） | 主办方手册里带尺寸的平面图：门斗、门厅、大厅、舞台、可升降台阶、会议层的每个房间；照片：木墙木顶、灰色座椅、蓝色幕布、两侧屏幕 | 层高、门厅上方的夹层、座位数（手册为最多 514 座） |
-| 论坛楼 Forum（A） | 同一手册里带尺寸的平面图：大厅、舞台、门厅、入口 | 平面图没有标方向，按门朝东侧绿地放置；二楼和北半部 |
+| 论坛楼 Forum（A）和 Campus Garden | 用户实拍（反算出相机位置，量出楼高 10.1 m、砖盒底边 4.25 m、窗带、FORUM 字、灯杆的位置）；官网带尺寸的平面图：大厅、舞台、门厅、朝东的入口；大厅、舞台和餐厅的照片（圆盘灯、深蓝幕布、绿色弧形卡座、胡桃木墙、拱形绿架吧台） | 二楼房间；餐厅在一层里的确切范围和桌椅；南侧上层窗；餐厅名用普通字体，没有画标志 |
 
 ### 示意的室内
 
-I（aim）、V、B、C、D、hip 高楼、Edisonstraße 3、Etzelstraße 38 的其余部分、学生公寓、OpenSpace 楼的 TUM / 42 部分、GRAVITY 楼上各层（中庭、楼梯和层数依据 Baumeister 的报道）、两座停车楼 G 和 K（车位和坡道按常见尺寸）。有这些楼的室内照片或平面图时，可以在 `src/rooms.js` 里换成真实布局。
+I（aim）、V、B、C、D（外观依据用户实拍：高 21.8 m、底层玻璃后退、西北角讲堂斜底；西、南两面是推测）、hip 高楼、Edisonstraße 3、Etzelstraße 38 的其余部分、学生公寓、OpenSpace 楼的 TUM / 42 部分、GRAVITY 楼上各层（中庭、楼梯和层数依据 Baumeister 的报道）、两座停车楼 G 和 K（车位和坡道按常见尺寸）。有这些楼的室内照片或平面图时，可以在 `src/rooms.js` 里换成真实布局。
 
 | 食堂地下大厅 | OpenSpace |
 |---|---|
@@ -250,6 +252,7 @@ npm run export    # campus.json → .glb
 - [Dieter Schwarz Stiftung：GRAVITY 启用](https://www.dieter-schwarz-stiftung.de/aktuelles/campus-founders-gravity-eroeffnet-in-heilbronn-eine-neue-adresse-fuer-entrepreneurship-und-co-innovation-in-europa.html)
 - [wissensstadt.hn：Hofkammer 地块新高楼计划](https://www.wissensstadt.hn/backstage/heilbronn-plant-in-die-hoehe-neues-hochhaus-fuer-den-bildungscampus/)
 - Auer Weber 各楼项目页：[13 号 M 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-cooperative-state-university-bw.html)、[12 号 N 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-hochschule-hn-gebaeude-n.html)、[9 号 L 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-instituts-und-buerohochhaus.html)（立面尺寸量自这些照片，照片本身不收录）
+- Campus Green、Forum、D-Bau：[Kronimus](https://www.kronimus.de/referenzen/bildungscampus/)、[Bildungscampus：FORUM](https://bildungscampus.hn/events/veranstalter/forum)、[Campus Garden](https://campusgarden.hn/)
 - 图书馆：[Auer Weber](https://www.auer-weber.de/en/projects/details/bildungscampus-liv-library.html)、[HHN：各层设施](https://www.hs-heilbronn.de/en/bildungscampus-b9c3b3bdc893ea28)、[bibliotheksbau.blogspot.com](https://bibliotheksbau.blogspot.com/)
 - M、N 楼室内：[Auer Weber 新闻稿（PDF，2017）](https://www.auer-weber.de/fileadmin/media/AW/Aktuelles/2016/170117_HCH_BA1/AuerWeber_PM_Bildungscampus_Heilbronn.pdf)；S、T 楼：[Auer Weber](https://www.auer-weber.de/en/projects/details/bildungscampus-heilbronn-university-buildings-s-and-t.html)
 - 礼堂和论坛楼：[活动场地手册（PDF）](https://bildungscampus.hn/fileadmin/user_upload/SCS_O-INFO_Broschuere_Veranstaltungen_EN.pdf)
