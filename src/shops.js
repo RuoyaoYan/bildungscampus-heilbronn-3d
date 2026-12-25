@@ -5,9 +5,9 @@ import { triangulate } from './campus.js';
 import { Inner, S3, tone } from './inner.js';
 import { SIGNS } from './signs.js';
 const H = Math.hypot, TAU = Math.PI*2, rect = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]], DARK = hex('#26282b'), WHITE = hex('#f1f0ec'), seeded = s => () => (s = (s*16807) % 2147483647)/2147483647;
-const CAR = ['#c9ccce', '#2b2e33', '#7d8388', '#8f1d1f', '#22355c', '#e8e8e6', '#4c5257', '#5c6b52'], Z0 = .2;      // Z0: floor of the two boxes, level with their platform
+export const CAR = ['#c9ccce', '#2b2e33', '#7d8388', '#8f1d1f', '#22355c', '#e8e8e6', '#4c5257', '#5c6b52'], Z0 = .2;      // Z0: floor of the two boxes, level with their platform
 export const frame = (poly, i) => { const a = poly[i], q = poly[(i+1)%poly.length], l = H(q[0]-a[0], q[1]-a[1]), u = [(q[0]-a[0])/l, (q[1]-a[1])/l]; return { a, u, n: [u[1], -u[0]], len: l }; };      // edge frame: x along the wall seen from outside, z outwards
-function sign(m, name, x, y, size, z, c, deep = .05) {      // solid letters; m = Mesher seen through an edge frame
+export function sign(m, name, x, y, size, z, c, deep = .05) {      // solid letters; m = Mesher seen through an edge frame
   for (const rings of SIGNS[name].f) { const all = rings.flat(), P = ([a, b], t) => [x + a*size, y + b*size, t]; for (const f of triangulate(rings[0], rings.slice(1))) m.quad(...f.map(i => P(all[i], z + deep)), P(all[f[2]], z + deep), [0, 0, 1], c);
     for (const r of rings) r.forEach((p, i) => { const q = r[(i+1)%r.length]; m.quad(P(p, z), P(q, z), P(q, z + deep), P(p, z + deep), [q[1]-p[1], p[0]-q[0], 0], tone(c, .7)); }); }
 }
@@ -38,7 +38,7 @@ function boxRoom(kit, b, planFrame, look) {      // floor, walls, ceiling
 }
 const stock = ['#b5382c', '#e0a526', '#2f6d4f', '#274b7a', '#e9e4d6', '#7b3f8a', '#d96a2b', '#8c9aa3', '#5a3a26', '#c7d06a', '#3a3d42', '#d9718a'];
 // a run of grocery shelves, one module 1.25 m; cool = glazed refrigerator
-function rack(I, s, d, z, a, k, { cool = false, high = 2.05, head = '#17233f', back = true, deep = .5 } = {}) {
+export function rack(I, s, d, z, a, k, { cool = false, high = 2.05, head = '#17233f', back = true, deep = .5 } = {}) {
   const f = I.dir(a), e = { a: I.q(s, d), u: [f[1], -f[0]], n: f }, P = local(I.kit.get('paint'), e), r = seeded(k*37 + 11), w = 1.245, c = cool ? hex('#e6e9ea') : hex('#2a2d31');      // n = the side one stands on
   if (back) block(P, -w/2, w/2, 0 + z, z + high, 0, .03, 0, cool ? hex('#dfe5e6') : c); block(P, -w/2, w/2, z, z + .12, 0, deep, .004, c); if (head) block(P, -w/2, w/2, z + high - .02, z + high + .2, .02, deep*.8, .004, hex(cool ? '#d9dcdd' : head)); const n = cool ? 5 : 5, dy = (high - .2)/n;
   for (let i = 0; i < n; i++) { const y = z + .12 + i*dy; if (i) block(P, -w/2, w/2, y - .025, y, .02, deep*(i > 2 ? .85 : 1), 0, cool ? WHITE : c); block(P, -w/2, w/2, y - .03, y + .012, deep*(i > 2 ? .85 : 1), deep*(i > 2 ? .85 : 1) + .008, 0, hex('#eceae4')); let x = -w/2 + .015; while (x < w/2 - .06) { const v = Math.min(.2 + r()*.3, w/2 - .012 - x), q = hex(stock[Math.floor(r()*stock.length)]).lerp(hex('#d9d4c8'), .22), t = dy*(.42 + .4*r()), tin = t < dy*.6 && r() < .5, m = Math.max(1, Math.round(v/(tin ? .08 : .1 + .09*r()))), front = deep*(i > 2 ? .85 : 1) - .035, label = hex(r() < .6 ? '#f3efe4' : stock[Math.floor(r()*stock.length)]), l0 = .18 + .3*r(), l1 = l0 + .2 + .25*r(), left = r() < .12 ? 1 : 0; for (let j = left; j < m; j++) { const x0 = x + v*j/m + .004, x1 = x + v*(j+1)/m - .004, g = tin ? .012 : .004; block(P, x0 + g, x1 - g, y, y + t, .1, front, tin ? .012 : 0, q, 'ub'); P.quad([x0 + g + .004, y + t*l0, front + .001], [x1 - g - .004, y + t*l0, front + .001], [x1 - g - .004, y + t*Math.min(.92, l1), front + .001], [x0 + g + .004, y + t*Math.min(.92, l1), front + .001], [0, 0, 1], label); } x += v + .008; } }

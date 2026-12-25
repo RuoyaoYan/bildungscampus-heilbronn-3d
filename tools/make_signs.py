@@ -28,5 +28,5 @@ def word(parts):
             outer = [r for r in rings if area(r) < 0]; holes = [r for r in rings if area(r) > 0]
             out += [[o[::-1]]+[h[::-1] for h in holes if inside(h[0], o)] for o in outer]; x += g.width/em
     return dict(w=round(x, 3), f=out)
-W = {'shop.box': word([('shop.', 'DejaVuSerif.ttf'), ('box', 'DejaVuSerif-Bold.ttf')]), 'care.box': word([('care.', 'DejaVuSerif.ttf'), ('box', 'DejaVuSerif-Bold.ttf')]), 'ALDI': word([('ALDI', 'DejaVuSans-Bold.ttf')]), 'SÜD': word([('SÜD', 'DejaVuSans-Bold.ttf')])}
+W = {'shop.box': word([('shop.', 'DejaVuSerif.ttf'), ('box', 'DejaVuSerif-Bold.ttf')]), 'care.box': word([('care.', 'DejaVuSerif.ttf'), ('box', 'DejaVuSerif-Bold.ttf')]), 'ALDI': word([('ALDI', 'DejaVuSans-Bold.ttf')]), 'SÜD': word([('SÜD', 'DejaVuSans-Bold.ttf')]), **{t: word([(t, 'DejaVuSans-Bold.ttf')]) for t in ('REWE', 'dm', 'TAKKO', 'STAPLES', 'Sparkasse', 'Obst & Gemüse', 'Frischetheke', 'Bäckerei', 'Getränke', 'Post · Tabak', 'Sushi')}}
 pathlib.Path(__file__).resolve().parent.parent.joinpath('src/signs.js').write_text('// written by tools/make_signs.py: width and faces [outline, holes…] in units of the letter size\nexport const SIGNS = '+json.dumps(W, ensure_ascii=False, separators=(',', ':'))+';\n')

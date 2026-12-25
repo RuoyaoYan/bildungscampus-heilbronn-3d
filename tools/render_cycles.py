@@ -36,6 +36,7 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'liv':      ((52.5, 61.5, 1.65), (24.5, 86, 9.4), 20, 0, 14),
     'boxes':    ((54.8, 57.6, 1.7), (64.0, 43.2, 1.9), 24, 0, 0),
     'aldi':     ((38, 226, 1.75), (58, 178, 4.0), 24, 0, 0),
+    'rewe':     ((-28.6, 573.6, 1.7), (-3.2, 584.3, 3.9), 22, 0, 0),
     'liv_night': ((52.5, 60.5, 1.65), (30.5, 80.5, 5.6), 20, 0, 14),
     'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
@@ -46,6 +47,7 @@ def framed(key, edge):
 ROOMS = {
     'liv_hall':   ('interior-library', 'R', 2, (19.4, 5.2, 1.62), (16.6, 17.0, 1.75), 20, [(3, 31, 4, 30, 3.3, 4, 4, 70)]),
     'aldi_in':    ('rooms/AL', 'AL', 3, (17.6, 12.3, 1.6), (-8, 13.4, 1.3), 20, [(-20, 32, 7, 23, 3.0, 8, 4, 60)]),
+    'rewe_in':    ('rooms/RW', 'RW', 0, (6.3, 7.6, 1.62), (9.6, 20, 1.35), 19, [(2, 36, 2, 25, 3.05, 7, 5, 55)]),
     'liv_hill':   ('interior-library', 'R', 2, (27.9, 13.2, 5.35), (11.0, 11.4, 6.6), 17, [(3, 31, 4, 30, z, 4, 4, 55) for z in (7.2, 11.1, 15.0, 18.9, 22.8)]),
     'liv_atrium': ('interior-library', 'R', 2, (27.9, 7.4, 17.2), (11.2, 9.8, 12.4), 17, [(3, 31, 4, 30, z, 4, 4, 55) for z in (7.2, 11.1, 15.0, 18.9, 22.8)]),
     'liv_top':    ('interior-library', 'R', 2, (22.8, 21.8, 21.0), (15.4, 6, 20.8), 18, [(3, 31, 4, 30, 22.8, 4, 4, 70)]),
@@ -65,9 +67,9 @@ SHIFT = {
 for k, v in SHIFT.items(): SHOTS[k] = (v[:3], (v[0]+20*math.sin(v[3]), v[1]+20*math.cos(v[3]), v[2]), v[4], 0, 24 if v[2] < 3 else 0)
 ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
 NIGHT = {'liv_night'}; EVENING = any(s in NIGHT for s in sys.argv)      # blue hour; render these in a run of their own
-EXPOSURE = {'liv_hall': .75, 'aldi_in': 1.0, 'boxes': .3, 'liv_night': 1.75, 'liv': .25, 'liv_hill': -.05, 'liv_atrium': 0, 'liv_top': .1, 'dhbw': .8, 'hhn': .7, 'aula': .9, 'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
+EXPOSURE = {'liv_hall': .75, 'aldi_in': 1.0, 'rewe_in': 1.0, 'boxes': .3, 'liv_night': 1.75, 'liv': .25, 'liv_hill': -.05, 'liv_atrium': 0, 'liv_top': .1, 'dhbw': .8, 'hhn': .7, 'aula': .9, 'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
 SPRING = {'entrance', *SHIFT}      # taken in April: thin young leaves
-MORNING = {'liv_hall': (128, 38), 'boxes': (292, 34), 'aldi_in': (200, 40), 'liv': (128, 38), 'liv_hill': (112, 42), 'liv_atrium': (112, 42), 'liv_top': (200, 48), 'dhbw': (210, 56), 'hhn': (210, 56), 'aula': (200, 40), 'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+MORNING = {'liv_hall': (128, 38), 'boxes': (292, 34), 'aldi_in': (200, 40), 'rewe_in': (200, 40), 'liv': (128, 38), 'liv_hill': (112, 42), 'liv_atrium': (112, 42), 'liv_top': (200, 48), 'dhbw': (210, 56), 'hhn': (210, 56), 'aula': (200, 40), 'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
 MIST = {'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
         'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}

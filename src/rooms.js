@@ -4,6 +4,7 @@ import { block, hex, lathe, local, pipe, place, spot } from './parts.js';
 import { Inner, S3, area, inside, tone } from './inner.js';
 import { COURT } from './terrain.js';
 import { SHOPS } from './shops.js';
+import { REWE, WEIPERT } from './weipert.js';
 import { frameOf, library, libraryPlug, libraryShell, LIV } from './library.js';
 const H = Math.hypot, rect = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]], rotOf = u => Math.atan2(-u[1], u[0]);
 export function gateOf(b, { gate }) { return gate.map(([edge, at, w = 2.1, h = 2.45, z = 0, back = 0, part]) => { const p = part === undefined ? b.poly : b.parts[part], a = p[edge], q = p[(edge+1)%p.length], l = H(q[0]-a[0], q[1]-a[1]), u = [(q[0]-a[0])/l, (q[1]-a[1])/l], n = [u[1], -u[0]]; return { m: [a[0] + u[0]*at - n[0]*back, a[1] + u[1]*at - n[1]*back], u, n, w, h, z, edge, at, part }; }); }
@@ -245,5 +246,5 @@ export const HOUSES = {
   O: { name: 'GRAVITY 楼上', sketch: 1, note: '中庭、楼梯和楼层数有报道依据，隔间和家具是示意', edge: 1, build: gravityUp },
   OS: { name: 'TUM（OpenSpace 南端）', label: 'OpenSpace 楼的 TUM / 42 部分', sketch: 1, note: sketch, views: ['42 Heilbronn'], gate: [[3, 122.6, 2.0, 2.4], [3, 3.6, 2.0, 2.4]], edge: 3, build: wing },
 };
-Object.assign(HOUSES, SHOPS(planFrame, finish));
+Object.assign(HOUSES, SHOPS(planFrame, finish), { RW: REWE(planFrame, finish) }); Object.assign(HOUSES.E38, WEIPERT);
 for (const h of Object.values(HOUSES)) h.rot ||= b => { const f = planFrame(b.poly, h.edge || 0); return rotOf(f.u); };

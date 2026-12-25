@@ -36,10 +36,18 @@ CAMPUS = {
  'w1420183535': dict(key='CB', name='care.box', no='Bildungscampus Nord', use='S | Medical-Center 远程问诊；2025 年前是 collect.box', levels=1, h=3.5, style='box', year=2021, zone='Nord', surveyed='ca'),
  'w48925351': dict(key='AL', name='ALDI SÜD', no='Gaswerkstraße 41', use='超市', levels=1, h=7.2, style='box', zone='Extern', surveyed='ca'),
  'w35710237': dict(key='OS', name='OpenSpace · 42', no='Weipertstraße 8–10', use='OpenSpace 活动空间、编程学校 42 Heilbronn，TUM 也在这里', levels=2, h=4.5, style='hall', zone='Extern'),
- 'w89070893': dict(key='E38', name='TUM Etzelstraße', no='Etzelstraße 38', use='TUM 教室在二楼，楼下是 REWE、dm 等商店', levels=2, h=5, style='retail', zone='Extern'),
+ 'w89070893': dict(key='E38', name='Weipertzentrum · TUM', no='Etzelstraße 38', use='TUM 教室在二楼，楼下是 REWE、dm、Takko 等商店', levels=2, h=5, style='retail', zone='Extern'),
  'w33874755': dict(key='E3', name='TUM Edisonstraße', no='Edisonstraße 3', use='TUM 场地', levels=3, h=4, style='retail', zone='Extern'),
  'w1457907541': dict(key='HIP', name='hip-Turm', no='Edisonstraße 15', use='ETH Zürich 与 TUM', levels=9, h=35/9, style='tower', year=2025, gfa=8000, approx=True, surveyed='ca', zone='Extern'),
 }
+# Weipertzentrum: the mapped outline is that of the upper storey. On the ground the drum and the link beside it stand back behind columns
+# (the mapped driveway runs below), and the supermarket takes the front 26 m of the northern wing; its depth is an estimate.
+def weipert(b):
+    c, r, W0, W1, back, corner = (10.38, 558.06), 7.6, [-21.48, 592.3], [12.89, 577.28], [23.3, 601.1], [-11.44, 616.28]
+    p = b['poly']; i = p.index(W0); j = next(k for k, q in enumerate(p) if q[0] == 2.91)
+    arc = [[round(c[0]+r*math.cos(math.radians(a)), 2), round(c[1]+r*math.sin(math.radians(a)), 2)] for a in range(85, 236, 15)]
+    b['poly'] = p[:i]+[corner, back, W1, [17.47, 575.28], [14.85, 568.94]]+arc+p[j:]
+    return dict(id=b['id']+'-rewe', key='RW', name='REWE', no='Etzelstraße 38', use='超市，在 Weipertzentrum 北翼一层', levels=2, h=5, style='box', zone='Extern', surveyed='ca', poly=[W0, W1, back, corner], holes=[])
 # i Live Campus Living: three blocks with 180 flats, not yet drawn in OSM. The outlines OSM
 # still holds for these addresses stand in for them; four storeys is an estimate from the flat count.
 ILIVE = dict(id='ilive', key='iL', name='i Live Campus Living', no='Paulinenstraße 23–25', use='学生公寓，三栋楼共 180 套', levels=4, h=3.0, style='housing', zone='Wohnen', sketch=True)
@@ -149,6 +157,7 @@ for w in raw['ways']:
         soft = hw in ('footway', 'path', 'pedestrian', 'steps', 'cycleway', 'living_street')
         out['roads'] += [dict(kind='path' if soft else 'road', w=WIDTH[hw], line=l) for l in clip_line(p)]
 
+out['buildings'].append(weipert(next(b for b in out['buildings'] if b['key'] == 'E38')))
 assert len(ilive) == len(ILIVE_PARTS)
 out['buildings'].append(dict(**ILIVE, poly=ilive[0], parts=ilive, holes=[]))
 

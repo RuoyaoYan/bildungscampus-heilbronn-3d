@@ -9,6 +9,7 @@ import { diningHall, factoryShell, openSpace } from './interior.js';
 import { doorLeaves, walkPlan } from './nav.js';
 import { surroundings } from './surroundings.js';
 import { shopYard } from './shops.js';
+import { weipertYard } from './weipert.js';
 import { JETS, basin } from './fountain.js';
 import { bridge, resample, street } from './street.js';
 import { HOUSES, courtRoof, gateOf, planFrame } from './rooms.js';
@@ -206,7 +207,7 @@ export function makeMaterials() {
 function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open = st.open) {
   const wall = new THREE.Color(st.wall), core = new THREE.Color('#33353a'), roof = new THREE.Color('#aba69d'), D = 0.32, frameCol = new THREE.Color(st.glass && !st.unlit ? '#c3c9ca' : FRAME);
   const hollow = st.hollow, skin = new THREE.Color('#dedbd4'); const top = y0 + levels*b.h, glass = new THREE.Color(st.glass || '#2f3a3f'), tmp = new THREE.Color(), W = kit.get(st.mat), P = kit.get(st.pierMat || st.mat), F = kit.get('steel', true);
-  if (!hollow) { W.walls(poly, y0, top, core); holes.forEach(h => W.walls(h, y0, top, core, -1)); kit.get('gravel').cap(poly, holes, top, roof); }
+  const own = HOUSES[b.key]?.own || []; if (!hollow) { if (own.length) poly.forEach((a, i) => { const q = poly[(i+1)%poly.length], l = Math.hypot(q[0]-a[0], q[1]-a[1]); if (!own.includes(i)) W.quad([a[0], y0, -a[1]], [q[0], y0, -q[1]], [q[0], top, -q[1]], [a[0], top, -a[1]], [(q[1]-a[1])/l, 0, (q[0]-a[0])/l], core); }); else W.walls(poly, y0, top, core); holes.forEach(h => W.walls(h, y0, top, core, -1)); kit.get('gravel').cap(poly, holes, top, roof); }
   const rb = rng(Math.round(poly[0][0]*97 + poly[0][1]*31 + y0)), fc = '#' + frameCol.getHexString(), mm = v => +v.toFixed(3);
   const win = (e, sgn, u, w, lo, h, slim) => kit.put('window', [mm(w), mm(h), fc, slim], place(e, u, 0, lo, { sgn, w }), { near: 38 });
   const shade = (e, sgn, u, w, hi, h, drop) => kit.put('blind', [mm(w), Math.round((h - .2)/.075*drop)], place(e, u, 0, hi, { sgn, w }), { near: 32 });
@@ -257,7 +258,7 @@ function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open
       bx(P, e.len - st.pier/2, e.len + Math.min(D, st.pier/2), lo, hi, 0, D, wall, 'itu');
     }
   };
-  edges(poly).forEach((e, k) => face(e, 1, k)); holes.forEach(h => edges(h).forEach(e => face(e, -1)));
+  edges(poly).forEach((e, k) => { if (!own.includes(k)) face(e, 1, k); }); holes.forEach(h => edges(h).forEach(e => face(e, -1)));
   rooftop(kit, poly, holes, top, st, rnd, roofPlant);
 }
 
@@ -532,6 +533,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
       b.parts.forEach(p => { volume(m, b, p, [], 0, b.levels - 1, st, r, false); volume(m, b, scaled(p, 0.86), [], (b.levels - 1)*b.h, 1, { ...st, shift: 0 }, r, false); balconies(m, p, b.h, b.levels); });
       anchor = lerp([0, 0], b.parts.map(p => centroid(p)).reduce((s, c) => [s[0]+c[0], s[1]+c[1]]), 1/b.parts.length);
     } else { const court = b.key === 'S' || b.key === 'T'; volume(m, b, b.poly, b.holes, 0, b.levels, st, r, !st.gable && !court); if (court) courtRoof(m, b, b.levels*b.h); }
+    house?.front?.(m, b);
     if (st.gable) gable(m.get('oldbrick'), b.poly, b.levels*b.h + 0.76, st.gable, st.hollow);
     if (gate && house.bare) { m.cuts = null; for (const k of m.parts.values()) k.cuts = null; } else if (gate) for (const g of gate) doorway(m, g); if (house) later.push({ b, house, gate, open: m.open });
     const grp = m.group(mats, `${b.key} ${b.name}`); grp.children.forEach(k => { k.userData.key = b.key; });
@@ -546,7 +548,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   const crossing = bridge(bk, data);
   const link = [[77,109],[59,116],[58,113],[76,106]];
   br.glass.prism(link, [], 6, 9, col('#86a9b0'), col('#c9c4ba')); br.wall.prism(link, [], 5.7, 6, deck);
-  root.add(bk.group(mats, 'Campusbrücke')); const yard = {}; { const yk = new Kit(); Object.assign(yard, shopYard(yk, data)); pool.floors.push(...yard.floors); pool.walls.push(...yard.walls); for (const [x, y, z] of yard.lamp) lamps.push({ x, y, z, ground: .2, halo: true, colour: '#ffe9c9', power: 16, r: 8 }); root.add(yk.group(mats, 'Straße Läden')); } const vk = new Kit(); street(vk, data); root.add(vk.group(mats, 'Straße'));
+  root.add(bk.group(mats, 'Campusbrücke')); const yard = {}; { const yk = new Kit(); Object.assign(yard, shopYard(yk, data)); { const w = weipertYard(yk, data); for (const k in w) yard[k].push(...w[k]); } pool.floors.push(...yard.floors); pool.walls.push(...yard.walls); for (const [x, y, z] of yard.lamp) lamps.push({ x, y, z, ground: .2, halo: true, colour: '#ffe9c9', power: 16, r: 8 }); root.add(yk.group(mats, 'Straße Läden')); } const vk = new Kit(); street(vk, data); root.add(vk.group(mats, 'Straße'));
 
   const fk = new Kit(), M = data.buildings.find(b => b.key === 'M'), L = data.buildings.find(b => b.key === 'L');
   const pickEdge = (b, f) => edges(b.poly).filter(e => e.len > 15).sort((p, q) => f(q.n) - f(p.n))[0];
@@ -582,7 +584,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     const shell = (b.parts || [b.poly]).flat(), c = [0, 1].map(k => (Math.min(...shell.map(p => p[k])) + Math.max(...shell.map(p => p[k])))/2), room = { key: b.key, name: house.name, sketch: !!house.sketch, note: house.note, views: house.views || [], glass: !!house.plug, mid: c, R: Math.max(...shell.map(p => Math.hypot(p[0]-c[0], p[1]-c[1]))), shell, parts: b.parts || [b.poly], plug, built: null };
     room.build = () => { if (room.built) return room.built; const kit = new Kit({ quiet: true, rot: house.rot ? house.rot(b) : 0 }), r = house.build(kit, b, { open, data, gate }); room.built = Object.assign(r, { key: b.key, sketch: room.sketch, note: room.note, object: kit.group(ctx, `${b.key} innen`) }); if (!opt.apart) root.add(r.object); walk.join(r); return r; }; return room; });
   for (const [x, y] of [JETS[0], JETS[1], JETS[3], JETS[5]]) lamps.push({ x, y, z: .62, colour: '#bdeee0', power: 7, r: 5 });
-  for (const { b, house, gate } of later) for (const l of house.leaves ? house.leaves(b) : (gate || []).map(g => ({ a: g.m, b: g.m, n: g.n, z: g.z }))) { const m = lerp(l.a, l.b, .5), n = l.n || (([x, y]) => { const d = Math.hypot(x, y); return [x/d, y/d]; })([m[0] - l.room[0], m[1] - l.room[1]]); lamps.push({ x: m[0] + n[0]*1.3, y: m[1] + n[1]*1.3, z: l.z + 2.75, ground: .05, colour: '#ffe9c9', ...(b.key === 'R' || b.key === 'AL' ? { power: 60, r: 13 } : { power: 16, r: 5 }) }); }      // light over the entrances
+  for (const { b, house, gate } of later) for (const l of house.leaves ? house.leaves(b) : (gate || []).map(g => ({ a: g.m, b: g.m, n: g.n, z: g.z }))) { const m = lerp(l.a, l.b, .5), n = l.n || (([x, y]) => { const d = Math.hypot(x, y); return [x/d, y/d]; })([m[0] - l.room[0], m[1] - l.room[1]]); lamps.push({ x: m[0] + n[0]*1.3, y: m[1] + n[1]*1.3, z: l.z + 2.75, ground: .05, colour: '#ffe9c9', ...(b.key === 'R' || b.key === 'AL' || b.key === 'RW' ? { power: 60, r: 13 } : { power: 16, r: 5 }) }); }      // light over the entrances
   for (const [l, depth, z, k] of [[lobby.leaves, 4, 3.6, { power: 130, r: 16 }], ...os.leaves.map(l => [l, -1.4, 2.8, { power: 20, r: 6 }])]) { const m = lerp(l.a, l.b, .5), d = Math.hypot(l.room[0] - m[0], l.room[1] - m[1]); lamps.push({ x: m[0] + (l.room[0] - m[0])/d*depth, y: m[1] + (l.room[1] - m[1])/d*depth, z: l.z + z, colour: '#ffe9c9', ...k }); }
   delete mats.mode; delete mats.shared; return { lamps, pool, root, buildings, context, mats, base: data.base, walk };
 }
