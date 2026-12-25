@@ -1,5 +1,18 @@
 {
  "base": 0.72,
+ "fine": [
+  "grass",
+  "stone",
+  "asphalt",
+  "wood",
+  "concrete",
+  "parquet",
+  "terrazzo",
+  "polished",
+  "fabric",
+  "pinebark",
+  "bark"
+ ],
  "materials": {
   "brick": {
    "size": 3.016,
@@ -84,6 +97,30 @@
    "height": 0.00043,
    "metal": 1,
    "source": "procedural (tools/make_textures.py)"
+  },
+  "plaster": {
+   "size": 2.0,
+   "height": 0.0012,
+   "metal": 0,
+   "source": "https://polyhaven.com/a/plastered_wall (CC0)"
+  },
+  "polished": {
+   "size": 3.0,
+   "height": 0.0006,
+   "metal": 0,
+   "source": "https://polyhaven.com/a/concrete_floor_worn_001 (CC0)"
+  },
+  "parquet": {
+   "size": 2.25,
+   "height": 0.001,
+   "metal": 0,
+   "source": "https://polyhaven.com/a/rectangular_parquet (CC0)"
+  },
+  "terrazzo": {
+   "size": 2.0,
+   "height": 0.0006,
+   "metal": 0,
+   "source": "https://polyhaven.com/a/terrazzo_tiles (CC0)"
   }
  }
 }

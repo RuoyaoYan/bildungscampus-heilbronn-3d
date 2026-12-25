@@ -8,6 +8,7 @@ import { eveningLights } from './lights.js';
 import { occlusion } from './occlusion.js';
 import { daylight, makeSky } from './sky.js';
 import { poolMirror } from './mirror.js';
+import { lawn } from './lawn.js';
 
 const $ = id => document.getElementById(id);
 const ZONE = { Ost: '东区', Mitte: '中区', Nord: '北区', Extern: '核心区以外的校园建筑', Wohnen: '学生公寓' };
@@ -64,7 +65,7 @@ async function start() {
   // Reflections come from a physical sky that follows the time of day.
   const pmrem = new THREE.PMREMGenerator(renderer), heavens = heaven.scene; let env = null;
   function updateSky() {
-    const next = pmrem.fromScene(heavens, 0, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane', 'frost', 'polished']) { mats[k].envMap = indoors && shiny.includes(k) ? lamps : next.texture; mats[k].envMapIntensity = { steel: .75, glass: 1.15, lit: 1.0, water: 1, polished: .5 }[k] || .8; base[k] = mats[k].envMapIntensity; }      // matt surfaces keep the plain sky light
+    const next = pmrem.fromScene(heavens, 0, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane', 'frost', 'polished', 'lack']) { mats[k].envMap = indoors && shiny.includes(k) ? lamps : next.texture; mats[k].envMapIntensity = { steel: .75, glass: 1.15, lit: 1.0, water: 1, polished: .5, lack: .9 }[k] || .8; base[k] = mats[k].envMapIntensity; }      // matt surfaces keep the plain sky light
     env?.dispose(); env = next; if (picked) pick(picked);
   }
 
@@ -165,7 +166,8 @@ async function start() {
   // rooms of the other buildings: built when one comes near, hidden again behind their walls
   const ensure = r => { if (!r.built) { r.build(); watch(r.built.object); evening.shine(r.built.object); r.built.object.traverse(o => o.isMesh && roomCast(o)); cast(); } return r.built; }, later = campus.walk.later;
   const gap = (r, x, y) => { let b = 1e9; for (const p of r.parts) p.forEach((a, i) => { const q = p[(i+1)%p.length], u = q[0]-a[0], v = q[1]-a[1], t = Math.max(0, Math.min(1, ((x-a[0])*u + (y-a[1])*v)/(u*u + v*v || 1))); b = Math.min(b, Math.hypot(a[0]+u*t-x, a[1]+v*t-y)); }); return b; };
-  const lod = () => { evening.place(cam.position); const cx = cam.position.x, cy = -cam.position.z; for (const r of later) { const d = Math.max(0, Math.hypot(cx - r.mid[0], cy - r.mid[1]) - r.R), on = r.glass ? d < 150 && cam.position.y < 120 : walk.on && d < 26 && (gap(r, cx, cy) < 22 || r.built?.within(cx, cy, cam.position.y)); if (on) ensure(r); if (r.built && r.built.object.visible !== on || r.plug.visible === on) { if (r.built) r.built.object.visible = on; r.plug.visible = !on; cast(); } }
+  const blades = few ? null : lawn(campus.root, mats); if (blades) scene.add(blades.mesh);
+  const lod = () => { evening.place(cam.position); if (blades) { if (cam.position.y < 16) blades.place(cam.position); else blades.mesh.visible = false; } const cx = cam.position.x, cy = -cam.position.z; for (const r of later) { const d = Math.max(0, Math.hypot(cx - r.mid[0], cy - r.mid[1]) - r.R), on = r.glass ? d < 150 && cam.position.y < 120 : walk.on && d < 26 && (gap(r, cx, cy) < 22 || r.built?.within(cx, cy, cam.position.y)); if (on) ensure(r); if (r.built && r.built.object.visible !== on || r.plug.visible === on) { if (r.built) r.built.object.visible = on; r.plug.visible = !on; cast(); } }
     for (const [r, c, R] of halls) r.object.visible = Math.hypot(cam.position.x - c[0], cam.position.z + c[1]) < R + 190; for (const [o, box] of near) { if (o.parent.visible === false) continue; o.visible = box.distanceToPoint(cam.position) < (o.isBatchedMesh ? 1500 : LOD); if (o.visible) o.userData.lod?.(cam.position); } };
 
   // --- PBR textures: loaded after the first picture is on screen
@@ -181,6 +183,9 @@ async function start() {
       for (const c of glow.values()) if (c === m) pick(picked);        // refresh the highlighted copy
       redraw();
     }));
+    if (few || !walk.on && innerWidth < 900 || navigator.connection?.saveData) return;      // computers get finer pictures of the ground, stone, wood and floors, one after another, once everything is there
+    await new Promise(r => setTimeout(r, 2500)); for (const k of man.fine || []) for (const [f, slot] of [['diff', 'map'], ['nor', 'normalMap']]) { const t = await loader.loadAsync(`textures/web2/${k}_${f}.webp`).catch(() => null); if (!t) continue; await t.image.decode?.().catch(() => {}); await turn(); const m = mats[k], old = m[slot]; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.copy(old.repeat); t.anisotropy = aniso; t.colorSpace = old.colorSpace; renderer.initTexture(t); m[slot] = t; evening.sync(); old.dispose(); redraw(); await new Promise(r => setTimeout(r, 120)); }
+    window.__fine = true;
   }
 
   // --- draw only when something changed

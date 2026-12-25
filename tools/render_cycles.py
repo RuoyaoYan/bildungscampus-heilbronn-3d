@@ -38,6 +38,10 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'aldi':     ((38, 226, 1.75), (58, 178, 4.0), 24, 0, 0),
     'rewe':     ((-20.4, 572.2, 1.7), (.5, 582.7, 3.9), 20, 0, 0),
     'liv_night': ((52.5, 60.5, 1.65), (30.5, 80.5, 5.6), 20, 0, 14),
+    'square':   ((-37.55, -40.91, 1.5), (-53.91, -52.41, 3.4), 29, 0, 14),      # place and lens of the user's video
+    'green':    ((74, -192, 1.6), (100, -188, 4.0), 24, 0, 26),
+    'carpark':  ((61.6, -146.2, 1.45), (56.0, -140.4, .95), 30, 5.6, 0),
+    'forum_evening': ((86.65, -194.95, 2.2), (80.39, -185.42, 5.14), 24.6, 0, 16),      # place and lens of the user's evening photograph
     'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
 # Shots inside other buildings: file, building, edge of its outline that carries the plan frame, camera and target as (along, inwards, z), lens, lamps (s0, s1, d0, d1, z, count, count, watt)
@@ -71,15 +75,16 @@ SHIFT = {
     'halbe_bridge': (8.24, -62.43, 10.43, -1.1893, 25.29, 0.0681, -0.0607, 0.7497),
 }
 for k, v in SHIFT.items(): SHOTS[k] = (v[:3], (v[0]+20*math.sin(v[3]), v[1]+20*math.cos(v[3]), v[2]), v[4], 0, 24 if v[2] < 3 else 0)
-ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
-NIGHT = {'liv_night'}; EVENING = any(s in NIGHT for s in sys.argv)      # blue hour; render these in a run of their own
-EXPOSURE = {'liv_hall': .75, 'aldi_in': 1.0, 'rewe_in': 1.0, 'boxes': .3, 'liv_night': 1.75, 'liv': .25, 'liv_hill': -.05, 'liv_atrium': 0, 'liv_top': .1, 'dhbw': .8, 'hhn': .7, 'aula': .9, 'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
+ROLL = {'entrance': (-0.0276, 2/3), 'forum_evening': (0, .7446)}      # camera roll and picture format of the photograph
+NIGHT = {'liv_night', 'forum_evening'}; DUSK = 'forum_evening' in sys.argv; EVENING = any(s in NIGHT for s in sys.argv)      # blue hour; render these in a run of their own
+EXPOSURE = {'green': .3, 'square': .15, 'liv_hall': .75, 'aldi_in': 1.0, 'rewe_in': 1.0, 'boxes': .3, 'liv_night': 1.75, 'liv': .25, 'liv_hill': -.05, 'liv_atrium': 0, 'liv_top': .1, 'dhbw': .8, 'hhn': .7, 'aula': .9, 'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
 SPRING = {'entrance', *SHIFT}      # taken in April: thin young leaves
-MORNING = {'liv_hall': (128, 38), 'boxes': (292, 34), 'aldi_in': (200, 40), 'rewe_in': (200, 40), 'liv': (128, 38), 'liv_hill': (112, 42), 'liv_atrium': (112, 42), 'liv_top': (200, 48), 'dhbw': (210, 56), 'hhn': (210, 56), 'aula': (200, 40), 'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+MORNING = {'square': (277, 25), 'green': (286, 15), 'carpark': (262, 32), 'liv_hall': (128, 38), 'boxes': (292, 34), 'aldi_in': (200, 40), 'rewe_in': (200, 40), 'liv': (128, 38), 'liv_hill': (112, 42), 'liv_atrium': (112, 42), 'liv_top': (200, 48), 'dhbw': (210, 56), 'hhn': (210, 56), 'aula': (200, 40), 'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
-MIST = {'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
+MIST = {'square': (0.0022, (-65, -62, 10), (90, 90, 24)), 'green': (0.0012, (105, -188, 14), (110, 90, 32)), 'forum_evening': (0.0016, (75, -178, 9), (90, 90, 22)), 'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
         'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}
 ap = argparse.ArgumentParser(); ap.add_argument('shots', nargs='*'); ap.add_argument('--samples', type=int, default=96)
+ap.add_argument('--texture', default='2048', help='largest texture in memory; 4096 needs about 14 GB')
 ap.add_argument('--width', type=int, default=1920); ap.add_argument('--sun', type=float, default=33); ap.add_argument('--azimuth', type=float, default=218)
 A = ap.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:])
 MAN = json.loads((ROOT/'textures/manifest.json').read_text())
@@ -89,7 +94,7 @@ bpy.ops.import_scene.gltf(filepath=str(ROOT/'model/bildungscampus-heilbronn.glb'
 scene = bpy.context.scene
 need = {ROOMS[s][0] for s in A.shots if s in ROOMS} | ({'interior-library'} if {'liv', 'liv_night'} & set(A.shots) else set())      # rooms come from files of their own; only the building of the shot is kept
 for f in need:
-    keep = {ROOMS[s][1] for s in A.shots if s in ROOMS} | {ROOMS[s][0].split('/')[-1] for s in A.shots if s in ROOMS} | {'R'}; old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=str(ROOT/f'model/{f}.glb'))
+    keep = {ROOMS[s][1] for s in A.shots if s in ROOMS} | {ROOMS[s][0].split('/')[-1] for s in A.shots if s in ROOMS} | {'R'} | ({'MX'} if 'etzel' in A.shots else set()); old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=str(ROOT/f'model/{f}.glb'))
     for o in [o for o in bpy.data.objects if o not in old and o.type == 'MESH' and (o.parent.name if o.name.startswith('Mesh_') and o.parent else o.name).split(' ')[0] not in keep]: bpy.data.objects.remove(o)
     for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith(tuple(f'{k} Glas' for k in keep))]: bpy.data.objects.remove(o)
 for d in (bpy.data.meshes,): [d.remove(m) for m in list(d) if not m.users]
@@ -231,9 +236,12 @@ for m in bpy.data.materials:
     elif n == 'tiles': simple(m, .7)
     elif n == 'quarry': tiled(m)
     elif n == 'polished': simple(m, 0.16, 0.9)
-    elif n in ('glow', 'led'): lamp(m)
+    elif n == 'led' and EVENING: lamp(m, (1, .66, .30), 70)      # strips of diodes: here they really light the letters
+    elif n == 'led': simple(m, .5, .45)      # switched off by day
+    elif n == 'glow': lamp(m)
     elif n == 'plaster': simple(m, 0.8)
     elif n == 'paint': simple(m, 0.42)
+    elif n == 'lack': simple(m, 0.38); [setattr(x.inputs[k], 'default_value', v) for x in m.node_tree.nodes if x.type == 'BSDF_PRINCIPLED' for k, v in (('Coat Weight', 1), ('Coat Roughness', .03))]      # car paint under clear lacquer
     elif n in ('ribs', 'terrazzo', 'parquet', 'slats'): made_floor(m, n)
     elif n == 'water': simple(m, 0.04, 0.35)
     elif n in ('leaves', 'plants'): simple(m, 0.6, 1.9 if n == 'leaves' else 0.6, leaf=True)
@@ -254,15 +262,15 @@ def coloured(name, V, C, rough, dark):
     me.polygons.add(len(V)//3); me.polygons.foreach_set('loop_start', np.arange(0, len(V), 3, dtype=np.int32)); me.update()
     c = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); c.data.foreach_set('color', C.astype(np.float32).ravel()); me.color_attributes.active_color = c
     m = bpy.data.materials.new(name); simple(m, rough, dark, leaf=True); me.materials.append(m); return me
-def needles(clumps, seed):
+def needles(clumps, seed, many=95, tint=(.06, .092, .045), flat=.5):
     """A whole pine crown on the clumps of parts.js: shoots with 60 needles each."""
     r = np.random.default_rng(seed); V = []; C = []
     for x, y, z, R in clumps:
-        for _ in range(int(95*R)):
-            d = r.normal(size=3); d /= np.linalg.norm(d); c = np.array([x, -z, y])+d*np.array([R, R, R*.5])*r.random()**.4; ax = d*.6+r.normal(size=3)*.35+np.array([0, 0, .5]); ax /= np.linalg.norm(ax)
+        for _ in range(int(many*R)):
+            d = r.normal(size=3); d /= np.linalg.norm(d); c = np.array([x, -z, y])+d*np.array([R, R, R*flat])*r.random()**.4; ax = d*.6+r.normal(size=3)*.35+np.array([0, 0, .5]); ax /= np.linalg.norm(ax)
             t = r.random(60); p = c+ax*(t[:, None]-.5)*.42; n = r.normal(size=(60, 3)); n -= ax*(n@ax)[:, None]; n /= np.linalg.norm(n, axis=1)[:, None]; n = n*.8+ax*.6
             L = .11+.07*r.random(60); w = np.cross(n, r.normal(size=(60, 3))); w /= np.linalg.norm(w, axis=1)[:, None]
-            V.append(np.stack([p-w*.0045, p+w*.0045, p+n*L[:, None]], 1).reshape(-1, 3)); g = (.7+.6*r.random())*np.array([.06, .092, .045]); C.append(np.tile(np.append(g, 1), (180, 1)))
+            V.append(np.stack([p-w*.0045, p+w*.0045, p+n*L[:, None]], 1).reshape(-1, 3)); g = (.7+.6*r.random())*np.array(tint); C.append(np.tile(np.append(g, 1), (180, 1)))
     return coloured('Needles', np.concatenate(V), np.concatenate(C), 0.5, 1.6)
 def foliage(name, L, R, twigs, size, tint, seed, squash=1.0):
     """Twigs with nine folded leaves on lumps with centres L and radii R."""
@@ -294,6 +302,7 @@ def replacement(kind, k):
     if (kind, k) not in made:
         if kind == 'crown': made[kind, k] = crown(4+k, TINT[k%3])
         elif kind == 'pinetree': made[kind, k] = needles(json.loads((ROOT/'model/pines.json').read_text())[k%2], 8+k)
+        elif kind == 'cedar': made[kind, k] = needles(json.loads((ROOT/'model/pines.json').read_text())[2+k%2], 18+k, 130, (.075, .098, .075), .28)
         elif kind == 'shrub': r = np.random.default_rng(k); made[kind, k] = foliage('Shrub', np.column_stack([r.uniform(-.65, .65, 6), r.uniform(-.65, .65, 6), r.uniform(.5, 1.2, 6)]), np.full(6, .62), 1000, .06, TINT[k%3], k)
         else: made[kind, k] = foliage('Hedge', np.array([[x, y, z] for x in (-.3, 0, .3) for y in (-.18, .18) for z in (.2, .45)]), np.full(12, .24), 900, .028, (.10, .035, .04), k)
     return made[kind, k]
@@ -303,7 +312,7 @@ for o in list(bpy.data.objects):
     mat = o.data.materials[0].name.split('.')[0]
     if mat == 'leaves':
         if o.data not in kinds:
-            n = len(o.data.polygons); z = max(v.co.z for v in o.data.vertices); kind = 'pinetree' if z > 9 else 'crown' if z > 4 else 'shrub' if z > 1.2 else 'hedge'; kinds[o.data] = replacement(kind, sum(1 for q in kinds.values() if q.name.split('.')[0] == {'pinetree': 'Needles', 'crown': 'Crown', 'shrub': 'Shrub', 'hedge': 'Hedge'}[kind]))
+            n = len(o.data.polygons); z = max(v.co.z for v in o.data.vertices); kind = 'cedar' if 9 < z < 12.9 else 'pinetree' if z > 9 else 'crown' if z > 4 else 'shrub' if z > 1.2 else 'hedge'; kinds[o.data] = replacement(kind, sum(1 for q in kinds.values() if q.name.split('.')[0] == {'pinetree': 'Needles', 'cedar': 'Needles', 'crown': 'Crown', 'shrub': 'Shrub', 'hedge': 'Hedge'}[kind]))
         o.data = kinds[o.data]
     elif mat == 'plants' and 'Umland' not in o.name and not any(w in (o.parent.name if o.parent else '') for w in ('OpenSpace', 'innen')): bpy.data.objects.remove(o)      # dark cores, only needed in the viewer
 
@@ -316,14 +325,18 @@ import cv2
 def sky_image():
     """Poly Haven's photographed sky without its sun disc; the sun lamp gives the direct light. Returns the image and the sun's azimuth in it."""
     src, dst = ROOT/'textures/src/sky/sky_8k.hdr', ROOT/'textures/full/sky.hdr'; h = cv2.imread(str(src), -1); L = cv2.GaussianBlur(cv2.resize(h.sum(2), (1024, 512), interpolation=cv2.INTER_AREA), (0, 0), 2); x = L.argmax() % 1024
-    if not dst.exists(): cv2.imwrite(str(dst), np.minimum(h, 5.0))
+    dst = dst.with_name('sky4k.hdr')
+    if not dst.exists(): cv2.imwrite(str(dst), cv2.resize(np.minimum(h, 5.0), (4096, 2048), interpolation=cv2.INTER_AREA))
+    del h
     return bpy.data.images.load(str(dst)), -(((x+.5)/1024)-.5)*2*math.pi
 env.image, SUN_AT = sky_image(); SKY = 0.85
 wt.links.new(co.outputs['Generated'], spin.inputs[0]); wt.links.new(spin.outputs[0], env.inputs[0]); path, more = (wt.nodes.new('ShaderNode'+k) for k in ("LightPath", "Mix")); more.data_type = 'RGBA'; more.blend_type = 'MULTIPLY'; more.inputs[0].default_value = 1; seen = wt.nodes.new('ShaderNodeCombineColor')
 for i, (a, b) in enumerate(((1, 2.05), (1, 2.0), (1, 1.85))):      # the sky seen directly and in mirrors is exposed as in a photograph, its light on the scene stays physical
     m = wt.nodes.new('ShaderNodeMapRange'); m.inputs['To Min'].default_value = b; m.inputs['To Max'].default_value = a; wt.links.new(path.outputs['Is Diffuse Ray'], m.inputs[0]); wt.links.new(m.outputs[0], seen.inputs[i])
 wt.links.new(env.outputs[0], more.inputs[6]); wt.links.new(seen.outputs[0], more.inputs[7]); wt.links.new(more.outputs[2], bg.inputs[0]); wt.links.new(bg.outputs[0], wo.inputs[0]); bg.inputs[1].default_value = SKY
-if EVENING: wt.links.remove(bg.inputs[0].links[0]); bg.inputs[0].default_value = (.16, .27, .62, 1); SKY = .11
+if DUSK:      # the sunset of the viewer, measured on the user's photograph (tools/make_dusk.py); the sun went down in its middle column
+    env.image = bpy.data.images.load(str(ROOT/'textures/src/sky/dusk.png')); SUN_AT = 0; SKY = .62
+elif EVENING: wt.links.remove(bg.inputs[0].links[0]); bg.inputs[0].default_value = (.16, .27, .62, 1); SKY = .11
 
 def light(azimuth, elevation):
     az, el = math.radians(azimuth), math.radians(elevation); spin.inputs['Rotation'].default_value[2] = SUN_AT-(math.pi/2-az); w = min(1, max(0, (elevation-18)/30)); sun.data.color = (1, .84+.12*w, .66+.25*w); sun.data.energy = 4.2+1.2*w
@@ -364,7 +377,7 @@ def mist(name):
 def blades(cam, radius):
     """Real grass blades on the lawns close to the camera."""
     V, F = [], []
-    for src in [o for o in bpy.data.objects if o.name.startswith(('Gelände grass', 'Mensa grass', 'Brunnen grass'))]: b = len(V); V += [src.matrix_world @ v.co for v in src.data.vertices]; F += [[b+i for i in p.vertices] for p in src.data.polygons]
+    for src in [o for o in bpy.data.objects if o.name.startswith(('Gelände grass', 'Mensa grass', 'Brunnen grass', 'Straße Läden grass'))]: b = len(V); V += [src.matrix_world @ v.co for v in src.data.vertices]; F += [[b+i for i in p.vertices] for p in src.data.polygons]
     tree = BVHTree.FromPolygons(V, F)
     r = np.random.default_rng(3); n = 520000; q = radius*r.random(n)**0.62; a = r.random(n)*2*np.pi; pts = []
     for x, y in zip(cam[0]+q*np.cos(a), cam[1]+q*np.sin(a)):
@@ -383,7 +396,7 @@ def blades(cam, radius):
 # --- renderer
 scene.render.engine = 'CYCLES'; cy = scene.cycles; cy.shading_system = True; cy.samples = A.samples; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.04
 cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces = 6, 3, 3, 3; cy.sample_clamp_indirect = 6; cy.volume_bounces = 1; cy.transparent_max_bounces = 24
-scene.render.use_persistent_data = True; scene.render.resolution_x, scene.render.resolution_y = A.width, round(A.width*9/16)
+scene.render.use_persistent_data = False; scene.render.use_simplify = True; cy.texture_limit_render = A.texture; scene.render.resolution_x, scene.render.resolution_y = A.width, round(A.width*9/16)
 view = scene.view_settings; look = 'AgX - High Contrast'
 cam = scene.camera = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); scene.collection.objects.link(cam); cam.data.clip_end = 6000
 fog = bpy.data.materials.new('distance'); t, node, link = graph(fog); cd, em, o, dv = node('CameraData'), node('Emission'), node('OutputMaterial'), node('Math', _operation='DIVIDE'); dv.inputs[1].default_value = 1500
@@ -398,7 +411,7 @@ def shoot(path, depth, lift=0):
 
 import cv2
 for name in A.shots or [k for k in SHOTS if k not in SHIFT]:
-    pos, target, lens, stop, grass = SHOTS[name]; light(*MORNING.get(name, (A.azimuth, A.sun))); cam.location = pos; aim = Vector(target)-Vector(pos); cam.rotation_euler = aim.to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens
+    pos, target, lens, stop, grass = SHOTS[name]; light(*(MORNING | {'forum_evening': (317, 3)}).get(name, (A.azimuth, A.sun))); cam.location = pos; aim = Vector(target)-Vector(pos); cam.rotation_euler = aim.to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens
     cam.data.shift_x, cam.data.shift_y = SHIFT[name][5:7] if name in SHIFT else (0, 0)
     if name in ROLL: cam.rotation_euler = (cam.rotation_euler.to_matrix() @ Matrix.Rotation(ROLL[name][0], 3, 'Z')).to_euler()
     scene.render.resolution_y = round(A.width*ROLL[name][1]) if name in ROLL else round(A.width*SHIFT[name][7]) if name in SHIFT else round(A.width*9/16)

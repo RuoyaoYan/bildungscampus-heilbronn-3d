@@ -13,5 +13,9 @@
   "flag": {"polyhaven": "terlenka", "res": "4k", "size": 0.27, "height": 0.0004, "metal": 0, "use": "flags, polyester weave"},
   "bark": {"polyhaven": "bark_platanus", "res": "2k", "size": 1.5, "height": 0.012, "metal": 0, "use": "broadleaf trunks"},
   "pinebark": {"polyhaven": "pine_bark", "res": "2k", "size": 2.0, "height": 0.03, "metal": 0, "use": "pine trunks"},
-  "steel": {"polyhaven": null, "size": 1.0, "metal": 1, "use": "frames, copings, railings, rails"}
+  "steel": {"polyhaven": null, "size": 1.0, "metal": 1, "use": "frames, copings, railings, rails"},
+  "plaster": {"polyhaven": "plastered_wall", "res": "4k", "size": 2.0, "height": 0.0012, "metal": 0, "use": "painted walls and ceilings"},
+  "polished": {"polyhaven": "concrete_floor_worn_001", "res": "4k", "size": 3.0, "height": 0.0006, "metal": 0, "gloss": 0.42, "use": "ground and sealed floors"},
+  "parquet": {"polyhaven": "rectangular_parquet", "res": "4k", "size": 2.25, "height": 0.001, "metal": 0, "gloss": 0.85, "use": "oak mosaic parquet"},
+  "terrazzo": {"polyhaven": "terrazzo_tiles", "res": "4k", "size": 2.0, "height": 0.0006, "metal": 0, "gloss": 0.6, "use": "terrazzo floors"}
 }

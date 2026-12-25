@@ -3,6 +3,7 @@
 // (Fischer et al., Footbridge 2022); plan positions measured on satellite pictures, lift and stairs after a photograph.
 import { at, col, edges, offset, inPoly } from './campus.js';
 import { block, lathe, local, place, span, spot } from './parts.js';
+import './car.js';
 import { ground } from './terrain.js';
 
 const DARK = '#54565a', GREY = '#8d9093', LOW = 8, RISE = 1;

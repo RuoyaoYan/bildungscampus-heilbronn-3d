@@ -109,9 +109,9 @@ I（aim）、V、B、C、D（外观依据用户实拍：高 21.8 m、底层玻�
 
 **真实感（Cycles 渲染图）**：天空是 Poly Haven 的实拍 HDRI [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)（CC0，8K），玻璃反射的就是这片云；窗后是 `tools/rooms.osl` 算出的有进深的房间，桌子、屏幕、灯和门都是示意；墙面、铺地和草地叠加了大片色差、雨痕和墙角积灰。这三项只在渲染图里有，网页版没有。
 
-**PBR 贴图**：14 种材质（条砖、旧砖、混凝土、铺装、沥青、碎石、草、木、织物、旗面、石材、两种树皮、钢），每种有基础色、粗糙度、法线、高度四张图。UV 以米为单位，纹理按真实尺寸重复，例如条砖贴图一张对应 3.02 m。
+**PBR 贴图**：18 种材质（条砖、旧砖、混凝土、铺装、沥青、碎石、草、木、织物、旗面、石材、两种树皮、钢，以及室内的抹灰、抛光地面、橡木拼花、水磨石），每种有基础色、粗糙度、法线、高度四张图。UV 以米为单位，纹理按真实尺寸重复，例如条砖贴图一张对应 3.02 m。
 
-- 11 种来自 [Poly Haven](https://polyhaven.com) 的扫描材质（CC0），真实尺寸从官方 API 读取：
+- 15 种来自 [Poly Haven](https://polyhaven.com) 的扫描材质（CC0），真实尺寸从官方 API 读取：
 
 | 用途 | 材质 | 实际尺寸 | 分辨率 |
 |---|---|---|---|
@@ -126,6 +126,10 @@ I（aim）、V、B、C、D（外观依据用户实拍：高 21.8 m、底层玻�
 | 旗面 | [terlenka](https://polyhaven.com/a/terlenka) | 0.27 m | 4K |
 | 阔叶树干 | [bark_platanus](https://polyhaven.com/a/bark_platanus) | 1.50 m | 2K |
 | 松树干 | [pine_bark](https://polyhaven.com/a/pine_bark) | 2.00 m | 2K |
+| 室内抹灰墙面和吊顶 | [plastered_wall](https://polyhaven.com/a/plastered_wall) | 2.00 m | 4K |
+| 抛光地面 | [concrete_floor_worn_001](https://polyhaven.com/a/concrete_floor_worn_001) | 3.00 m | 4K |
+| 橡木拼花地板 | [rectangular_parquet](https://polyhaven.com/a/rectangular_parquet) | 2.25 m | 4K |
+| 水磨石地面 | [terrazzo_tiles](https://polyhaven.com/a/terrazzo_tiles) | 2.00 m | 4K |
 
 - 校园的外墙是约 49 × 4 cm 的细长条砖，广场是宽约 40 cm、长短错缝的石板，Poly Haven 没有这两种。`tools/make_masonry.py` 按照片里的比例和真实尺寸画出砌法与砖缝，表面颗粒取自 Poly Haven 的 brick_wall_09 和 concrete_pavement。
 - 钢材用 `tools/make_textures.py` 生成的贴图：Poly Haven 的金属多为锈蚀板、花纹板或波纹板，与校园的钢构件不符。
@@ -162,11 +166,11 @@ for s in liv_hall boxes aldi_in liv liv_night liv_hill liv_atrium liv_top dhbw h
 npm run check     # 核对没有两份相同的网格数据
 ```
 
-当前结果：1007 份网格，29,356 个副本；存储 81 万个三角面，显示 611 万个；几何数据 53.5 MB，不共享则为 361.1 MB。网页版按距离切换精细和简化两种形状。
+当前结果：2721 份网格，132,260 个副本；存储 333 万个三角面，显示 3084 万个；几何数据 213.6 MB，不共享则为 1635.0 MB；完全相同的网格数据为 0 份。网页版按距离切换精细和简化两种形状。
 
 GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网栏杆的夹层和绿色钢梁依据设计方照片，房间尺寸是从照片估读的，接待台后面的部分为示意。其他室内见上文。窗帘是随机分布的。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
 
-**网页性能**：窗框、窗台、枕木、家具、树叶只在镜头靠近时绘制；看不见的面已删除；贴图为 1K WebP，在首帧之后加载；帧率低时自动降低分辨率。各楼的室内走近时才生成，离开后不再绘制；木格栅顶、条形木墙板、磨石子和拼花地板由着色器按米计算，不占三角面。网页版不用高度图，Cycles 才用。
+**网页性能**：窗框、窗台、枕木、家具、树叶只在镜头靠近时绘制；看不见的面已删除；贴图为 1K（砖和铺装 2K）WebP，在首帧之后加载，电脑上全部就绪后再在后台把 11 种地面、石材、木材换成 2K；镜头周围约 9 m 的草坪会长出真实草叶；帧率低时自动降低分辨率。各楼的室内走近时才生成，离开后不再绘制；木格栅顶和条形木墙板由着色器按米计算，不占三角面。网页版不用高度图，Cycles 才用。
 
 ## 校园外围
 
