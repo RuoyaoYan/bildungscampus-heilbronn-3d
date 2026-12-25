@@ -6,7 +6,7 @@
 
 **[▶ 打开就能玩：走进 Bildungscampus Heilbronn](https://claude.ai/artifact/VRJuyFeT7HS7ucy9m4XzsQ)**
 
-[![食堂地下大厅](render/hall.jpg)](https://claude.ai/artifact/VRJuyFeT7HS7ucy9m4XzsQ)
+[![图书馆](render/liv_hill.jpg)](https://claude.ai/artifact/VRJuyFeT7HS7ucy9m4XzsQ)
 
 电脑和手机的浏览器都能打开，不用安装。点「走进校园」就可以操控学生到处走。
 
@@ -18,24 +18,48 @@ python3 -m http.server 8000
 
 然后打开 <http://localhost:8000>。需要联网，three.js 从 jsDelivr 加载。
 
-`model/bildungscampus-heilbronn.glb` 可以直接导入 Blender、Unity、Godot 等软件。
+`model/bildungscampus-heilbronn.glb` 可以直接导入 Blender、Unity、Godot 等软件。图书馆室内是 `model/interior-library.glb`，其他楼的室内是 `model/interiors.glb`，原点相同，导入后位置对得上；同时导入图书馆室内时，删掉主文件里名字以 `R Glas` 开头的物体（远看时挡在玻璃后面的面）。
 
 ## 走进校园
 
 点「走进校园」，操控一个背双肩包的学生在校园里走。
 
 - 电脑：W A S D 或方向键走路，Shift 跑，拖动鼠标转视角，滚轮调远近，E 坐电梯或坐下。手机：左侧摇杆走路，拖动画面转视角。
-- 能进去的地方：食堂地下大厅、OpenSpace、GRAVITY 大厅；还能走校园桥、入口台阶、行人隧道和草丘顶。门会自动打开。其他楼没有室内资料，进不去。
-- 可行走的地面、墙和电梯在 `src/nav.js`，操控和镜头在 `src/walk.js`，人物由 `tools/make_student.py` 生成，室内在 `src/interior.js`。
+- 每栋楼都能从大门走进去，门会自动打开，楼梯和电梯能到每一层；在电梯前点楼层按钮，或按数字键。左上角的「进入其他楼」可以直接跳到某栋楼里。
+- 没有找到室内资料的楼，屏幕左下角会标「示意」：层数、窗户和大门跟外立面一致，房间布局和家具是示意，不代表真实情况。
+- 可行走的地面、墙和电梯在 `src/nav.js`，操控和镜头在 `src/walk.js`，人物由 `tools/make_student.py` 生成。食堂和 OpenSpace 大厅在 `src/interior.js`，图书馆在 `src/library.js`，其他楼在 `src/rooms.js`，画墙、窗、楼梯、电梯和家具的工具在 `src/inner.js`。
 
-| 食堂地下大厅 | OpenSpace |
+| 图书馆二楼 | 图书馆中庭 |
 |---|---|
-| ![](render/hall.jpg) | ![](render/openspace.jpg) |
+| ![](render/liv_hill.jpg) | ![](render/liv_atrium.jpg) |
+
+![图书馆外观](render/liv.jpg)
+
+| DHBW（M 栋）中庭 | HHN（S 栋）中庭 | 礼堂 |
+|---|---|---|
+| ![](render/dhbw.jpg) | ![](render/hhn.jpg) | ![](render/aula.jpg) |
+
+### 有资料的室内
 
 | 室内 | 依据 | 估算的部分 |
 |---|---|---|
 | 食堂 | 建筑师的地下层平面图和剖面图：大厅轮廓、庭院、16 根柱子、楼梯、电梯、餐台、每张长桌和圆桌的位置与朝向，地下层深 4.7 m；椅子、灯、墙面和餐台外观依据 Roland Halbe 的照片 | 餐台里的菜品、厨房墙上的窗口、靠墙卡座的细节 |
-| OpenSpace | 官网的平面图：柱网、主入口、西侧两个门、阶梯舞台、自动贩卖机墙、斜桥、各房间；外观、行车、绿植、家具依据官网媒体照片和用户实拍 | 层高、二层玻璃房间的范围、桌椅的具体摆放；南段（TUM）和北端（42）不能进 |
+| OpenSpace 大厅 | 官网的平面图：柱网、主入口、西侧两个门、阶梯舞台、自动贩卖机墙、斜桥、各房间；外观、行车、绿植、家具依据官网媒体照片和用户实拍 | 层高、二层玻璃房间的范围、桌椅的具体摆放 |
+| 图书馆 LIV（R） | Auer Weber 项目页、BauNetz 和图书馆建筑博客上的 Roland Halbe 等人的照片：双层玻璃立面、逐层错开的弧形中庭、中庭边的白色栏板、灯带和阅览座、二楼地毯小丘和红橙色沙发、红色旋转楼梯、木格栅顶、顶楼的整圈玻璃、玻璃屋顶、门口的水池和 LIV 立体字。每层放什么依据图书馆官网：一楼咨询台、自助借还机、储物柜、报刊和自动售货机，二楼学习区，三楼和五楼的小组学习室，三、四楼的复印间，四、六楼的电话间，六楼的媒体实验室 | 没有找到平面图：中庭弧线、楼梯、核心筒、柱子的位置和尺寸从照片目测；书架和书桌的数量、小组学习室等房间的具体位置 |
+| M（DHBW） | 照片：条砖端墙前的两跑楼梯、对面三层玻璃教室、深色磨石子地、橙褐色木墙、黑色沙发，转角咖啡厅的白色吧台、黑色格栅顶、绿色墙面和橙色吊灯；中庭的位置和大小量自总平面图 | 房间划分、核心筒位置；楼上三层办公室 |
+| N（HHN） | 照片：木纹混凝土端墙、玻璃学习区、浅色磨石子地、木条墙板、方形灯板、两层高的入口厅；中庭量自总平面图 | 房间划分、楼上三层办公室 |
+| S、T（HHN） | 照片：四层白色框架中庭、玻璃教室、木墙板、玻璃屋顶、中庭里的楼梯、约 200 座的讲堂；中庭的数量、位置和大小量自总平面图 | 照片没有注明是哪一栋，两栋用了同一种做法；讲堂放在 T 栋北端是推测；房间划分 |
+| L（TUM） | 照片：相对的电梯和白色墙板、橡木拼花地、顶层会议室的环形灯、白色教室 | 楼层平面、二层挑空的范围、会议室在哪一层 |
+| 礼堂 Aula（H） | 主办方手册里带尺寸的平面图：门斗、门厅、大厅、舞台、可升降台阶、会议层的每个房间；照片：木墙木顶、灰色座椅、蓝色幕布、两侧屏幕 | 层高、门厅上方的夹层、座位数（手册为最多 514 座） |
+| 论坛楼 Forum（A） | 同一手册里带尺寸的平面图：大厅、舞台、门厅、入口 | 平面图没有标方向，按门朝东侧绿地放置；二楼和北半部 |
+
+### 示意的室内
+
+I（aim）、V、B、C、D、hip 高楼、Edisonstraße 3、Etzelstraße 38、学生公寓、OpenSpace 楼的 TUM / 42 部分、GRAVITY 楼上各层（中庭、楼梯和层数依据 Baumeister 的报道）、两座停车楼 G 和 K（车位和坡道按常见尺寸）。有这些楼的室内照片或平面图时，可以在 `src/rooms.js` 里换成真实布局。
+
+| 食堂地下大厅 | OpenSpace |
+|---|---|
+| ![](render/hall.jpg) | ![](render/openspace.jpg) |
 
 | 食堂取餐区 | OpenSpace 咖啡区 |
 |---|---|
@@ -86,7 +110,8 @@ npm install && npm run export
 **Cycles 渲染**（Blender 5，`pip install bpy`）：
 
 ```bash
-for s in hall counters cafe osyard woodtables openspace mensa mensa_edge entrance lift court flags lobby steps flag_detail gravity plaza aerial tunnel terrace axis; do python tools/render_cycles.py $s --samples 20 --width 1600; done   # 每张单独一个进程，省内存
+node tools/export_glb.mjs rooms M S H      # dhbw、hhn、aula 三张用的单栋室内
+for s in liv liv_hill liv_atrium dhbw hhn aula hall counters cafe osyard woodtables openspace mensa mensa_edge entrance lift court flags lobby steps flag_detail gravity plaza aerial tunnel terrace axis; do python tools/render_cycles.py $s --samples 20 --width 1600; done   # 每张单独一个进程，省内存
 ```
 
 法线图与高度图（Bump）叠加；织物有绒毛和透光，钢材为各向异性金属，玻璃按菲涅尔反射。太阳高度角 33–38°，远处的空气透视由深度图合成。棱边用 Bevel 节点柔化 4–9 mm；各空间有低密度体积雾（`MIST`，每米 0.0016–0.004；航拍和旗面特写不加）。树冠和松针在渲染脚本里单独生成。
@@ -105,9 +130,9 @@ npm run check     # 核对没有两份相同的网格数据
 
 当前结果：1007 份网格，29,356 个副本；存储 81 万个三角面，显示 611 万个；几何数据 53.5 MB，不共享则为 361.1 MB。网页版按距离切换精细和简化两种形状。
 
-GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网栏杆的夹层和绿色钢梁依据设计方照片，房间尺寸是从照片估读的，接待台后面的部分为示意。食堂和 OpenSpace 的室内见上文。其他楼没有室内，窗帘是随机分布的。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
+GRAVITY 底层是透明的：云杉木格、深色地面、阶梯看台、带网栏杆的夹层和绿色钢梁依据设计方照片，房间尺寸是从照片估读的，接待台后面的部分为示意。其他室内见上文。窗帘是随机分布的。遮阳百叶的开合、灯杆和旗杆的五金细节也是示意。
 
-**网页性能**：窗框、窗台、枕木、家具、树叶只在镜头靠近时绘制；看不见的面已删除；贴图为 1K WebP，在首帧之后加载；帧率低时自动降低分辨率。网页版不用高度图，Cycles 才用。
+**网页性能**：窗框、窗台、枕木、家具、树叶只在镜头靠近时绘制；看不见的面已删除；贴图为 1K WebP，在首帧之后加载；帧率低时自动降低分辨率。各楼的室内走近时才生成，离开后不再绘制；木格栅顶、条形木墙板、磨石子和拼花地板由着色器按米计算，不占三角面。网页版不用高度图，Cycles 才用。
 
 ## 校园外围
 
@@ -165,7 +190,7 @@ npm run export    # campus.json → .glb
 | I | 西面、南面、东面的窗位依据照片；灰色混凝土底座 | 北面的窗位 |
 | H、D | 砖墙、横向长窗 | 窗位；A、B、C 没有找到照片，按 D 处理 |
 | K | 横向金属百叶 | G 没有找到照片，按 K 处理 |
-| R | 双层玻璃幕墙 | 分格 |
+| R | 双层玻璃幕墙、铜灰色框、屋顶百叶和玻璃女儿墙、内凹的入口，依据照片 | 每面 10 格；内层窄窗的排列 |
 | 食堂 | 两座相对切开的草丘；切口边缘从东北端贴地升起、到西南端最高；弧形玻璃立面、金属檐带、玻璃栏板、蛋形下沉庭院和椭圆采光井 | 最高点 4.84 m 和 4.05 m，由五张 Roland Halbe 的照片反算；庭院和采光井的位置取自建筑师平面图 |
 | iL | 白墙、连续阳台、退台顶层（依据建筑师效果图，不是实景照片） | 平面、层数 |
 | OS | 西面依据官网照片：红砖、弧拱窗、白色卷帘、石窗台、黑色拱形门斗、浅灰金属屋面；东面依据室内照片里的窗 | 窗距、高度、南北两端 |
@@ -182,7 +207,7 @@ npm run export    # campus.json → .glb
 - E38 按 2 层处理；E3 的地址点落在标为 Fügerstraße 1 的建筑内，按同一栋处理。
 - M 楼南侧的木桌椅、GRAVITY 前的野餐桌和大花盆依据用户 2025 年秋的实拍，数量和间距从照片估读。
 - 遮阳伞、灯杆、自行车架、屋顶设备、车道线都是示意；松树的位置依据照片目测。
-- 除南侧和西侧街面外，地形按平地处理；除食堂、OpenSpace 和 GRAVITY 底层外，没有室内。F 楼（Hofkammer）没有建模，那里计划改建高楼。
+- 除南侧和西侧街面外，地形按平地处理；F 楼（Hofkammer）没有建模，那里计划改建高楼。
 
 ## 数据来源
 
@@ -202,6 +227,9 @@ npm run export    # campus.json → .glb
 - [Dieter Schwarz Stiftung：GRAVITY 启用](https://www.dieter-schwarz-stiftung.de/aktuelles/campus-founders-gravity-eroeffnet-in-heilbronn-eine-neue-adresse-fuer-entrepreneurship-und-co-innovation-in-europa.html)
 - [wissensstadt.hn：Hofkammer 地块新高楼计划](https://www.wissensstadt.hn/backstage/heilbronn-plant-in-die-hoehe-neues-hochhaus-fuer-den-bildungscampus/)
 - Auer Weber 各楼项目页：[13 号 M 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-cooperative-state-university-bw.html)、[12 号 N 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-hochschule-hn-gebaeude-n.html)、[9 号 L 楼](https://www.auer-weber.de/en/projects/details/bildungscampus-instituts-und-buerohochhaus.html)（立面尺寸量自这些照片，照片本身不收录）
+- 图书馆：[Auer Weber](https://www.auer-weber.de/en/projects/details/bildungscampus-liv-library.html)、[HHN：各层设施](https://www.hs-heilbronn.de/en/bildungscampus-b9c3b3bdc893ea28)、[bibliotheksbau.blogspot.com](https://bibliotheksbau.blogspot.com/)
+- M、N 楼室内：[Auer Weber 新闻稿（PDF，2017）](https://www.auer-weber.de/fileadmin/media/AW/Aktuelles/2016/170117_HCH_BA1/AuerWeber_PM_Bildungscampus_Heilbronn.pdf)；S、T 楼：[Auer Weber](https://www.auer-weber.de/en/projects/details/bildungscampus-heilbronn-university-buildings-s-and-t.html)
+- 礼堂和论坛楼：[活动场地手册（PDF）](https://bildungscampus.hn/fileadmin/user_upload/SCS_O-INFO_Broschuere_Veranstaltungen_EN.pdf)
 - [Auer Weber：Bildungscampus 总体规划](https://www.auer-weber.de/en/projects/details/bildungscampus-masterplan-und-staedtebau.html)
 
 照片只用来核对外观，仓库里没有收录任何照片，模型是自己制作的，贴图来自 Poly Haven（CC0）和自制。

@@ -15,27 +15,31 @@ const PEOPLE = [       // others: colours, and a loop they walk
 ];
 const SIT = [{ jacket: '#506a86' }, { jacket: '#a4483c', hat: '#3a2a20' }, { jacket: '#d6cfbf', hat: '#1b1816' }, { jacket: '#47604a', hat: '#8a5f3c' }, { jacket: '#2b2d31', hat: '#2b211b' }, { jacket: '#c49a3f', hat: '#15120f' }, { jacket: '#7b6a86', hat: '#5a3c28' }, { jacket: '#3a4a5c', hat: '#caa777' }];
 
-export function makeWalk({ campus, scene, cam, ctl, canvas, light, shadow, load, touch }) {
-  const { walk } = campus, keys = new Set(), look = { yaw: 0, pitch: .12, dist: 3.3, want: 3.3 }, stick = { x: 0, y: 0, id: null }, me = { x: 0, y: 0, z: 0 }, drag = new Map(), head = new THREE.Vector3(), eye = new THREE.Vector3(), warm = new THREE.Color('#fff2dc'), floorTone = new THREE.Color('#dccdb2');
+export function makeWalk({ campus, scene, cam, ctl, canvas, light, shadow, load, touch, ensure }) {
+  const { walk } = campus, keys = new Set(), look = { yaw: 0, pitch: .12, dist: 3.3, want: 3.3 }, stick = { x: 0, y: 0, id: null }, me = { x: 0, y: 0, z: 0 }, drag = new Map(), head = new THREE.Vector3(), eye = new THREE.Vector3(), warm = new THREE.Color('#fff2dc'), floorTone = new THREE.Color('#dccdb2'), cool = new THREE.Color('#fffbf3'), pale = new THREE.Color('#e4dfd5');
   for (const r of walk.rooms) { const s = r.start || r.enter, z = r.name === '食堂' ? -4.7 : 1; PLACES[r.name === '食堂' ? '食堂里' : r.name] = [...s.at, z, ...s.look]; if (r.name === 'OpenSpace') PLACES['OpenSpace 门口'] = [...r.enter.at, 1, ...r.enter.look]; }
+  for (const r of walk.later) { PLACES[r.name] = { r }; for (const v of r.views) PLACES[v] = { r, v }; }
   let on = false, student = null, others = [], face = 0, vz = 0, speed = 0, run = false, inside = 0, seat = null, action = null, still = 0, blob = null, moved = 1e9, sx = 0, sy = 0, ready = null, lens = null;
-  const people = () => [me, ...others.filter(o => o.near).map(o => o.at)];
+  let D0 = null, add0 = null, here = null; const people = () => [me, ...others.filter(o => o.near).map(o => o.at)];
 
   function prepare() { return ready ??= load().then(D => {
     const shade = new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 64, height: 64 })), c = shade.image.getContext('2d'), g = c.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.5, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64);
-    const disc = new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI/2), mat = new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), add = (lk, size) => { const s = makeStudent(D, lk, size), b = new THREE.Mesh(disc, mat); b.position.y = .025; s.object.add(b); s.blob = b; s.object.traverse(o => { o.receiveShadow = o.isSkinnedMesh; }); scene.add(s.object); s.object.visible = false; return s; };
+    const disc = new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI/2), mat = new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), add = (lk, size) => { const s = makeStudent(D, lk, size), b = new THREE.Mesh(disc, mat); b.position.y = .025; s.object.add(b); s.blob = b; s.object.traverse(o => { o.receiveShadow = o.isSkinnedMesh; }); scene.add(s.object); s.object.visible = false; return s; }; D0 = D; add0 = add;
     student = add({}, 1);
     others = PEOPLE.slice(0, touch ? 4 : 6).map(([lk, path, z], i) => { const s = add(lk, .94 + (i*37 % 12)/100), at = { x: path[0][0], y: path[0][1], z: z ?? 0 }; at.z = walk.floorAt(at.x, at.y, at.z + .3); return { s, at, path, k: 1, v: 1.15 + (i*17 % 10)/30, a: 0, near: false }; });
     const chairs = walk.seats.filter((_, i) => i % 7 === 2 || i >= walk.seats.length - 2); chairs.slice(-(touch ? 5 : 8)).forEach((q, i) => { const s = add(SIT[i], .95 + (i % 3)*.03); s.sit = true; s.taken = q; q.taken = true; s.object.position.set(q[0], q[2], -q[1]); s.object.rotation.y = q[3]; s.object.children[0].traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; }); others.push({ s, at: { x: q[0], y: q[1], z: q[2] }, near: false }); });
   }); }
 
   function put(name) {
-    const [x, y, z, lx, ly] = PLACES[name]; seat = null; if (student) student.sit = false; Object.assign(me, { x, y, z: walk.floorAt(x, y, z + .4) }); vz = me.z; look.yaw = Math.atan2(lx - x, ly - y); look.pitch = .1; face = Math.PI - look.yaw; speed = 0; moved = 1e9; still = 0; look.dist = look.want = cam.aspect < 1 ? 4.3 : 3.3;
+    let P = PLACES[name]; if (!Array.isArray(P)) { const r = ensure(P.r), s = P.v ? r.views[P.v] : r.start || r.enter; P = [s.at[0], s.at[1], s.at[2] ?? .1, ...s.look]; crowd(r); } const [x, y, z, lx, ly] = P; seat = null; if (student) student.sit = false; Object.assign(me, { x, y, z: walk.floorAt(x, y, z + .4) }); vz = me.z; look.yaw = Math.atan2(lx - x, ly - y); look.pitch = .1; face = Math.PI - look.yaw; speed = 0; moved = 1e9; still = 0; look.dist = look.want = cam.aspect < 1 ? 4.3 : 3.3;
   }
+  // a few people at the desks of a room that was just built
+  const more = (r, n) => { if (!D0 || r.crowd || !r.seats?.length) return; r.crowd = true; const free = walk.seats.filter(q => q[4] === r && !q.taken), step = Math.max(1, Math.floor(free.length/n)); for (let i = 0, k = 0; i < free.length && k < n; i += step, k++) { const q = free[i], s = add0(SIT[(k*3 + free.length) % SIT.length], .95 + (k % 3)*.03); s.sit = true; q.taken = true; s.object.position.set(q[0], q[2], -q[1]); s.object.rotation.y = q[3]; s.object.children[0].traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; }); others.push({ s, room: r, at: { x: q[0], y: q[1], z: q[2] }, near: false }); } };
+  function crowd(r) { more(r, r.key === 'R' ? (touch ? 5 : 12) : touch ? 2 : 4); }
   async function start(place = '食堂门口') {
     await prepare(); if (!on) { on = true; ctl.enabled = false; lens = { fov: cam.fov, near: cam.near, pos: cam.position.clone(), target: ctl.target.clone() }; cam.clearViewOffset(); cam.fov = 58; cam.near = .16; cam.updateProjectionMatrix(); document.body.classList.add('walking'); } put(place); student.object.visible = true; canvas.focus?.({ preventScroll: true });
   }
-  function stop() { if (!on) return; on = false; seat = null; keys.clear(); student.object.visible = false; for (const o of others) { o.s.object.visible = false; o.near = false; } document.body.classList.remove('walking'); cam.fov = lens.fov; cam.near = lens.near; cam.position.copy(lens.pos); ctl.target.copy(lens.target); cam.updateProjectionMatrix(); ctl.enabled = true; inside = 0; light(0); shadow(null); }
+  function stop() { if (!on) return; on = false; floors(null); here = null; $('where').hidden = true; seat = null; keys.clear(); student.object.visible = false; for (const o of others) { o.s.object.visible = false; o.near = false; } document.body.classList.remove('walking'); cam.fov = lens.fov; cam.near = lens.near; cam.position.copy(lens.pos); ctl.target.copy(lens.target); cam.updateProjectionMatrix(); ctl.enabled = true; inside = 0; light(0); shadow(null); }
 
   // --- controls
   const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], KeyD: [1, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -51,9 +55,13 @@ export function makeWalk({ campus, scene, cam, ctl, canvas, light, shadow, load,
   $('run').onclick = () => { run = !run; $('run').setAttribute('aria-pressed', run); };
   $('act').onclick = () => action?.go();
 
+  function ride(q) { $('fade').classList.add('on'); setTimeout(() => { Object.assign(me, { x: q[0], y: q[1], z: walk.floorAt(q[0], q[1], q[2] + .4) }); vz = me.z; moved = 1e9; look.yaw += Math.PI; face += Math.PI; setTimeout(() => $('fade').classList.remove('on'), 500); }, 420); }
+  let panel = null; function floors(l, k) { const box = $('floors'), id = l ? l.stops.length + '|' + k + '|' + l.stops[0].join() : null; if (id === panel) return; panel = id; box.hidden = !l; box.replaceChildren(); if (!l) return; const t = document.createElement('span'); t.textContent = touch ? '电梯' : '电梯（按数字键）'; box.append(t); l.stops.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = `${i + 1} 楼`; b.disabled = i === k; b.onclick = () => ride(q); box.append(b); }); }
+  addEventListener('keydown', e => { if (on && panel && /^Digit[1-9]$/.test(e.code)) $('floors').querySelectorAll('button')[+e.code[5] - 1]?.click(); });
   function offer() {      // what one can do here: ride a lift, sit down, get up
     let a = null; if (seat) a = { text: '站起来', go() { const [x, y, z, r] = seat; student.sit = false; const s = seat; seat = null; for (const d of [.75, .95, 1.2]) for (const t of [Math.PI, Math.PI*.75, -Math.PI*.75, Math.PI/2, -Math.PI/2]) { const p = { x: x + Math.sin(r + t)*d, y: y - Math.cos(r + t)*d, z }; if (Math.abs(walk.floorAt(p.x, p.y, z) - z) > .1 || !walk.sight([p.x + .01, p.y], [p.x + .3, p.y], z + .5, z + .5, .3)) continue; const q = { ...p }; walk.step(q, .02, .02); if (Math.hypot(q.x-p.x, q.y-p.y) < .2) { Object.assign(me, q); return; } } Object.assign(me, { x: s[0], y: s[1], z: s[2] }); } };
-    else { for (const l of walk.lifts) for (const [p, q, t] of [[l.low, l.high, '坐电梯上去'], [l.high, l.low, '坐电梯下去']]) if (Math.hypot(p[0]-me.x, p[1]-me.y) < 1.5 && Math.abs(p[2]-me.z) < 1) a = { text: t, go() { $('fade').classList.add('on'); setTimeout(() => { Object.assign(me, { x: q[0], y: q[1], z: walk.floorAt(q[0], q[1], q[2] + .4) }); vz = me.z; moved = 1e9; look.yaw += Math.PI; setTimeout(() => $('fade').classList.remove('on'), 500); }, 420); } };
+    let cab = null; if (!seat) for (const l of walk.lifts) if (l.stops) { const k = l.stops.findIndex(p => Math.hypot(p[0]-me.x, p[1]-me.y) < 1.7 && Math.abs(p[2]-me.z) < 1); if (k >= 0) cab = [l, k]; } floors(...(cab || [null]));
+    if (!seat) { for (const l of walk.lifts) if (!l.stops) for (const [p, q, t] of [[l.low, l.high, '坐电梯上去'], [l.high, l.low, '坐电梯下去']]) if (Math.hypot(p[0]-me.x, p[1]-me.y) < 1.5 && Math.abs(p[2]-me.z) < 1) a = { text: t, go() { ride(q); } };
       if (!a) { let b = 1.15; for (const s of walk.seats) { const d = Math.hypot(s[0]-me.x, s[1]-me.y); if (!s.taken && d < b && Math.abs(s[2]-me.z) < .4) { b = d; a = { text: '坐下', go() { seat = s; student.sit = true; Object.assign(me, { x: s[0], y: s[1], z: s[2] }); face = s[3]; speed = 0; } }; } } } }
     if (a?.text !== action?.text) { $('act').hidden = !a; $('act').textContent = a ? a.text + (touch ? '' : '（E）') : ''; } action = a;
   }
@@ -66,14 +74,15 @@ export function makeWalk({ campus, scene, cam, ctl, canvas, light, shadow, load,
     if (goal) { const dx = sn*iy + cs*ix, dy = cs*iy - sn*ix, want = Math.atan2(dx, -dy); turn = Math.atan2(Math.sin(want - face), Math.cos(want - face)); face += turn*Math.min(1, dt*10); }
     if (speed) { const x0 = me.x, y0 = me.y; walk.step(me, Math.sin(face)*speed*dt, -Math.cos(face)*speed*dt); real = Math.min(speed, Math.hypot(me.x-x0, me.y-y0)/Math.max(dt, 1e-3)); }
     vz += (me.z - vz)*Math.min(1, dt*13); student.turn = clamp(turn, -1, 1); student.update(dt, real); student.object.position.set(me.x, vz, -me.y); student.object.rotation.y = face; student.blob.visible = !seat;
+    const room0 = walk.rooms.find(r => r.within(me.x, me.y, me.z + .3)); if (room0 !== here) { here = room0; $('where').hidden = !here; if (here) { $('where').replaceChildren(here.name); if (here.sketch) { const i = document.createElement('i'); i.textContent = '示意'; $('where').append(i, here.note || '没有找到室内照片，布局是示意'); } crowd(here); } }
     // the others
-    for (const o of others) { const d = Math.hypot(o.at.x-me.x, o.at.y-me.y); o.near = d < 85 && !(o.s.sit && me.z > -1 && o.at.z < -1 && d > 34); o.s.object.visible = o.near; if (o.s.sit) { if (o.near) o.s.update(dt, 0); continue; }
+    for (const o of others) { const d = Math.hypot(o.at.x-me.x, o.at.y-me.y); o.near = d < 85 && !(o.room && (!o.room.object.visible || Math.abs(o.at.z - me.z) > 6 && room0 !== o.room)) && !(o.s.sit && me.z > -1 && o.at.z < -1 && d > 34); o.s.object.visible = o.near; if (o.s.sit) { if (o.near) o.s.update(dt, 0); continue; }
       const q = o.path[o.k], ex = q[0]-o.at.x, ey = q[1]-o.at.y, r = Math.hypot(ex, ey); if (r < .5) { o.k = (o.k + 1) % o.path.length; continue; } const w = Math.atan2(ex, -ey), t = Math.atan2(Math.sin(w - o.a), Math.cos(w - o.a)), wait = d < 1.1 && Math.abs(o.at.z - me.z) < 1.5 && (me.x-o.at.x)*ex + (me.y-o.at.y)*ey > 0; o.a += t*Math.min(1, dt*3.5); const v = wait ? 0 : o.v;
       o.at.x += Math.sin(o.a)*v*dt; o.at.y -= Math.cos(o.a)*v*dt; if (o.near) { o.at.z += (walk.floorAt(o.at.x, o.at.y, o.at.z) - o.at.z)*Math.min(1, dt*12); o.s.turn = clamp(t, -1, 1); o.s.update(dt, v); o.s.object.position.set(o.at.x, o.at.z, -o.at.y); o.s.object.rotation.y = o.a; } }
     // doors
     const P = people(); for (const d of walk.doors) { const near = P.some(p => Math.abs(p.z - d.z) < 1.2 && Math.hypot(p.x-d.mid[0], p.y-d.mid[1]) < 2.3); if (near || d.open) { d.open = clamp(d.open + (near ? 1.9 : -1.2)*dt, 0, 1); d.object.rotation.y = d.a0 + d.swing*d.open*d.open*(3 - 2*d.open); } }
     // light: rooms get their own lamps
-    const room = walk.rooms.find(r => r.within(me.x, me.y, me.z + .3)); inside += ((room ? 1 : 0) - inside)*Math.min(1, dt*3.5); if (Math.abs(inside - (room ? 1 : 0)) < .004) inside = room ? 1 : 0; light(inside, warm, floorTone);
+    const room = room0; inside += ((room ? 1 : 0) - inside)*Math.min(1, dt*3.5); if (Math.abs(inside - (room ? 1 : 0)) < .004) inside = room ? 1 : 0; light(inside, room?.key ? cool : warm, room?.key ? pale : floorTone, room?.key ? 2.45 : 2.15);
     // camera behind the back, in front of walls, below ceilings
     look.dist += (look.want - look.dist)*Math.min(1, dt*8); const h = seat ? 1.15 : 1.52, D = look.dist, cp = Math.cos(look.pitch), off = [sn*cp*D, cs*cp*D], z0 = vz + h; let zt = z0 + Math.sin(look.pitch)*D, k = walk.sight([me.x, me.y], [me.x - off[0], me.y - off[1]], z0, zt); k = Math.max(.1, k - (k < 1 ? .25/D : 0));
     let cx = me.x - off[0]*k, cy = me.y - off[1]*k, cz = z0 + (zt - z0)*k; const fl = walk.floorAt(cx, cy, Math.max(me.z, cz), 0); if (fl > -100 && cz < fl + .25) cz = fl + .25; if (room && room.within(cx, cy, vz + 1)) cz = Math.min(cz, room.ceil(cx, cy, me.z) - .35); if (!room && me.z < -1.4) cz = Math.min(cz, -1.15);
@@ -81,5 +90,5 @@ export function makeWalk({ campus, scene, cam, ctl, canvas, light, shadow, load,
     if (Math.hypot(me.x-sx, me.y-sy) > 26 || moved > 1e8) { sx = me.x; sy = me.y; moved = 0; shadow([me.x, me.y]); }
     offer(); still = goal || drag.size || others.some(o => o.near && !o.s.sit) ? 0 : still + dt; return still < 3;
   }
-  return { start, stop, update, places: Object.keys(PLACES), get on() { return on; }, me, look, stick, keys, get people() { return others; }, get student() { return student; } };
+  return { start, stop, update, places: Object.keys(PLACES), PLACES, get on() { return on; }, me, look, stick, keys, get people() { return others; }, get student() { return student; } };
 }

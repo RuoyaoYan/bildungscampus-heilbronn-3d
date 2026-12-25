@@ -9,7 +9,8 @@ import { diningHall, factoryShell, openSpace } from './interior.js';
 import { doorLeaves, walkPlan } from './nav.js';
 import { surroundings } from './surroundings.js';
 import { bridge, resample, street } from './street.js';
-import { Library, block, local, place, span, spot } from './parts.js';
+import { HOUSES, courtRoof, gateOf, planFrame } from './rooms.js';
+import { Library, block, local, place, smooth, span, spot } from './parts.js';
 
 // Long horizontal windows. Each rule returns the openings of one storey as [from, to] fractions of the facade.
 const ribbon = {
@@ -53,9 +54,18 @@ function rng(seed) {            // small seeded generator, so every build is ide
 }
 const neg = v => [-v[0], -v[1], -v[2]];
 
+// Doorways: every face of a facade is cut along the door openings, so that one can really walk through. A cut is a frame plus width and height.
+const halfPlane = (p, k, v, g) => { const out = []; p.forEach((a, i) => { const b = p[(i+1)%p.length], x = (a[k] - v)*g, y = (b[k] - v)*g; if (x >= 0) out.push(a); if ((x > 0 && y < 0) || (x < 0 && y > 0)) { const t = x/(x - y); out.push(a.map((q, j) => q + (b[j] - q)*t)); } }); return out; };
+function carve(pts, cuts) {
+  for (const c of cuts) { const q = pts.map(([x, y, z]) => { const a = x - c.m[0], b = -z - c.m[1]; return [x, y, z, a*c.u[0] + b*c.u[1], a*c.n[0] + b*c.n[1]]; }), w = c.w/2, lo = (k) => Math.min(...q.map(v => v[k])), hi = k => Math.max(...q.map(v => v[k]));
+    if (lo(4) > .7 || hi(4) < -.7 || lo(3) > w - .001 || hi(3) < -w + .001 || lo(1) > c.z + c.h - .001 || hi(1) < c.z + .001) continue;
+    const mid = halfPlane(halfPlane(q, 3, -w, 1), 3, w, -1); return [halfPlane(q, 3, -w, -1), halfPlane(q, 3, w, 1), halfPlane(mid, 1, c.z + c.h, 1), halfPlane(mid, 1, c.z, -1)].filter(v => v.length > 2).map(v => v.map(r => r.slice(0, 3))); }
+  return null;
+}
 class Mesher {                  // collects coloured faces into one indexed geometry; UVs are in metres
-  constructor(rot = 0) { this.p = []; this.n = []; this.c = []; this.t = []; this.i = []; this.cos = Math.cos(rot); this.sin = Math.sin(rot); }
-  add(pts, up, col) {           // convex face; `up` = the side it should be seen from
+  constructor(rot = 0, cuts = null) { this.cuts = cuts; this.p = []; this.n = []; this.c = []; this.t = []; this.i = []; this.cos = Math.cos(rot); this.sin = Math.sin(rot); }
+  add(pts, up, col) {           // convex face; `up` = the side it should be seen from; col = one colour or one per corner
+    if (this.cuts) { const rest = carve(pts, this.cuts); if (rest) { const c = this.cuts; this.cuts = null; for (const q of rest) this.add(q, up, col); this.cuts = c; return; } }
     let n = null;
     for (let k = 2; k < pts.length && !n; k++) {
       const [a, b, c] = [pts[0], pts[k-1], pts[k]], u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], v = [c[0]-a[0], c[1]-a[1], c[2]-a[2]];
@@ -64,9 +74,9 @@ class Mesher {                  // collects coloured faces into one indexed geom
     }
     if (!n) return;
     const flip = n[0]*up[0]+n[1]*up[1]+n[2]*up[2] < 0; if (flip) n = neg(n);
-    const base = this.p.length/3, h = Math.hypot(n[0], n[2]) || 1, tx = n[2]/h, tz = -n[0]/h, flat = Math.abs(n[1]) > 0.75;
+    const base = this.p.length/3, h = Math.hypot(n[0], n[2]) || 1, tx = n[2]/h, tz = -n[0]/h, flat = Math.abs(n[1]) > 0.75, many = Array.isArray(col); let g = 0;
     for (const q of pts) {
-      this.p.push(q[0], q[1], q[2]); this.n.push(n[0], n[1], n[2]); this.c.push(col.r, col.g, col.b);
+      this.p.push(q[0], q[1], q[2]); this.n.push(n[0], n[1], n[2]); { const q = many ? col[g] : col; g++; this.c.push(q.r, q.g, q.b); }
       if (flat) this.t.push(q[0]*this.cos + q[2]*this.sin, q[0]*this.sin - q[2]*this.cos); else this.t.push(q[0]*tx + q[2]*tz, q[1]);
     }
     for (let k = 2; k < pts.length; k++) this.i.push(base, base + (flip ? k : k-1), base + (flip ? k-1 : k));
@@ -119,19 +129,21 @@ class Mesher {                  // collects coloured faces into one indexed geom
 }
 const SOLID = { trunk: .2, pinetree: .28, lamp: .12, streetlamp: .12, mast: .09, spotmast: .16, fingerpost: .1, signal: .12, catenary: .2, bollard: .1, parasol: .06, table: .42, woodtable: .62, picnic: .8, planter: .7, car: .95, hedge: .5 };      // things one walks around
 const SHADE = { longtable: [4.4, 2.5], roundtable: [2.4, 2.4], sofa: [3, 1.7], seat: [1.7, 1.4], cube: [1.1, 1.1], desk: [2.4, 1.6], pouf: [1.5, 1.1], sidetable: [1.2, 1.2], hightable: [2.3, 2.1], shelf: [2, .95], board: [2, 1], screen: [1.5, 1.2], pot: [1.2, 1.2], lattice: [1.3, 1.2], counter: [1, 1] };      // soft contact shadows, only in the viewer
-let solids = [];
+let solids = [], REAL = false;
 class Kit {                     // one Mesher per material; `detail` parts are only drawn close to the camera
-  constructor() { this.parts = new Map(); this.lib = new Library(Mesher); }
-  put(...a) { const r = SOLID[a[0]]; if (r && !a[0].endsWith('Lo')) { const e = a[2].elements, k = Math.hypot(e[0], e[1], e[2]); if (a[0] === 'car') for (const s of [-1.35, 0, 1.35]) solids.push([e[12] + e[0]*s, -(e[14] + e[2]*s), r, e[13] - .5, e[13] + 1.6]); else solids.push([e[12], -e[14], r*Math.min(k, 1.6), e[13] - 1, e[13] + 2.2]); } const f = SHADE[a[0]]; if (f) { const m = a[2].clone(); m.elements[13] += a[0] === 'lattice' ? .012 : .008; this.lib.put('shade', f, m, { far: 70 }); } this.lib.put(...a); }        // a copy of a shared shape from parts.js
+  constructor({ rot = 0, cuts = null, quiet = false } = {}) { this.parts = new Map(); this.lib = new Library(Mesher); this.rot = rot; this.cuts = cuts; this.quiet = quiet; this.real = REAL; this.open = []; }
+  put(...a) { if (this.cuts && blocked(a, this.cuts)) return; const r = !this.quiet && SOLID[a[0]]; if (r && !a[0].endsWith('Lo')) { const e = a[2].elements, k = Math.hypot(e[0], e[1], e[2]); if (a[0] === 'car') for (const s of [-1.35, 0, 1.35]) solids.push([e[12] + e[0]*s, -(e[14] + e[2]*s), r, e[13] - .5, e[13] + 1.6]); else solids.push([e[12], -e[14], r*Math.min(k, 1.6), e[13] - 1, e[13] + 2.2]); } const f = SHADE[a[0]]; if (f) { const m = a[2].clone(); m.elements[13] += a[0] === 'lattice' ? .012 : .008; this.lib.put('shade', f, m, { far: 70 }); } this.lib.put(...a); }        // a copy of a shared shape from parts.js
   get(mat, detail = false) {
-    const k = mat + (detail ? '+' : ''); if (!this.parts.has(k)) this.parts.set(k, new Mesher(mat === 'paving' ? PAVING_ANGLE : 0)); return this.parts.get(k);
+    if (mat === 'shade' && REAL) return null; const k = mat + (detail ? '+' : ''); if (!this.parts.has(k)) this.parts.set(k, new Mesher(mat === 'paving' ? PAVING_ANGLE : this.rot, this.cuts)); return this.parts.get(k);
   }
   group(mats, name) {
     const g = new THREE.Group(); g.name = name;
-    for (const [k, m] of this.parts) if (m.i.length) { const mat = k.replace('+', ''); const o = m.mesh(mats[mat], `${name} ${k}`, k.endsWith('+')); if (mat === 'clear' || mat === 'pane' || mat === 'frost') o.castShadow = false; g.add(o); }
+    for (const [k, m] of this.parts) if (m.i.length) { const mat = k.replace('+', ''); const o = m.mesh(mats[mat], `${name} ${k}`, k.endsWith('+')); if (/^(clear|pane|frost|shade|glow)$/.test(mat)) o.castShadow = false; if (mat === 'slats') { const n = o.geometry.attributes.normal, c = Math.round(127*m.cos), q = Math.round(127*m.sin); for (let i = 0; i < n.count && !REAL; i++) { n.array[3*i] = c; n.array[3*i+1] = 0; n.array[3*i+2] = q; } } g.add(o); }      // the normal of a slatted ceiling carries the direction of the slats, see makeMaterials
     this.lib.build(mats, g, mats.mode || 'batched'); return g;
   }
 }
+const blocked = ([name, args, M], cuts) => { if (!/^(window|blind|sill)/.test(name)) return false; const e = M.elements, w = name === 'sill' ? 1 : args[0], h = name === 'window' ? args[1] : .1, x = e[12] + e[0]*w/2, y = -(e[14] + e[2]*w/2), W = w*Math.hypot(e[0], e[2]);
+  return cuts.some(c => { const a = x - c.m[0], b = y - c.m[1], t = a*c.u[0] + b*c.u[1], d = a*c.n[0] + b*c.n[1]; return Math.abs(d) < 1 && Math.abs(t) < (W + c.w)/2 - .06 && (name === 'blind' ? e[13] - .5 : e[13]) < c.z + c.h - .06 && e[13] + h > c.z + .06; }); };
 export const at = (e, u, d, y) => [e.a[0] + e.u[0]*u + e.n[0]*d, y, -(e.a[1] + e.u[1]*u + e.n[1]*d)];
 export function edges(poly) {
   return poly.map((a, i) => { const b = poly[(i+1) % poly.length], len = Math.hypot(b[0]-a[0], b[1]-a[1]);
@@ -158,10 +170,23 @@ function behind(kit, r, Q, up, tint) {
   const v = r(); if (v > .34) return; const c = new THREE.Color(v < .1 ? '#b9b5ab' : v < .2 ? '#8f938f' : '#a39c8f'), G = kit.get('glass'), put = (a, b, lo, hi, k) => G.quad(Q(a, lo), Q(b, lo), Q(b, hi), Q(a, hi), up, c.clone().multiplyScalar(k));
   if (v < .2) { const w = .25 + r()*.7, right = r() < .5, n = Math.max(3, Math.round(w*9)); for (let i = 0; i < n; i++) { const a = w*i/n, b = w*(i+1)/n; put(right ? 1-b : a, right ? 1-a : b, 0, 1, i % 2 ? .82 : 1); } } else put(0, 1, 1 - (.25 + .7*r()), 1, 1);
 }
+// Surfaces drawn by a few lines of shader in metres; without WebGL (GLB export) they are plain tinted materials.
+function ribbed(m, code, slats) {
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRib; varying vec2 vAxis; varying vec3 vWorld;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRib = uv; vWorld = (modelMatrix*vec4(position, 1.)).xyz;');
+    if (slats) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vAxis = normal.xz; vec3 objectNormal = vec3(0., -1., 0.);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRib; varying vec2 vAxis; varying vec3 vWorld;').replace('#include <color_fragment>', `#include <color_fragment>\n{ ${code} }`);
+  }; m.customProgramCacheKey = () => m.name; return m;
+}
 export function makeMaterials() {
   const std = (name, o) => Object.assign(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, ...o }), { name });
   const m = Object.fromEntries(PBR.map(k => [k, std(k, k === 'steel' ? { metalness: 1, roughness: 0.38 } : k === 'fabric' || k === 'flag' ? { side: THREE.DoubleSide, roughness: 1 } : {})]));
   return { ...m, paint: std('paint', { roughness: 0.5 }), glow: Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true }), { name: 'glow' }), plaster: std('plaster', { roughness: .85, emissive: new THREE.Color('#fff0d6'), emissiveIntensity: .2 }), shade: Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, side: THREE.DoubleSide, premultipliedAlpha: true, transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { name: 'shade' }), clear: std('clear', { roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }), pane: std('pane', { roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false }), leaves: std('leaves', { side: THREE.DoubleSide, roughness: 0.75 }), frost: std('frost', { roughness: 0.22, transparent: true, opacity: 0.5, depthWrite: false }), polished: std('polished', { roughness: 0.22 }), plants: std('plants', {}), water: std('water', { roughness: 0.08, metalness: 0.1 }),
+    slats: ribbed(std('slats', { roughness: .8 }), `vec3 V0 = normalize(cameraPosition - vWorld); vec2 ax = normalize(vAxis); float x = vRib.x/.1, w = fwidth(x), f = fract(x), W = .4, L = dot(V0.xz, ax)/max(abs(V0.y), .04), D = (L < 0. ? 1. - f : f - W)*.1/max(abs(L), .001), hit = 1. - smoothstep(.07, .09, D), gap = mix(.05, mix(.62, .2, clamp(D/.09, 0., 1.)), hit), e = abs(f - W*.5); e = min(e, 1. - e);
+      float k = mix(gap, 1., clamp(.5 + (W*.5 - e)/max(w, .001), 0., 1.)), mean = W + (1. - W)*mix(.05, .36, min(1., abs(L)*1.5)); diffuseColor.rgb *= mix(k, mean, smoothstep(.3, .9, w))*(.94 + .12*fract(sin(floor(x)*78.2)*437.5));`, true),      // timber slats, 10 cm apart: depth and shade are worked out per pixel, so they neither flicker nor cost triangles
+    ribs: ribbed(std('ribs', { roughness: .62 }), `float x = vRib.x/.034, w = fwidth(x), g = .5 + .5*cos(6.2832*x), b = floor(vRib.x/.62), fade = smoothstep(.1, .3, w); diffuseColor.rgb *= mix(mix(.58, 1.06, smoothstep(.12, .5, g)), .92, fade)*(.94 + .12*fract(sin(b*41.7 + floor(vRib.y/2.4)*7.)*137.3)); float j = abs(fract(vRib.x/.62) - .5); diffuseColor.rgb *= mix(1., .72, smoothstep(.494, .497, j)*(1. - smoothstep(.02, .2, w*.034)));`),      // grooved wood panels
+    terrazzo: ribbed(std('terrazzo', { roughness: .34 }), `vec2 c = vRib/.013; float w = max(fwidth(c.x), fwidth(c.y)), h = fract(sin(dot(floor(c + .35*sin(c.yx*1.7)), vec2(41.3, 289.1)))*43758.5); diffuseColor.rgb *= 1. + (h - .5)*.5*(1. - smoothstep(.3, 1.2, w)); vec2 q = abs(fract(vRib/6.) - .5); diffuseColor.rgb *= 1. - .25*step(.4992, max(q.x, q.y))*(1. - smoothstep(.01, .05, w*.013));`),
+    parquet: ribbed(std('parquet', { roughness: .5 }), `float r = floor(vRib.y/.16), o = fract(sin(r*12.9)*43.7)*.022, x = (vRib.x + o)/.022, w = fwidth(x), c = floor(x), h = fract(sin(c*91.7 + r*47.3)*437.5); diffuseColor.rgb *= mix(.80 + .36*h, .98, smoothstep(.3, 1.3, w)); float j = min(abs(fract(x) - .5), 1.); diffuseColor.rgb *= 1. - .22*smoothstep(.44, .5, j)*(1. - smoothstep(.1, .5, w)); diffuseColor.rgb *= .96 + .08*fract(sin(r*3.1 + floor(vRib.x/1.3)*5.3)*91.7);`),
     glass: std('glass', { roughness: 0.06, metalness: 0.25 }),
     lit: std('lit', { roughness: 0.14, metalness: 0.25, emissive: new THREE.Color('#ffc774'), emissiveIntensity: 0 }) };
 }
@@ -196,7 +221,7 @@ function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open
           const a = p === 1 ? e.len + D : p*e.len, z = q*e.len; if (a > u) bx(W, u, a, lo, hi, 0, D, wall, 'itu'); u = z; if (z <= a) continue;
           const cnt = Math.max(1, Math.round((z - a)/1.35)), at4 = (v, y) => at(e, v, d(0.04), y), drop = f && /brick/.test(st.mat) && rb() < 0.16 ? [.4, .7, 1][Math.floor(rb()*3)] : 0;
           for (let c = 0; c < cnt; c++) { const x0 = a + (z - a)*c/cnt, x1 = a + (z - a)*(c + 1)/cnt;
-            kit.get(rnd() < 0.4 ? 'lit' : 'glass').quad(at4(x0, lo), at4(x1, lo), at4(x1, hi), at4(x0, hi), [e.n[0]*sgn, 0, -e.n[1]*sgn], tmp.copy(glass).multiplyScalar(0.85 + rnd()*0.35));
+            kit.get(rnd() < 0.4 ? 'lit' : 'glass').quad(at4(x0, lo), at4(x1, lo), at4(x1, hi), at4(x0, hi), [e.n[0]*sgn, 0, -e.n[1]*sgn], tmp.copy(glass).multiplyScalar(0.85 + rnd()*0.35)); if (sgn > 0) kit.open.push({ a: e.a, u: e.u, x0, x1, y0: lo, y1: hi });
             behind(kit, rb, (p, q) => at(e, x0 + (x1-x0)*p, d(.052), lo + (hi-lo)*q), [e.n[0]*sgn, 0, -e.n[1]*sgn]);
             win(e, sgn, x0, x1 - x0, lo, hi - lo); if (drop) shade(e, sgn, x0, x1 - x0, hi, hi - lo, drop); }
           kit.put('sill', ['#5b5e60'], place(e, a - .02, 0, lo, { sgn, w: z - a + .04, scale: [z - a + .04, 1, 1] }), { far: 160 });
@@ -214,7 +239,7 @@ function volume(kit, b, poly, holes, y0, levels, st, rnd, roofPlant = true, open
           else { put(a, z, lo, hi); const cnt = st.mull || 2; for (let c = 0; c < cnt; c++) win(e, sgn, a + (z-a)*c/cnt, (z-a)/cnt, lo, hi - lo); if (!ground) kit.put('sill', [STEEL], place(e, a - .02, 0, lo, { sgn, w: z - a + .04, scale: [z - a + .04, 1, 1] }), { far: 160 }); } continue; }
         const pane = kit.get(!st.unlit && rnd() < (st.glass ? 0.55 : 0.4) ? 'lit' : 'glass'), k = 0.85 + rnd()*0.35, q = (u, y) => at(e, u, d(0.04), y);
         pane.quad(q(a, lo), q(z, lo), q(z, hi), q(a, hi), [e.n[0]*sgn, 0, -e.n[1]*sgn], tmp.copy(glass).multiplyScalar(k));
-        if (st.unlit) continue;
+        if (st.unlit) continue; if (sgn > 0) { const m = z - a > 1.5 && st.mat !== 'steel' ? st.mull || 2 : 1; for (let c = 0; c < m; c++) kit.open.push({ a: e.a, u: e.u, x0: a + (z-a)*c/m, x1: a + (z-a)*(c+1)/m, y0: lo, y1: hi }); }
         const cnt = z - a > 1.5 && st.mat !== 'steel' ? st.mull || 2 : 1, wd = (z - a)/cnt, drop = !ground && /brick/.test(st.mat) && rb() < 0.14 ? [.4, .7, 1][Math.floor(rb()*3)] : 0;
         for (let c = 0; c < cnt; c++) { if (st.mat !== 'steel') behind(kit, rb, (p, q) => at(e, a + wd*(c+p), d(.052), lo + (hi-lo)*q), [e.n[0]*sgn, 0, -e.n[1]*sgn]); win(e, sgn, a + wd*c, wd, lo, hi - lo, st.mat === 'steel'); if (drop) shade(e, sgn, a + wd*c, wd, hi, hi - lo, drop); }
         if (!ground && st.mat !== 'steel') kit.put('sill', [STEEL], place(e, a - .02, 0, lo, { sgn, w: z - a + .04, scale: [z - a + .04, 1, 1] }), { far: 160 });
@@ -247,19 +272,19 @@ function rooftop(kit, poly, holes, top, st, rnd, roofPlant) {
 // `skip` lists edges without a wall; `flush` lists [edge, end] pairs where the wall runs on in the neighbouring volume.
 function elevation(kit, poly, faces, y0, top, st, rnd, { skip = [], flush = [], plinth = 0, core = [[poly, y0, top - .7]], coping = true } = {}) {
   const W = kit.get(st.mat), C = kit.get('concrete'), wall = col(st.wall), D = .32, P = kit.get('paint'), F = kit.get('steel', true), tmp = new THREE.Color(), rb = rng(Math.round(poly[0][0]*97 + poly[0][1]*31 + y0)), mm = v => +v.toFixed(3), grey = col('#7e8083'), dark = col('#3a3c3f');
-  for (const [p, a, b] of core) W.walls(p, a, b, col('#33353a'));
+  for (const [p, a, b] of core) edges(p).forEach((e, k) => { if (!skip.includes(k)) W.quad(at(e, 0, 0, a), at(e, e.len, 0, a), at(e, e.len, 0, b), at(e, 0, 0, b), [e.n[0], 0, -e.n[1]], col('#33353a')); });
   edges(poly).forEach((e, k) => { if (skip.includes(k)) return;
     const N = [e.n[0], 0, -e.n[1]], open = faces[k] || [], L = e.len, from = flush.some(q => q[0] === k && !q[1]) ? 0 : -D, to = flush.some(q => q[0] === k && q[1]) ? L : L + D;
-    const ys = [...new Set([y0, top, ...(plinth ? [plinth] : []), ...open.flatMap(o => [o[2], o[3]])])].filter(y => y >= y0 && y <= top).sort((a, b) => a - b);
+    const ys = [...new Set([y0, top, top - .72, ...(plinth ? [plinth] : []), ...open.flatMap(o => [o[2], o[3]])])].filter(y => y >= y0 && y <= top).sort((a, b) => a - b);
     for (let i = 0; i + 1 < ys.length; i++) { const lo = ys[i], hi = ys[i+1], mid = (lo + hi)/2, list = open.filter(o => o[2] < mid && o[3] > mid).sort((a, b) => a[0] - b[0]); let u = from;
-      for (const [p, q] of [...list, [1e9]]) { const a = Math.min(p <= .01 ? from : p, to); if (a > u + .01) (mid < plinth ? C : W).box(e, u, a, lo, hi, i + 2 === ys.length ? -.25 : 0, D, mid < plinth ? grey : wall, i + 2 === ys.length ? '' : 'i'); u = q >= L - .01 ? to : q; if (u >= to) break; } }
+      for (const [p, q] of [...list, [1e9]]) { const a = Math.min(p <= .01 ? from : p, to); if (a > u + .01) (mid < plinth ? C : W).box(e, u, a, lo, hi, lo > top - .73 ? -.25 : 0, D, mid < plinth ? grey : wall, lo > top - .73 ? '' : 'i'); u = q >= L - .01 ? to : q; if (u >= to) break; } }
     if (coping) kit.put('coping', [-.29, D + .04, STEEL], place(e, from - .03, 0, top, { w: to - from + .06, scale: [to - from + .06, 1, 1] }), { far: 900 });
     for (const [a, b, lo, hi, kind] of open) { if (kind === 'o') continue;
       const big = kind === 'c' || kind === 'p', m = kind === 'p' ? .42 : 0, u0 = a + m, u1 = b - m, y1 = hi - m, w = u1 - u0;
       const n = kind === 'n' ? 2 : Math.max(1, Math.round(w/(big ? 1.75 : 1.3))), rows = big ? (y1 > 6 ? [lo, 2.7, 5, y1] : [lo, 2.7, y1]) : [lo, hi], drop = !big && rb() < (kind ? .12 : .22);
       for (let c = 0; c < n; c++) for (let r = 0; r + 1 < rows.length; r++) { const x0 = u0 + w*c/n, x1 = u0 + w*(c + 1)/n, p = rows[r], q = rows[r+1], Q = (u, v) => at(e, x0 + (x1 - x0)*u, .052, p + (q - p)*v), G = (u, y) => at(e, u, .04, y);
         kit.get(rnd() < (big ? .6 : .4) ? 'lit' : 'glass').quad(G(x0, p), G(x1, p), G(x1, q), G(x0, q), N, tmp.set(big ? '#43564f' : '#2f3a3f').multiplyScalar(.85 + rnd()*.35));
-        if (!big) behind(kit, rb, Q, N); kit.put('window', [mm(x1 - x0), mm(q - p), FRAME, big], place(e, x0, 0, p, { w: x1 - x0 }), { near: 38 });
+        kit.open.push({ a: e.a, u: e.u, x0, x1, y0: p, y1: q }); if (!big) behind(kit, rb, Q, N); kit.put('window', [mm(x1 - x0), mm(q - p), FRAME, big], place(e, x0, 0, p, { w: x1 - x0 }), { near: 38 });
         if (drop && rb() < .75) kit.put('blind', [mm(x1 - x0), Math.round((q - p - .2)/.075*[.55, .8, 1][Math.floor(rb()*3)])], place(e, x0, 0, q, { w: x1 - x0 }), { near: 32 }); }
       if (!big && lo > .5) kit.put('sill', ['#5b5e60'], place(e, a - .02, 0, lo, { w: b - a + .04, scale: [b - a + .04, 1, 1] }), { far: 160 });
       if (kind === 'p') { const c = (a + b)/2; for (const [p, q, r, s] of [[a, u0, 0, hi], [u1, b, 0, hi], [u0, u1, y1, hi], [c - .25, c + .25, 0, y1]]) P.box(e, p, q, r, s, 0, D + .05, dark, 'i'); P.box(e, u0, u1, 4.1, 4.45, 0, .2, dark, 'i'); }
@@ -291,6 +316,7 @@ function measured(kit, b, st, rnd) {
 }
 export const triangulate = (poly, holes) => { const v = r => r.map(q => new THREE.Vector2(q[0], q[1])); return THREE.ShapeUtils.triangulateShape(v(poly), holes.map(v)); };
 export const col = c => new THREE.Color(c);
+const ccwRect = b => { const [edge, a, z, d0, d1] = b.key === 'M' ? [2, 26.8, 43.8, 11.3, 21.8] : [0, 21.3, 36.7, 13, 20.8], f = planFrame(b.poly, edge); return [[a, d0], [z, d0], [z, d1], [a, d1]].map(([s, d]) => [f.A[0] + f.u[0]*s + f.n[0]*d, f.A[1] + f.u[1]*s + f.n[1]*d]); };
 const rect = (x, y, l, w, u) => [[-l/2, -w/2], [l/2, -w/2], [l/2, w/2], [-l/2, w/2]].map(([a, b]) => [x + a*u[0] - b*u[1], y + a*u[1] + b*u[0]]);
 
 // Street furniture. Positions are schematic; the terrace belongs to the cafeteria on the ground floor of M.
@@ -304,11 +330,17 @@ function furniture(kit, terrace, racks) {
   { const C = COURT, at2 = (u, d) => [C.a[0] + C.u[0]*u - C.n[0]*d, C.a[1] + C.u[1]*u - C.n[1]*d], z = C.low + .05; for (const [u, d, c, a] of [[33.5, -3.6, '#a9a69d', .2], [29.4, -3.2, '#a9a69d', -.15], [12.5, -3.8, '#8fa06a', .3], [8, -3.2, '#8fa06a', -.2]]) kit.put('picnic', [c], spot(...at2(u, d), z, [C.u[0]*Math.cos(a) - C.u[1]*Math.sin(a), C.u[1]*Math.cos(a) + C.u[0]*Math.sin(a)]), { far: 260 });
     for (const [u, d] of [[17.2, -4.2], [15.2, -3.4], [4.6, -3.4]]) { kit.put('planter', [], spot(...at2(u, d), z), { far: 400 }); kit.put('shrub', [Math.round(u) % 3], spot(...at2(u, d), z + .8, [1, 0], .95), { near: 45, far: 600 }); } for (const [u, d] of [[25.6, -5], [27.2, -5.1], [19.6, -5], [31.2, -5.1]]) kit.put('slab', [1.3, .6, .5, '#b3aea4'], spot(...at2(u, d), z, C.u), { far: 260 }); }
   for (let i = 0; i < 9; i++) kit.put('hoop', [], spot(...xy(racks, 3 + i*.95, 3), .05, racks.n), { far: 160 });
-  for (const [x, y] of [[12, 13], [17.5, 26], [23, 39], [-66, -46], [-6, -30], [-52, -88]]) kit.put('lamp', [], spot(x, y, ground(x, y) + .045, [.92, -.39]), { far: 420 });
+  for (const [x, y] of [[12, 13], [17.5, 26], [23, 39], [-66, -46], [-6, -30]]) kit.put('lamp', [], spot(x, y, ground(x, y) + .045, [.92, -.39]), { far: 420 });
   [['WISSEN TEILEN', 0], ['BILDUNG', 2.1], ['AULA', 4.2], ['DIETER SCHWARZ STIFTUNG', 0]].forEach(([t, ph], i) => { const [x, y] = [[-29.6, -69], [-33.2, -67.5], [-36.8, -66], [-40.3, -64.5]][i]; kit.put('mast', [], spot(x, y, .045, [.92, -.39], .92), { far: 900 }); kit.put('flag', ['#2b5a93', ph, t, '#ffffff'], spot(x, y, 6.9, [.92, -.39], .92), { near: 40, far: 900 }); });      // four blue flags in front of the Aula; the second and third text cannot be read
   // bollards and signs beside the bridge stair, positions solved from Kiliansmännle's photograph
   for (const [x, y] of [[-13.11,-53.52],[-13.47,-54.61],[-14.61,-56.59],[-15.44,-58.2],[-16.13,-59.67],[-16.66,-61.01],[-17.32,-62.48],[-17.79,-63.85]]) kit.put('bollard', [], spot(x, y, .045), { far: 220 });
   kit.put('slab', [.62, .34, 2.35, '#2f3234'], spot(-9.92, -49.91, .04, [.92, -.39]), { far: 400 }); kit.put('slab', [.62, .16, 2.5, '#2b2d2f'], spot(-15.29, -59.28, .04, [.92, -.39]), { far: 400 });
+}
+
+// Portal of an entrance that was cut into a facade.
+function doorway(kit, g) {
+  const e = { a: [g.m[0] - g.u[0]*g.w/2, g.m[1] - g.u[1]*g.w/2], u: g.u, n: g.n }, P = local(kit.get('paint'), e), c = col('#34383a'); kit.cuts = null; for (const m of kit.parts.values()) m.cuts = null;
+  for (const [a, b] of [[-.1, 0], [g.w, g.w + .1]]) block(P, a, b, g.z, g.z + g.h + .1, -.2, .38, .008, c); block(P, 0, g.w, g.z + g.h, g.z + g.h + .1, -.2, .38, .008, c); P.quad([0, g.z + .052, -.3], [g.w, g.z + .052, -.3], [g.w, g.z + .052, .7], [0, g.z + .052, .7], [0, 1, 0], col('#55565a'));
 }
 
 // Pitched roof over the long rectangular part of a hall.
@@ -410,14 +442,18 @@ function dashes(line, on, off, f) {   // calls f(a, b) for each dash along a pol
 }
 
 export function buildCampus(data, mats = makeMaterials(), opt = {}) {
-  solids = []; mats.mode = opt.mode; mats.shared = new Map(); const root = new THREE.Group(); root.name = 'Bildungscampus Heilbronn';
+  solids = []; REAL = opt.mode === 'instanced'; mats.mode = opt.mode; mats.shared = new Map(); const root = new THREE.Group(); root.name = 'Bildungscampus Heilbronn';
   const [X0, X1, Y0, Y1] = data.base, rnd = rng(74076);
 
   // ground, streets, tracks
   const gk = new Kit(), rk = new Kit(), slab = [[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]];
   gk.get('concrete').walls(slab, -5, 0, col('#8c4a36')); const canteen = plan(data.mounds), within = p => canteen.holes.filter(h => h.every(q => inPoly(...q, p))).map(h => h.slice().reverse()); gk.get('concrete').cap(slab, within(slab), 0, col('#a29f98'));
   let step = 0; const lift = () => (step = (step + 1) % 13)*0.0008;      // overlapping pieces never share a plane
-  for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat); g.walls(a.poly, 0, y, col(c)); g.cap(a.poly, within(a.poly), y, col(c)); }
+  const knoll = [];
+  for (const a of data.areas) { const [c, y0, mat] = GROUND[a.kind], y = y0 + lift(), g = gk.get(mat), m = centroid(a.poly), here = Math.hypot(m[0] - 42, m[1] - 78) < 16;
+    if (here && a.kind === 'water') { gk.get('concrete').prism(a.poly, [scaled(a.poly, .9).reverse()], 0, .42, col('#a5a199')); gk.get('water').cap(scaled(a.poly, .905), [], .3, col('#3f5a5c')); continue; }      // basin in front of the library: concrete rim, dark water
+    if (here && a.kind === 'grass') { const n = 8, H = k => .07 + .95*(1 - k*k)**1.5, P = (i, j) => { const q = lerp(m, a.poly[j % a.poly.length], i/n); return [q[0], H(i/n), -q[1]]; }; gk.get('concrete').walls(a.poly, 0, .3, col('#a5a199')); for (let i = 0; i < n; i++) for (let j = 0; j < a.poly.length; j++) { const N = i => { const k = i/n; return j => { const p = a.poly[j % a.poly.length], dx = p[0]-m[0], dy = p[1]-m[1], l = Math.hypot(dx, dy), s = 2.85*k*Math.sqrt(1 - k*k)/l, q = Math.hypot(1, s); return [dx/l*s/q, 1/q, -dy/l*s/q]; }; }, Q = [P(i, j), P(i+1, j), P(i+1, j+1), P(i, j+1)]; smooth(g, Q, [N(i)(j), N(i+1)(j), N(i+1)(j+1), N(i)(j+1)], Q.map(q => [q[0], -q[2]]), col(c)); }
+      const edge = (x, y) => { let b = 0; a.poly.forEach((p, i) => { const q = a.poly[(i+1)%a.poly.length], X = p[0]-m[0], Y = p[1]-m[1], U = q[0]-m[0], V = q[1]-m[1], d = X*V - Y*U, s = ((x-m[0])*V - (y-m[1])*U)/d, t = (X*(y-m[1]) - Y*(x-m[0]))/d; if (s >= -1e-6 && t >= -1e-6) b = s + t; }); return Math.min(1, b); }; knoll.push({ poly: a.poly, z: (x, y) => H(edge(x, y)) + .01, hill: true }); continue; } g.walls(a.poly, 0, y, col(c)); g.cap(a.poly, within(a.poly), y, col(c)); }
   // the delivery road ends at the bollards; paths across the paved squares are not visible there, so only those across lawns are drawn
   const lawns = data.areas.filter(a => ['grass', 'scrub'].includes(a.kind)).map(a => a.poly), squares = data.areas.filter(a => a.kind === 'campus').map(a => a.poly), shown = q => !(q[0] > -100 && q[0] < -38 && q[1] > -22 && q[1] < 45) && lawns.some(g => inPoly(...q, g)) || !squares.some(g => inPoly(...q, g)), runs = l => { const out = []; let r = []; for (const q of resample(l, 1)) if (shown(q)) r.push(q); else { if (r.length > 8) out.push(r); r = []; } if (r.length > 8) out.push(r); return out; };
   for (const r of data.roads) if (r.kind === 'road') {
@@ -466,14 +502,15 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     const o = L.group(mats, 'Umland'); o.children.forEach(k => { k.castShadow = false; }); root.add(o); }
 
   // campus buildings
-  const buildings = new Map(); let lobby = null;
+  const buildings = new Map(), later = []; let lobby = null;
   for (const b of data.buildings) {
-    let st = STYLES[b.style]; const m = new Kit(), r = rng([...b.key].reduce((s, c) => s*31 + c.charCodeAt(0), 0)*991);
+    let st = STYLES[b.style]; const house = HOUSES[b.key], gate = house?.gate ? gateOf(b, house) : null, m = new Kit({ cuts: gate }), r = rng([...b.key].reduce((s, c) => s*31 + c.charCodeAt(0), 0)*991);
     let anchor = centroid(b.poly);
-    if (b.key === 'M' || b.key === 'N') {
+    if (house?.shell) house.shell(m, b);
+    else if (b.key === 'M' || b.key === 'N') {
       // Three-storey base with an atrium and three more storeys at the southern end of M and the northern end of N.
       const v = headed(m, b, st, r), z0 = v.low;
-      const e = edges(v.body)[1], s = centroid(v.body), sky = rect(s[0], s[1], 17, 10.5, e.u);
+      const e = edges(v.body)[1], sky = ccwRect(b);      // position and size after the site plan of the architects
       m.get('lit').cap(sky, [], z0 + 1.1, col('#9fbcc0')); m.get('steel').walls(sky, z0, z0 + 1.1, col('#c3c9ca'));
       const [q0, q1, q2, q3] = sky;                      // glazing bars of the atrium roof
       for (let k = 0; k <= 8; k++) { m.get('steel', true).ribbon([lerp(q0, q1, k/8), lerp(q3, q2, k/8)], 0.08, z0 + 1.14, col('#c3c9ca')); m.get('steel', true).ribbon([lerp(q0, q3, k/8), lerp(q1, q2, k/8)], 0.08, z0 + 1.14, col('#c3c9ca')); }
@@ -484,8 +521,9 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     } else if (b.parts) {
       b.parts.forEach(p => { volume(m, b, p, [], 0, b.levels - 1, st, r, false); volume(m, b, scaled(p, 0.86), [], (b.levels - 1)*b.h, 1, { ...st, shift: 0 }, r, false); balconies(m, p, b.h, b.levels); });
       anchor = lerp([0, 0], b.parts.map(p => centroid(p)).reduce((s, c) => [s[0]+c[0], s[1]+c[1]]), 1/b.parts.length);
-    } else volume(m, b, b.poly, b.holes, 0, b.levels, st, r, !st.gable);
+    } else { const court = b.key === 'S' || b.key === 'T'; volume(m, b, b.poly, b.holes, 0, b.levels, st, r, !st.gable && !court); if (court) courtRoof(m, b, b.levels*b.h); }
     if (st.gable) gable(m.get('oldbrick'), b.poly, b.levels*b.h + 0.76, st.gable, st.hollow);
+    if (gate) for (const g of gate) doorway(m, g); if (house) later.push({ b, house, gate, open: m.open });
     const grp = m.group(mats, `${b.key} ${b.name}`); grp.children.forEach(k => { k.userData.key = b.key; });
     if (b.style === 'gravity') grp.position.y = COURT.low;
     grp.userData = { key: b.key }; root.add(grp);
@@ -526,8 +564,12 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     for (let i = 0; i < Math.min(500, w*h/60); i++) { const x = Math.min(...xs)+rnd()*w, y = Math.min(...ys)+rnd()*h; if (inPoly(x, y, a.poly) && !inPoly(x, y, photo) && !planted.some(q => Math.hypot(q[0]-x, q[1]-y) < 4)) rnd() < .5 ? trees([x, y], .7 + rnd()*.7) : tk.put('shrub', [Math.floor(rnd()*3)], spot(x, y, ground(x, y), [Math.cos(i), Math.sin(i)], .9 + rnd()*.8), { near: 45, far: 1500 }); }
   }
   root.add(tk.group(mats, 'Bäume'));
-  leaves.push(...os.leaves, lobby.leaves);
+  leaves.push(...os.leaves, lobby.leaves); for (const { b, house, gate } of later) if (house.leaves) leaves.push(...house.leaves(b)); else for (const g of gate || []) { const P = t => [g.m[0] + g.u[0]*t - g.n[0]*.05, g.m[1] + g.u[1]*t - g.n[1]*.05]; leaves.push({ a: P(-g.w/2 + .02), b: P(g.w/2 - .02), z: g.z + .055, h: +(g.h - .07).toFixed(2), room: P(0).map((v, i) => v - g.n[i]*6) }); }
   const doors = (c => leaves.flatMap(l => doorLeaves(l, () => new Kit(), mats, c)))(new Map()); doors.forEach(d => root.add(d.object));
-  const walk = walkPlan({ data, canteen, hall, os, lobby, crossing, solids }); walk.doors = doors; hall.object = inner; os.object = osIn;
+  const walk = walkPlan({ data, canteen, hall, os, lobby, crossing, solids, knoll, gates: later.flatMap(l => l.gate || []) }); walk.doors = doors; hall.object = inner; os.object = osIn;
+  // Rooms of the other buildings are only drawn when somebody comes near. Until then a pane closes the doorway.
+  const ctx = { ...mats }; walk.later = later.map(({ b, house, gate, open }) => { const pk = new Kit(); if (house.plug) house.plug(pk, b); else for (const g of gate || []) { const P = (t, y) => [g.m[0] + g.u[0]*t, y, -(g.m[1] + g.u[1]*t)]; pk.get('glass').quad(P(-g.w/2, g.z), P(g.w/2, g.z), P(g.w/2, g.z + g.h), P(-g.w/2, g.z + g.h), [g.n[0], 0, -g.n[1]], col('#3c4a4c')); } const plug = pk.group(ctx, `${b.key} Glas`); root.add(plug);
+    const shell = (b.parts || [b.poly]).flat(), c = [0, 1].map(k => (Math.min(...shell.map(p => p[k])) + Math.max(...shell.map(p => p[k])))/2), room = { key: b.key, name: house.name, sketch: !!house.sketch, note: house.note, views: house.views || [], glass: !!house.plug, mid: c, R: Math.max(...shell.map(p => Math.hypot(p[0]-c[0], p[1]-c[1]))), shell, parts: b.parts || [b.poly], plug, built: null };
+    room.build = () => { if (room.built) return room.built; const kit = new Kit({ quiet: true, rot: house.rot ? house.rot(b) : 0 }), r = house.build(kit, b, { open, data, gate }); room.built = Object.assign(r, { key: b.key, sketch: room.sketch, note: room.note, object: kit.group(ctx, `${b.key} innen`) }); if (!opt.apart) root.add(r.object); walk.join(r); return r; }; return room; });
   delete mats.mode; delete mats.shared; return { root, buildings, context, mats, base: data.base, walk };
 }

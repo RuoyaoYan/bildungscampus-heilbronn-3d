@@ -57,7 +57,7 @@ async function start() {
 
   const base = { color: new THREE.Color(), ground: new THREE.Color(), power: 1 }, shiny = ['steel', 'polished', 'glass', 'lit']; let indoor = 0;
   let lamps = null, indoors = false;
-  function roomLight(k, warm, tone) { if ((k > .5) !== indoors) { indoors = k > .5; lamps ||= pmrem.fromScene(new RoomEnvironment(), .04).texture; for (const m of shiny) mats[m].envMap = indoors ? lamps : env.texture; } if (k === indoor && k === 0) return; indoor = k; sky.color.copy(base.color); sky.groundColor.copy(base.ground); if (k) { sky.color.lerp(warm, k); sky.groundColor.lerp(tone, k); } sky.intensity = base.power*(1 - k) + 2.15*k; mats.plaster.emissiveIntensity = .2 - .12*k; for (const m of shiny) mats[m].envMapIntensity = indoors ? (m === 'steel' ? .55 : .3) : base[m]*(1 - .62*k); }
+  function roomLight(k, warm, tone, power = 2.15) { if ((k > .5) !== indoors) { indoors = k > .5; lamps ||= pmrem.fromScene(new RoomEnvironment(), .04).texture; for (const m of shiny) mats[m].envMap = indoors ? lamps : env.texture; } if (k === indoor && k === 0) return; indoor = k; sky.color.copy(base.color); sky.groundColor.copy(base.ground); if (k) { sky.color.lerp(warm, k); sky.groundColor.lerp(tone, k); } sky.intensity = base.power*(1 - k) + power*k; mats.plaster.emissiveIntensity = .2 - .12*k; for (const m of shiny) mats[m].envMapIntensity = indoors ? (m === 'steel' ? .55 : .3) : base[m]*(1 - .62*k); }
   let dirty = true, fly = null;
   const redraw = () => { dirty = true; };
   ctl.addEventListener('change', redraw);
@@ -145,11 +145,14 @@ async function start() {
   $('lab').onchange = e => { $('labels').hidden = !e.target.checked; };
 
   // --- level of detail: window frames, sills, sleepers, furniture only near the camera
-  const near = [];
-  campus.root.traverse(o => { if (o.userData.detail) { const g = o.isInstancedMesh || o.isBatchedMesh ? o : o.geometry; g.computeBoundingBox(); near.push([o, g.boundingBox]); } });
+  const near = [], watch = root => root.traverse(o => { if (o.userData.detail) { const g = o.isInstancedMesh || o.isBatchedMesh ? o : o.geometry; g.computeBoundingBox(); near.push([o, g.boundingBox]); } }); watch(campus.root);
   const LOD = wide0 ? 330 : 200;
   const middle = r => r.shell.reduce((s, p) => [s[0] + p[0]/r.shell.length, s[1] + p[1]/r.shell.length], [0, 0]), halls = campus.walk.rooms.filter(r => r.object).map(r => { const c = middle(r); return [r, c, Math.max(...r.shell.map(p => Math.hypot(p[0]-c[0], p[1]-c[1])))]; });
-  const lod = () => { for (const [r, c, R] of halls) r.object.visible = Math.hypot(cam.position.x - c[0], cam.position.z + c[1]) < R + 190; for (const [o, box] of near) { o.visible = box.distanceToPoint(cam.position) < (o.isBatchedMesh ? 1500 : LOD); if (o.visible) o.userData.lod?.(cam.position); } };
+  // rooms of the other buildings: built when one comes near, hidden again behind their walls
+  const ensure = r => { if (!r.built) { r.build(); watch(r.built.object); renderer.shadowMap.needsUpdate = true; } return r.built; }, later = campus.walk.later;
+  const gap = (r, x, y) => { let b = 1e9; for (const p of r.parts) p.forEach((a, i) => { const q = p[(i+1)%p.length], u = q[0]-a[0], v = q[1]-a[1], t = Math.max(0, Math.min(1, ((x-a[0])*u + (y-a[1])*v)/(u*u + v*v || 1))); b = Math.min(b, Math.hypot(a[0]+u*t-x, a[1]+v*t-y)); }); return b; };
+  const lod = () => { const cx = cam.position.x, cy = -cam.position.z; for (const r of later) { const d = Math.max(0, Math.hypot(cx - r.mid[0], cy - r.mid[1]) - r.R), on = r.glass ? d < 150 && cam.position.y < 120 : walk.on && d < 26 && (gap(r, cx, cy) < 22 || r.built?.within(cx, cy, cam.position.y)); if (on) ensure(r); if (r.built && r.built.object.visible !== on || r.plug.visible === on) { if (r.built) r.built.object.visible = on; r.plug.visible = !on; renderer.shadowMap.needsUpdate = true; } }
+    for (const [r, c, R] of halls) r.object.visible = Math.hypot(cam.position.x - c[0], cam.position.z + c[1]) < R + 190; for (const [o, box] of near) { if (o.parent.visible === false) continue; o.visible = box.distanceToPoint(cam.position) < (o.isBatchedMesh ? 1500 : LOD); if (o.visible) o.userData.lod?.(cam.position); } };
 
   // --- PBR textures: loaded after the first picture is on screen
   async function textures() {
@@ -185,9 +188,10 @@ async function start() {
       tag.style.visibility = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 ? 'visible' : 'hidden';
       tag.style.transform = `translate(${(v.x + 1)*innerWidth/2}px,${(1 - v.y)*innerHeight/2}px) translate(-50%,-50%)`; }
   }
-  const walk = makeWalk({ campus, scene, cam, ctl, canvas: renderer.domElement, light: roomLight, shadow: aimShadow, touch: matchMedia('(pointer:coarse)').matches, load: async () => (await fetch('data/student.json')).json() });
-  const enter = async place => { fly = null; pick(null); for (const b of document.querySelectorAll('.walkin')) b.disabled = true; try { await walk.start(place); mats.lit.emissiveIntensity ||= 0; resize(); seen.set(1e9, 0, 0); for (const b of $('places').children) b.setAttribute('aria-pressed', b.textContent === place); } finally { for (const b of document.querySelectorAll('.walkin')) b.disabled = false; } };
-  for (const name of walk.places) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { enter(name); b.blur(); }; $('places').append(b); }
+  const walk = makeWalk({ campus, scene, cam, ctl, canvas: renderer.domElement, light: roomLight, shadow: aimShadow, touch: matchMedia('(pointer:coarse)').matches, load: async () => (await fetch('data/student.json')).json(), ensure });
+  const enter = async place => { fly = null; pick(null); for (const b of document.querySelectorAll('.walkin')) b.disabled = true; try { await walk.start(place); mats.lit.emissiveIntensity ||= 0; resize(); seen.set(1e9, 0, 0); for (const b of $('places').children) b.setAttribute('aria-pressed', b.textContent === place); $('more').value = [...$('more').options].some(o => o.value === place) ? place : ''; } finally { for (const b of document.querySelectorAll('.walkin')) b.disabled = false; } };
+  { const list = Object.entries(walk.PLACES).filter(([, p]) => !Array.isArray(p)), group = (label, f) => { const g = document.createElement('optgroup'); g.label = label; for (const [n, p] of list) if (f(p.r)) { const o = document.createElement('option'); o.value = o.textContent = n; g.append(o); } if (g.children.length) $('more').append(g); }; group('按照片和平面图做的室内', r => !r.sketch); group('示意室内（没有找到室内资料）', r => r.sketch); $('more').onchange = e => { if (e.target.value) enter(e.target.value); e.target.blur(); }; }
+  for (const name of walk.places.filter(n => Array.isArray(walk.PLACES[n]) || n === '图书馆')) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { enter(name); b.blur(); }; $('places').append(b); }
   $('walkin').onclick = () => enter('食堂门口'); $('leave').onclick = () => { walk.stop(); resize(); redraw(); };
   resize(); setHour(+$('hour').value); describe(null);
   cam.position.set(...VIEWS['全景'][0]); ctl.target.set(...VIEWS['全景'][1]);

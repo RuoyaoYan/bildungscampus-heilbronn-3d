@@ -2,6 +2,7 @@
 
 Run: python tools/render_cycles.py [shot ...] [--samples 96] [--width 1920] [--sun 26]
 Needs the bpy package (pip install bpy) or: blender -b -P tools/render_cycles.py -- plaza
+Rooms: node tools/export_glb.mjs rooms M S H   (writes model/rooms/, needed for dhbw, hhn and aula)
 Reads model/bildungscampus-heilbronn.glb and the full-resolution maps in textures/full.
 """
 import argparse, json, math, pathlib, sys
@@ -32,8 +33,22 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'cafe':     ((-69.9, 331.2, 1.6), (-63.4, 346.8, 1.65), 21, 0, 0),
     'osyard':   ((-88.5, 330.5, 1.7), (-68.5, 343, 2.9), 22, 0, 0),
     'woodtables': ((-37.6, -11.8, 1.65), (-22.5, -7.2, 1.2), 26, 0, 14),
+    'liv':      ((52.5, 61.5, 1.65), (24.5, 86, 9.4), 20, 0, 14),
     'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
+# Shots inside other buildings: file, building, edge of its outline that carries the plan frame, camera and target as (along, inwards, z), lens, lamps (s0, s1, d0, d1, z, count, count, watt)
+CAMPUS = {b['key']: b['poly'] for b in json.loads((ROOT/'data/campus.json').read_text())['buildings']}
+def framed(key, edge):
+    a, b = CAMPUS[key][edge], CAMPUS[key][(edge+1) % len(CAMPUS[key])]; l = math.dist(a, b); u = ((b[0]-a[0])/l, (b[1]-a[1])/l); return lambda s, d, z: (a[0]+u[0]*s-u[1]*d, a[1]+u[1]*s+u[0]*d, z)
+ROOMS = {
+    'liv_hill':   ('interior-library', 'R', 2, (27.9, 13.2, 5.35), (11.0, 11.4, 6.6), 17, [(3, 31, 4, 30, z, 4, 4, 55) for z in (7.2, 11.1, 15.0, 18.9, 22.8)]),
+    'liv_atrium': ('interior-library', 'R', 2, (27.9, 7.4, 17.2), (11.2, 9.8, 12.4), 17, [(3, 31, 4, 30, z, 4, 4, 55) for z in (7.2, 11.1, 15.0, 18.9, 22.8)]),
+    'liv_top':    ('interior-library', 'R', 2, (22.8, 21.8, 21.0), (15.4, 6, 20.8), 18, [(3, 31, 4, 30, 22.8, 4, 4, 70)]),
+    'dhbw':       ('rooms/M', 'M', 2, (43.0, 13.4, 1.65), (27, 17.2, 4.4), 17, [(18, 66, 9.2, 10.9, z, 7, 1, 60) for z in (3.2, 7.1, 11.0)]+[(18, 66, 22.2, 24.2, z, 7, 1, 60) for z in (3.2, 7.1, 11.0)]),
+    'hhn':        ('rooms/S', 'S', 2, (36.6, 21.9, 1.65), (27.2, 15.2, 5.4), 16, [(8, 48, 9, 11.9, z, 6, 1, 60) for z in (3.1, 7.0, 10.9, 14.8)]+[(8, 48, 22.8, 24.2, z, 6, 1, 60) for z in (3.1, 7.0, 10.9, 14.8)]+[(39, 44, 14, 21, z, 2, 2, 50) for z in (3.1, 7.0, 10.9)]),
+    'aula':       ('rooms/H', 'H', 5, (29.3, 17.4, 2.2), (13, 9.4, 2.2), 17, [(10, 32, 2, 19, 7.2, 4, 3, 160)]),
+}
+for k, (f, b, e, c, t, l, _) in ROOMS.items(): q = framed(b, e); SHOTS[k] = (q(*c), q(*t), l, 0, 0)
 # Positions, headings (rad), focal lengths, lens shifts and formats of photographs by Roland Halbe, solved from the facades. For comparison.
 SHIFT = {
     'halbe_ne': (1.50, -15.43, 1.65, -2.0970, 27.72, 0.0005, 0.2208, 0.7503),
@@ -44,9 +59,9 @@ SHIFT = {
 }
 for k, v in SHIFT.items(): SHOTS[k] = (v[:3], (v[0]+20*math.sin(v[3]), v[1]+20*math.cos(v[3]), v[2]), v[4], 0, 24 if v[2] < 3 else 0)
 ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
-EXPOSURE = {'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
+EXPOSURE = {'liv': .25, 'liv_hill': -.05, 'liv_atrium': 0, 'liv_top': .1, 'dhbw': .8, 'hhn': .7, 'aula': .9, 'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
 SPRING = {'entrance', *SHIFT}      # taken in April: thin young leaves
-MORNING = {'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+MORNING = {'liv': (128, 38), 'liv_hill': (112, 42), 'liv_atrium': (112, 42), 'liv_top': (200, 48), 'dhbw': (210, 56), 'hhn': (210, 56), 'aula': (200, 40), 'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
 MIST = {'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
         'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}
@@ -58,6 +73,12 @@ MAN = json.loads((ROOT/'textures/manifest.json').read_text())
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(ROOT/'model/bildungscampus-heilbronn.glb'))
 scene = bpy.context.scene
+need = {ROOMS[s][0] for s in A.shots if s in ROOMS} | ({'interior-library'} if 'liv' in A.shots else set())      # rooms come from files of their own; only the building of the shot is kept
+for f in need:
+    keep = {ROOMS[s][1] for s in A.shots if s in ROOMS} | {'R'}; old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=str(ROOT/f'model/{f}.glb'))
+    for o in [o for o in bpy.data.objects if o not in old and o.type == 'MESH' and (o.parent.name if o.name.startswith('Mesh_') and o.parent else o.name).split(' ')[0] not in keep]: bpy.data.objects.remove(o)
+    for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith(tuple(f'{k} Glas' for k in keep))]: bpy.data.objects.remove(o)
+for d in (bpy.data.meshes,): [d.remove(m) for m in list(d) if not m.users]
 
 def graph(mat):
     mat.use_nodes = True; t = mat.node_tree; t.nodes.clear()
@@ -160,6 +181,22 @@ def frosted(mat):                                           # etched, slightly g
     t, node, link = graph(mat); tint, a, d, g, m1, m2, out = node('VertexColor'), node('BsdfTransparent'), node('BsdfTranslucent'), node('BsdfAnisotropic', Roughness=0.12), node('MixShader'), node('MixShader'), node('OutputMaterial')
     a.inputs[0].default_value = (.84, .92, .89, 1); link(tint.outputs[0], d.inputs[0]); m1.inputs[0].default_value = .38; m2.inputs[0].default_value = .08; link(a.outputs[0], m1.inputs[1]); link(d.outputs[0], m1.inputs[2]); link(m1.outputs[0], m2.inputs[1]); link(g.outputs[0], m2.inputs[2]); link(m2.outputs[0], out.inputs[0])
 
+def made_floor(mat, kind):
+    """Grooved wood panels, terrazzo and oak mosaic, worked out from the UVs in metres like in the viewer."""
+    t, node, link = graph(mat); uv, sep, tint, b, out = node('UVMap'), node('SeparateXYZ'), node('VertexColor'), node('BsdfPrincipled', Roughness={'ribs': .5, 'terrazzo': .26, 'parquet': .38}.get(kind, .7)), node('OutputMaterial'); link(uv.outputs[0], sep.inputs[0]); mul = node('Mix', _data_type='RGBA', _blend_type='MULTIPLY'); mul.inputs[0].default_value = 1; link(tint.outputs[0], mul.inputs[6]); ramp = node('MapRange')
+    if kind == 'ribs':
+        w, s = node('Math', _operation='MULTIPLY'), node('Math', _operation='COSINE'); w.inputs[1].default_value = 2*math.pi/.034; link(sep.outputs[0], w.inputs[0]); link(w.outputs[0], s.inputs[0]); link(s.outputs[0], ramp.inputs[0]); v = (-.9, .2, .42, 1.05); bp = node('Bump', Strength=.6, Distance=.008); link(s.outputs[0], bp.inputs['Height'])
+        cd, near = node('CameraData'), node('MapRange'); link(cd.outputs['View Distance'], near.inputs[0]); far = node('Mix', _data_type='FLOAT'); far.inputs[3].default_value = .86; link(near.outputs[0], far.inputs[0]); link(ramp.outputs[0], far.inputs[2])      # farther away the grooves are finer than a pixel
+        for k, x in zip(('From Min', 'From Max', 'To Min', 'To Max'), (3.5, 9, 0, 1)): near.inputs[k].default_value = x
+        dim = node('Math', _operation='SUBTRACT', _use_clamp=True); dim.inputs[0].default_value = .6; link(near.outputs[0], dim.inputs[1]); link(dim.outputs[0], bp.inputs['Strength']); link(bp.outputs[0], b.inputs['Normal'])
+    else:
+        vor = node('TexVoronoi', _voronoi_dimensions='2D', Scale=70 if kind == 'terrazzo' else 1.0) if kind == 'terrazzo' else node('TexWhiteNoise', _noise_dimensions='2D')
+        if kind == 'terrazzo': link(uv.outputs[0], vor.inputs['Vector']); c = node('SeparateColor'); link(vor.outputs['Color'], c.inputs[0]); link(c.outputs[0], ramp.inputs[0]); v = (0, 1, .72, 1.2)
+        else:
+            fl, sc = node('VectorMath', _operation='FLOOR'), node('Mapping'); sc.inputs['Scale'].default_value = (1/.022, 1/.16, 1); link(uv.outputs[0], sc.inputs[0]); link(sc.outputs[0], fl.inputs[0]); link(fl.outputs[0], vor.inputs[0]); link(vor.outputs[0], ramp.inputs[0]); v = (0, 1, .78, 1.12)
+    for k, x in zip(('From Min', 'From Max', 'To Min', 'To Max'), v): ramp.inputs[k].default_value = x
+    c = node('CombineColor'); [link((far if kind == 'ribs' else ramp).outputs[0], c.inputs[i]) for i in range(3)]; link(c.outputs[0], mul.inputs[7]); link(mul.outputs[2], b.inputs['Base Color']); link(b.outputs[0], out.inputs[0])
+
 for m in bpy.data.materials:
     n = m.name.split('.')[0]
     if n in MAN['materials']: pbr(m, n)
@@ -170,8 +207,19 @@ for m in bpy.data.materials:
     elif n == 'glow': lamp(m)
     elif n == 'plaster': simple(m, 0.8)
     elif n == 'paint': simple(m, 0.42)
+    elif n in ('ribs', 'terrazzo', 'parquet', 'slats'): made_floor(m, n)
     elif n == 'water': simple(m, 0.04, 0.35)
     elif n in ('leaves', 'plants'): simple(m, 0.6, 1.9 if n == 'leaves' else 0.6, leaf=True)
+
+# From inside, a facade is only its frames: walls seen from behind let light through (the rooms have walls of their own), panes and roof covering go.
+for key in {ROOMS[s][1] for s in A.shots if s in ROOMS} - {'R'}:
+    thin = {}
+    for o in [o for o in bpy.data.objects if o.type == 'MESH' and (o.parent.name if o.name.startswith('Mesh_') and o.parent else o.name).startswith(f'{key} ') and ' innen' not in (o.parent.name if o.parent else '')+o.name]:
+        n = o.data.materials[0].name.split('.')[0]
+        if n in ('glass', 'lit', 'gravel'): bpy.data.objects.remove(o); continue
+        if n not in thin:
+            m = thin[n] = o.data.materials[0].copy(); t = m.node_tree; end = next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL'); src = end.inputs[0].links[0].from_socket; mx, gm, tr = (t.nodes.new('ShaderNode'+k) for k in ('MixShader', 'NewGeometry', 'BsdfTransparent')); t.links.new(gm.outputs['Backfacing'], mx.inputs[0]); t.links.new(src, mx.inputs[1]); t.links.new(tr.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], end.inputs[0])
+        if o.data.users == 1 or o.name.startswith(f'{key} '): o.data = o.data.copy(); o.data.materials[0] = thin[n]
 
 # --- foliage: real leaves and needles take the place of the cut-out cards in the GLB
 def coloured(name, V, C, rough, dark):
@@ -230,7 +278,7 @@ for o in list(bpy.data.objects):
         if o.data not in kinds:
             n = len(o.data.polygons); z = max(v.co.z for v in o.data.vertices); kind = 'pinetree' if z > 9 else 'crown' if z > 4 else 'shrub' if z > 1.2 else 'hedge'; kinds[o.data] = replacement(kind, sum(1 for q in kinds.values() if q.name.split('.')[0] == {'pinetree': 'Needles', 'crown': 'Crown', 'shrub': 'Shrub', 'hedge': 'Hedge'}[kind]))
         o.data = kinds[o.data]
-    elif mat == 'plants' and 'Umland' not in o.name and 'OpenSpace' not in (o.parent.name if o.parent else ''): bpy.data.objects.remove(o)      # dark cores, only needed in the viewer
+    elif mat == 'plants' and 'Umland' not in o.name and not any(w in (o.parent.name if o.parent else '') for w in ('OpenSpace', 'innen')): bpy.data.objects.remove(o)      # dark cores, only needed in the viewer
 
 # --- low, slanting sun and a clear evening sky
 sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); scene.collection.objects.link(sun)
@@ -265,6 +313,11 @@ def lamps(name):
             o.location = (-102.89+.92365*u+.38324*d, 17.24-.38324*u+.92365*d, 6.55); o.rotation_euler = (0, 0, -.393); o.visible_camera = o.visible_glossy = False; out.append(o)
     if name in ('hall', 'counters'):
         for x, y, z, w in ((-50, -30, .2, 8), (-41, -22, .2, 7), (-40, -31, 1.8, 6), (-33, -22, .1, 6), (-29, -31.5, -1.85, 6), (-33, -38, -1.85, 6), (-37, -44, -1.85, 6), (-44, -44, -1.85, 6), (-24.5, -25, -1.85, 5)): out.append(area((x, y, z), w, w, 42*w, (1, .87, .7)))
+    for key, edge, rows in ([ROOMS[name][1:3]+(ROOMS[name][6],)] if name in ROOMS else [ROOMS['liv_hill'][1:3]+(ROOMS['liv_hill'][6],)] if name == 'liv' else []):
+        q = framed(key, edge)
+        for s0, s1, d0, d1, z, n, m, watt in rows:
+            for i in range(n):
+                for j in range(m): out.append(area(q(s0+(s1-s0)*(i+.5)/n, d0+(d1-d0)*(j+.5)/m, z), (s1-s0)/n*.6, max(1, (d1-d0)/m*.6), watt, (1, .95, .87)))
     if name in ('openspace', 'cafe', 'osyard'):
         for s in range(66, 132, 7):
             for d in (3.4, 20.2): out.append(area((-106.75+.3771*s+.9262*d, 250.2+.9262*s-.3771*d, 3.36), 5, 4, 120, (1, .95, .88)))

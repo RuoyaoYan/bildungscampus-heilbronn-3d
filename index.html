@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bildungscampus Heilbronn 3D</title>
-<meta name="claude:search" content="Interactive 3D model of the Bildungscampus Heilbronn, with a Chinese interface. Covers the core campus, OpenSpace, the TUM sites on Etzelstrasse and Edisonstrasse, the hip tower and the i Live student flats. Orbit the campus or walk through it as a student, enter the underground canteen, OpenSpace and the GRAVITY lobby, pick a building to see its number, storeys and use, jump between viewpoints and move the time of day to see sun, shadows and lit windows. Looks like an architectural site model with a dark red base.">
+<meta name="claude:search" content="Interactive 3D model of the Bildungscampus Heilbronn, with a Chinese interface. Covers the core campus, OpenSpace, the TUM sites on Etzelstrasse and Edisonstrasse, the hip tower and the i Live student flats. Orbit the campus or walk through it as a student, enter every building: the LIV library with its red spiral stair, the underground canteen, OpenSpace, GRAVITY, the Aula, lecture halls and offices, ride the lifts, pick a building to see its number, storeys and use, jump between viewpoints and move the time of day to see sun, shadows and lit windows. Looks like an architectural site model with a dark red base.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&display=swap">
 <style>
 :root{--clinker:#8c3b26;--ink:#2a211d;--paper:#fffdf9;--line:#e2d8cb;--soft:#6a5c53}
@@ -51,13 +51,16 @@ dt{color:var(--soft)}dd{margin:0}
 #walkbar #leave{background:var(--ink);color:#fff;margin-left:6px}#walkbar #leave:hover{background:#463a34}
 #hint{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:none;font-size:14px;background:#fffdf9e6;padding:6px 14px;border-radius:4px;white-space:nowrap}
 #act{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);min-height:48px;padding:0 22px;border-radius:24px;background:var(--clinker);color:#fff;font-weight:700;box-shadow:0 2px 14px #2a211d66}#act[hidden]{display:none}
+#where{position:fixed;left:16px;bottom:62px;max-width:min(420px,calc(100% - 32px));font-size:14px;background:#fffdf9e6;padding:6px 12px;border-radius:4px}#where[hidden],#floors[hidden]{display:none}#where i{font-style:normal;font-weight:700;color:#fff;background:var(--clinker);border-radius:3px;padding:1px 7px;margin:0 8px}
+#more{min-height:40px;border:1px solid var(--line);border-radius:4px;background:var(--paper);font:inherit;font-size:15px;color:inherit;padding:0 8px;max-width:190px}
+#floors{left:50%;bottom:128px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:2px;align-items:center;padding:6px 10px;max-width:calc(100% - 24px)}#floors span{font-size:14px;color:var(--soft);margin-right:6px}#floors button{min-height:44px;padding:0 12px;border-radius:4px;font-weight:700}#floors button:hover{background:#f3ebe0}#floors button:disabled{color:var(--clinker);cursor:default}
 #stick,#run{position:fixed;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
 #stick{left:22px;bottom:calc(26px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#fffdf966;border:2px solid #fffdf9b3}
 #stick i{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:#fffdf9e6;box-shadow:0 1px 6px #2a211d66}
 #run{right:26px;bottom:calc(52px + env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;background:#fffdf9cc;font-weight:700}#run[aria-pressed=true]{background:var(--clinker);color:#fff}
 #fade{position:fixed;inset:0;background:#14110f;opacity:0;pointer-events:none;transition:opacity .35s}#fade.on{opacity:1}
 .walking #side,.walking #bar,.walking #labels{display:none}.walking #walkbar{display:flex}.walking #hint{display:block}.walking #credit{top:auto;bottom:16px}
-@media(pointer:coarse){.walking #stick,.walking #run{display:block}.walking #hint{display:none}#act{bottom:190px}}
+@media(pointer:coarse){.walking #stick,.walking #run{display:block}.walking #hint{display:none}#act{bottom:190px}#floors{bottom:248px}#where{bottom:176px}}
 @media(max-width:700px){#walkbar{left:8px;right:8px;top:8px;max-width:none;width:auto;flex-wrap:nowrap}#places{flex-wrap:nowrap;overflow-x:auto}#places button{flex:none}#walkbar #leave{flex:none}.walking #credit{bottom:4px;right:4px;font-size:11px}#hint{display:none!important}}
 @media(max-width:700px){
  #side{left:8px;right:8px;top:8px;width:auto;max-height:none}
@@ -84,8 +87,10 @@ dt{color:var(--soft)}dd{margin:0}
   <label><input id="ctx" type="checkbox" checked>周边建筑</label>
   <label><input id="lab" type="checkbox" checked>字母标签</label>
 </div>
-<div id="walkbar" class="panel"><div id="places"></div><button type="button" id="leave">退出步行</button></div>
+<div id="walkbar" class="panel"><div id="places"></div><select id="more" aria-label="进入其他楼"><option value="">进入其他楼…</option></select><button type="button" id="leave">退出步行</button></div>
 <div id="hint">W A S D 或方向键走路，按住 Shift 跑，拖动鼠标转视角，滚轮调远近</div>
+<div id="where" hidden></div>
+<div id="floors" class="panel" hidden></div>
 <button type="button" id="act" hidden></button>
 <div id="stick" aria-label="移动摇杆"><i></i></div><button type="button" id="run" aria-pressed="false">跑</button>
 <div id="fade"></div>
