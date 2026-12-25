@@ -81,7 +81,7 @@ EXPOSURE = {'green': .3, 'square': .15, 'liv_hall': .75, 'aldi_in': 1.0, 'rewe_i
 SPRING = {'entrance', *SHIFT}      # taken in April: thin young leaves
 MORNING = {'square': (277, 25), 'green': (286, 15), 'carpark': (262, 32), 'liv_hall': (128, 38), 'boxes': (292, 34), 'aldi_in': (200, 40), 'rewe_in': (200, 40), 'liv': (128, 38), 'liv_hill': (112, 42), 'liv_atrium': (112, 42), 'liv_top': (200, 48), 'dhbw': (210, 56), 'hhn': (210, 56), 'aula': (200, 40), 'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
-MIST = {'square': (0.0022, (-65, -62, 10), (90, 90, 24)), 'green': (0.0012, (105, -188, 14), (110, 90, 32)), 'forum_evening': (0.0016, (75, -178, 9), (90, 90, 22)), 'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
+MIST = {'square': (0.0014, (-65, -62, 10), (90, 90, 24)), 'green': (0.0012, (105, -188, 14), (110, 90, 32)), 'forum_evening': (0.0016, (75, -178, 9), (90, 90, 22)), 'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
         'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}
 ap = argparse.ArgumentParser(); ap.add_argument('shots', nargs='*'); ap.add_argument('--samples', type=int, default=96)
 ap.add_argument('--texture', default='2048', help='largest texture in memory; 4096 needs about 14 GB')
@@ -236,7 +236,9 @@ for m in bpy.data.materials:
     elif n == 'tiles': simple(m, .7)
     elif n == 'quarry': tiled(m)
     elif n == 'polished': simple(m, 0.16, 0.9)
-    elif n == 'led' and EVENING: lamp(m, (1, .66, .30), 70)      # strips of diodes: here they really light the letters
+    elif n == 'led' and EVENING: 
+        lamp(m, (1, .66, .30), 70); t = m.node_tree; em = next(x for x in t.nodes if x.type == 'EMISSION'); v, c, g, k = (t.nodes.new('ShaderNode'+q) for q in ('VertexColor', 'SeparateColor', 'Math', 'MapRange')); g.operation = 'GREATER_THAN'; g.inputs[1].default_value = .15; k.inputs['To Min'].default_value = 5; k.inputs['To Max'].default_value = 70      # strips of diodes really light the letters; deep yellow neon and the lines on the lift are weaker
+        for a, b in ((v.outputs[0], c.inputs[0]), (c.outputs[2], g.inputs[0]), (g.outputs[0], k.inputs[0]), (k.outputs[0], em.inputs[1])): t.links.new(a, b)
     elif n == 'led': simple(m, .5, .45)      # switched off by day
     elif n == 'glow': lamp(m)
     elif n == 'plaster': simple(m, 0.8)

@@ -86,7 +86,7 @@ export function campusGarden(I, z, h, S, N) {
 
 // --- the green: water slab level with the paving, sunken lawn that rises to a mound with cedars, timber deck at the eastern end
 const G = { a: [79.0, -178.7], u: [.9904, -.1383], n: [-.1383, -.9904], w: 19.3, pool: 4, len: 36.6 }, at = (e, s) => [G.a[0] + G.u[0]*e + G.n[0]*s, G.a[1] + G.u[1]*e + G.n[1]*s];      // e to the east, s to the south
-export const GREEN = [[G.pool - .05, 0], [G.len, 0], [G.len, G.w], [G.pool - .05, G.w]].map(p => at(...p)).reverse(), CEDARS = [[115.0, -191.2, 23.5], [111.6, -196.3, 21.5], [112.3, -185.6, 16]];
+export const GREEN = [[G.pool - .05, 0], [G.len, 0], [G.len, G.w], [G.pool - .05, G.w]].map(p => at(...p)).reverse(), CEDARS = [[112.2, -185.4, 23.6], [114.6, -194.6, 22.6]];
 const ss = (a, b, v) => { const k = Math.min(1, Math.max(0, (v-a)/(b-a))); return k*k*(3 - 2*k); };
 const lawn = (e, s) => { const k = Math.min(s, G.w - s); return -.42 + .45*ss(5, 21, e) + (.62*ss(17, 29, e))*ss(.3, 5, k)*(1 - .62*ss(29, 36.4, e)); };
 export function green(kit) {

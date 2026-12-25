@@ -6,7 +6,7 @@ import { text } from './ost.js';
 import { SIGNS } from './signs.js';
 import { ground } from './terrain.js';
 import { seeded, tone } from './inner.js';
-const TAU = Math.PI*2, H = Math.hypot, PLATE = hex('#4a4745');
+const TAU = Math.PI*2, H = Math.hypot, PLATE = hex('#6b6662');
 const cedarBranches = v => { const r = seeded(v*31 + 9), out = []; for (let i = 0; i < 118; i++) { const t = i/118, y = 1.5 + 10.2*t**.94 + r()*.14, R = (3.55*(1 - t)**.80 + .18)*(.74 + .32*r()); out.push([i*2.39996 + r()*.5, y, R, .10*R + .05]); } return out; };      // direction, height, length, droop
 export const cedarClumps = v => cedarBranches(v).flatMap(([a, y, R]) => [.45, .8].slice(R > 1 ? 0 : 1).map(u => [Math.cos(a)*R*u, y - .02*R, Math.sin(a)*R*u, .26 + .15*R*u]));
 Object.assign(SHAPES, {
@@ -23,8 +23,8 @@ Object.assign(SHAPES, {
   aster: (c, i = 0) => k => { const P = k.get('plants'), r = seeded(i*19 + 11); for (let j = 0; j < 150; j++) { const a = r()*TAU, o = .55*Math.sqrt(r()), y = .25 + .45*r()*(1.2 - o), s = .03 + .03*r(), x = o*Math.cos(a), z = o*Math.sin(a), f = r() < .45 && y > .35; for (const g of [1, -1]) P.quad([x - s, y, z - s], [x + s, y, z - s*.4], [x + s, y + s*.5, z + s], [x - s, y + s*.3, z + s], [0, g, .1], hex(f ? c : ['#5b6b47', '#6b7850', '#4c5b3d'][j % 3])); } },
 });
 // letters of steel plate with a number plate beside them. a = start on the ground, u = reading direction
-function name(kit, out, a, u, word, size, no, after = false) {
-  const z0 = ground(...a) + .05, w = size, L = SIGNS[word].w*size/.73, E = { a, u, n: [u[1], -u[0]] }, x0 = after ? 0 : w + .35, F = local(kit.get('paint'), E), p0 = after ? L + .3 : 0; text(kit, E, word, x0, z0, size/.73, -.09, .18, PLATE); block(F, p0, p0 + w, z0, z0 + size, -.09, .09, .006, PLATE); sign(F, no, p0 + w - .42, z0 + size - .55, .42, .09, hex('#eceae4'), .006); for (const [y, l] of [[.2, .3], [.33, .55], [.42, .5]]) block(F, p0 + .14, p0 + .14 + l, z0 + size - y, z0 + size - y + .03, .09, .094, 0, hex('#d6d3cc'));
+function name(kit, out, a, u, word, size, no, after = false, wide = 0, gap = .35) {
+  const z0 = ground(...a) + .05, w = size, L = wide || SIGNS[word].w*size/.73, E = { a, u, n: [u[1], -u[0]] }, x0 = after ? 0 : w + gap, F = local(kit.get('paint'), E), p0 = after ? L + .3 : 0; text(kit, E, word, x0, z0, L/SIGNS[word].w, -.09, .18, PLATE, size/.73); block(F, p0, p0 + w, z0, z0 + size, -.09, .09, .006, PLATE); sign(F, no, p0 + w - .42, z0 + size - .55, .42, .09, hex('#eceae4'), .006); for (const [y, l] of [[.2, .3], [.33, .55], [.42, .5]]) block(F, p0 + .14, p0 + .14 + l, z0 + size - y, z0 + size - y + .03, .09, .094, 0, hex('#d6d3cc'));
   const q = s => [a[0] + u[0]*s, a[1] + u[1]*s]; out.walls.push([q(0), q(L + w + .35), z0 - .2, z0 + size]);
 }
 // square between canteen, Aula and aim after a video by the user (15 June 2026, 18:55). Camera solved from the corners of aim and Aula, the pines and the mast; objects put back on the ground from there
@@ -49,7 +49,7 @@ export function photographed(kit, data) {
   for (const [x, y, w, tree] of [[68.5, 117.6, 2.35, 0], [61.2, 121.6, 1.9, 1]]) { const u = [.93, -.37], E = { a: [x, y], u, n: [u[1], -u[0]] }, W = local(kit.get('wood'), E), K = local(P, E), z = ground(x, y) + .05; block(K, -w + .2, w - .2, z, z + .3, -w + .2, w - .2, 0, hex('#2a2b2c')); block(K, -w, w, z + .22, z + .4, -w, w, .01, hex('#6a6c6b')); for (let i = 0; i < 2*w/.145; i++) block(W, -w + i*.145, -w + i*.145 + .137, z + .4, z + .43, -w, w, .002, hex(i % 3 ? '#a9a49b' : '#9d978d')); for (const h of [.72, .84, .96]) block(W, -1.1, 1.1, z + h, z + h + .1, -.1, -.06, .004, hex('#8d857a')); block(W, -1.1, 1.1, z + .62, z + .66, -.1, .36, .004, hex('#8d857a')); for (const s of [-.8, .8]) block(K, s - .03, s + .03, z + .43, z + 1.02, -.13, -.09, .003, hex('#55585a')); const q = (s, d) => [x + u[0]*s + E.n[0]*d, y + u[1]*s + E.n[1]*d], c = [q(-w, -w), q(w, -w), q(w, w), q(-w, w)]; out.floors.push({ poly: c, z: () => z + .43 }); out.walls.push([q(-1.1, -.1), q(1.1, -.1), z + .4, z + 1.1]); if (tree) out.trees.push([...q(-1.2, 1.2), 3]); }
   { const x = 64.6, y = 120.6, u = [.93, -.37], E = { a: [x, y], u, n: [u[1], -u[0]] }, z = ground(x, y) + .05; block(local(P, E), -.95, .95, z, z + .85, -.95, .95, .02, hex('#4a4745')); for (let i = 0; i < 9; i++) kit.put('aster', ['#7f8f5a', i % 3], spot(x + (i % 3 - 1)*.5, y + (Math.floor(i/3) - 1)*.5, z + .8, [Math.cos(i), Math.sin(i)], .8), { near: 40, far: 200 }); const q = (s, d) => [x + u[0]*s + E.n[0]*d, y + u[1]*s + E.n[1]*d], c = [q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)]; c.forEach((v, i) => out.walls.push([v, c[(i+1)%4], z - .2, z + 1])); }
   // names in front of the entrances
-  { const e = frame(by('C').poly, 0), q = (s, o) => [e.a[0] + e.u[0]*s + e.n[0]*o, e.a[1] + e.u[1]*s + e.n[1]*o]; name(kit, out, q(24.6, 2.2), [e.n[0]*.93 + e.u[0]*.36, e.n[1]*.93 + e.u[1]*.36], 'DHBW', 1.55, '5'); }
+  { const e = frame(by('C').poly, 0), q = (s, o) => [e.a[0] + e.u[0]*s + e.n[0]*o, e.a[1] + e.u[1]*s + e.n[1]*o]; name(kit, out, q(21.6, 4.7), e.u, 'DHBW', 1.55, '5', false, 3.85, .17); }      // parallel to the southern front, plate to the west: camera of an evening photograph by the user solved from the building's corners and the pool
   { const u = [-.925, .381], n = SIGNS.AULA.w*1.75/.73 + 1.75 + .3; name(kit, out, [-57.4 - u[0]*n, -66.15 - u[1]*n], u, 'AULA', 1.75, '6', true); }      // parallel to the northern side of the Aula
   { const u = [.393, .9195]; name(kit, out, [-80.0, -76.2], u, 'aim', 1.45, '7'); }      // both words are visible on the aerial photograph
   square(kit, out);
