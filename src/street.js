@@ -11,11 +11,12 @@ export function resample(line, step) { const out = [line[0]]; let s = 0, next = 
 function smoothLine(l, n = 2) { for (let k = 0; k < n; k++) l = l.flatMap((p, i) => i + 1 < l.length ? [...(i ? [] : [p]), mixP(p, l[i+1], .25), mixP(p, l[i+1], .75), ...(i + 2 === l.length ? [l[i+1]] : [])] : []); return l; }
 
 function railing(kit, P, bars = true) {                  // P = foot points [x, height, z]; round top rail, posts, close upright bars
-  const up = (p, h) => [p[0], p[1] + h, p[2]];
+  const up = (p, h) => [p[0], p[1] + h, p[2]]; railLight(kit, P);
   for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i+1], l = Math.hypot(b[0]-a[0], b[2]-a[2]); if (l < .02) continue; const u = [(b[0]-a[0])/l, -(b[2]-a[2])/l];
-    kit.put('rail', [.024, GREY], span(up(a, 1.3), up(b, 1.3)), { near: 60, far: 700 }); kit.put('rail', [.018, GREY], span(up(a, .95), up(b, .95)), { near: 40, far: 260 }); kit.put('rail', [.014, DARK], span(up(a, .1), up(b, .1)), { near: 40, far: 260 });
+    kit.put('rail', [.024, GREY], span(up(a, 1.3), up(b, 1.3)), { near: 60, far: 700 }); kit.put('rail', [.018, GREY], span(up(a, .95), up(b, .95)), { near: 40, far: 260 }); for (let k = 0, m = Math.max(1, Math.round(l/.25)); k < m; k++) { const p = mixP(a, b, (k + .5)/m); kit.put('leddot', [], spot(p[0], -p[2], p[1] + .93, u), { far: 240 }); } kit.put('rail', [.014, DARK], span(up(a, .1), up(b, .1)), { near: 40, far: 260 });
     const q = t => mixP(a, b, t), n = Math.max(1, Math.round(l/.125)); kit.put('slab', [.03, .012, 1.28, DARK], spot(a[0], -a[2], a[1], u), { far: 260 }); if (bars) for (let k = 1; k < n; k++) { const p = q(k/n); kit.put('bar', [1.2, .006, DARK], spot(p[0], -p[2], p[1] + .1, u), { far: 110 }); } }
 }
+function railLight(kit, P) { for (let i = 0; i + 1 < P.length; i += 5) { const a = P[i], b = P[Math.min(P.length - 1, i + 5)]; kit.light({ x: a[0], y: -a[2], z: a[1] + .9, b: [b[0], -b[2], b[1] + .9], colour: '#ffbe6a', power: .6, r: 3, reach: 3.2 }); } }      // diodes under the hand rail, lit in a photograph taken at dusk
 function stair(kit, p, q, h, landing) {                  // steel stair, 3 m wide: folded plates between deep side girders
   const L = len(p, q), u = [(q[0]-p[0])/L, (q[1]-p[1])/L], e = { a: p, u, n: [u[1], -u[0]], len: L }, M = kit.get('paint'), n = Math.round(h/.165), r = h/n, flat = landing ? 1.6 : 0, g = (L - flat)/n, cut = landing ? Math.round(n*landing) : n;
   const X = i => i*g + (i > cut ? flat : 0), prof = [[0, h], [X(cut), h - cut*r], ...(landing ? [[X(cut) + flat, h - cut*r]] : []), [L, 0]], P = (v, d, y) => at(e, v, d, y), dark = col(DARK);
@@ -30,6 +31,7 @@ function stair(kit, p, q, h, landing) {                  // steel stair, 3 m wid
 function lift(kit, [x, y], door, deck) {                 // frosted glass tower on a steel frame, 2.8 m square; doors face `door`
   const n = door, u = [-n[1], n[0]], w = 1.4, H = deck + 4.6, sides = [n, u, n.map(v => -v), u.map(v => -v)].map(m => { const t = [-m[1], m[0]]; return { a: [x + m[0]*w - t[0]*w, y + m[1]*w - t[1]*w], u: t, n: m, len: 2*w }; });
   const M = kit.get('paint'), dark = col('#5b605f'), glass = col('#a9c0b5'), G = kit.get('frost'), C = kit.get('concrete'); C.prism(sides.map(e => e.a.map((v, i) => v + (v - [x, y][i])*.12)), [], 0, .16, col('#a9a8a4'));
+  for (const e of sides) { const c = e.a.map((v, i) => v + (v - [x, y][i])*.08); for (const [y0, y1] of [[.35, deck - .6], [deck + .15, H - .15]]) lathe(kit.get('led'), [[.032, y0], [.032, y1]], 8, col('#fff04a'), c[0], -c[1]); kit.light({ x: c[0], y: c[1], z: .5, b: [c[0], c[1], H - .3], colour: '#ffee6a', power: 3, r: 6, reach: 7 }); }      // light lines on the edges of the tower, after a photograph by the user
   const rows = 6; sides.forEach((e, s) => { const m = local(M, e);
     block(m, -.06, .06, .16, H, -.06, .06, .008, dark); for (let k = 0; k <= rows; k++) { const yy = .16 + (H - .16)*k/rows; block(m, .05, 2*w - .05, yy - (k ? .035 : 0), yy + .035, -.05, .045, .006, dark); }
     for (const v of [w - .62, w + .62]) block(m, v - .02, v + .02, .2, H, -.03, .035, .004, col('#8d9894'));

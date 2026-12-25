@@ -231,7 +231,7 @@ for m in bpy.data.materials:
     elif n == 'tiles': simple(m, .7)
     elif n == 'quarry': tiled(m)
     elif n == 'polished': simple(m, 0.16, 0.9)
-    elif n == 'glow': lamp(m)
+    elif n in ('glow', 'led'): lamp(m)
     elif n == 'plaster': simple(m, 0.8)
     elif n == 'paint': simple(m, 0.42)
     elif n in ('ribs', 'terrazzo', 'parquet', 'slats'): made_floor(m, n)

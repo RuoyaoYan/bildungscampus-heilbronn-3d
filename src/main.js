@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { buildCampus, PBR } from './campus.js';
 import { makeWalk } from './walk.js';
 import { liveWater } from './fountain.js';
 import { eveningLights } from './lights.js';
 import { occlusion } from './occlusion.js';
+import { daylight, makeSky } from './sky.js';
+import { poolMirror } from './mirror.js';
 
 const $ = id => document.getElementById(id);
 const ZONE = { Ost: '东区', Mitte: '中区', Nord: '北区', Extern: '核心区以外的校园建筑', Wohnen: '学生公寓' };
@@ -34,16 +35,7 @@ async function start() {
   $('view').append(renderer.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(); scene.add(campus.root);
   scene.fog = new THREE.FogExp2('#cfd9e2', 0.00016);
-  // sky backdrop: blue overhead, bright haze at the horizon, thin clouds
-  const vault = new THREE.Mesh(new THREE.SphereGeometry(6500, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() }, day: { value: 1 } },
-    vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 v; uniform vec3 top, low, sunDir, sunCol; uniform float day;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-      void main(){ vec3 d = normalize(v); float y = max(d.y, 0.); vec3 c = mix(low, top, pow(smoothstep(0., .75, y), .62)); vec2 q = d.xz/(y+.12)*1.15; float f = n(q)*.5 + n(q*2.1+4.)*.28 + n(q*4.3+9.)*.15 + n(q*9.)*.07;
-        c = mix(c, vec3(1.)*(.25+.75*day), smoothstep(.5, .85, f)*smoothstep(.02, .3, y)*.5*day); c += sunCol*(pow(max(dot(d, sunDir), 0.), 380.)*1.1 + pow(max(dot(d, sunDir), 0.), 9.)*.16); gl_FragColor = vec4(c, 1.);
-        #include <colorspace_fragment>
-      }` }));
-  vault.renderOrder = -1; vault.frustumCulled = false; scene.add(vault);
+  const heaven = makeSky(), vault = heaven.dome; scene.add(vault);      // sky, clouds and their reflections
   const few = matchMedia('(pointer:coarse)').matches, water = liveWater(campus.pool.water, mats), evening = eveningLights({ scene, lamps: campus.lamps, mats, few }); scene.add(water.group); for (const r of campus.walk.rooms) if (r.object) evening.shine(r.object); let indoor = 0, clock = 3;
   const cam = new THREE.PerspectiveCamera(38, 1, 5, 9000);
   const ctl = new OrbitControls(cam, renderer.domElement);
@@ -56,7 +48,7 @@ async function start() {
   sun.target.position.copy(mid); scene.add(sun, sun.target, sky);
 
   // Rooms: ceiling light from just below the ceiling, so that furniture, desks, stairs and walls throw soft shadows on the floor.
-  const lampLight = new THREE.DirectionalLight('#fff4e4', 0), roomCast = o => /^(clear|pane|frost|shade|glow|slats|leaves)$/.test(o.material.name) || o.traverse && (o.castShadow = true), REACH = 21; lampLight.castShadow = true; lampLight.shadow.mapSize.set(few ? 1024 : 1536, few ? 1024 : 1536); lampLight.shadow.bias = -.0012; lampLight.shadow.normalBias = .025;
+  const lampLight = new THREE.DirectionalLight('#fff4e4', 0), roomCast = o => /^(clear|pane|frost|shade|glow|led|slats|leaves)$/.test(o.material.name) || o.traverse && (o.castShadow = true), REACH = 21; lampLight.castShadow = true; lampLight.shadow.mapSize.set(few ? 1024 : 1536, few ? 1024 : 1536); lampLight.shadow.bias = -.0012; lampLight.shadow.normalBias = .025;
   Object.assign(lampLight.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: .05, far: 9 }); sun.shadow.autoUpdate = lampLight.shadow.autoUpdate = false; scene.add(lampLight, lampLight.target);
   { // The light falls at a slant, but its shadow picture starts at a level plane just below the ceiling, otherwise the ceiling itself would darken half the room.
     const c = lampLight.shadow.camera, all = new THREE.Matrix4(), slant = new THREE.Matrix4().set(1, 0, -1.5/3.05, 0, 0, 1, 1.05/3.05, 0, 0, 0, 1, 0, 0, 0, 0, 1); c.updateProjectionMatrix(); c.projectionMatrix.multiply(slant); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.rotation.set(-Math.PI/2, 0, 0);
@@ -70,12 +62,9 @@ async function start() {
   }
   let picked = null, spotAt = null, daytime = 17;
   // Reflections come from a physical sky that follows the time of day.
-  const pmrem = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene(), dome = new Sky(); let env = null;
-  dome.scale.setScalar(1000); Object.assign(dome.material.uniforms.turbidity, { value: 9 }); dome.material.uniforms.rayleigh.value = 0.45;
-  dome.material.uniforms.mieCoefficient.value = 0.004; dome.material.uniforms.mieDirectionalG.value = 0.75; skyScene.add(dome);
-  function updateSky(day) {
-    dome.material.uniforms.sunPosition.value.copy(sunDir);
-    const next = pmrem.fromScene(skyScene, 0.02, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane', 'frost', 'polished']) { mats[k].envMap = indoors && shiny.includes(k) ? lamps : next.texture; mats[k].envMapIntensity = (k === 'steel' ? 0.4 : k === 'glass' || k === 'lit' ? 0.42 : 0.3)*(0.06 + 0.94*day); base[k] = mats[k].envMapIntensity; }      // matt surfaces keep the plain sky light
+  const pmrem = new THREE.PMREMGenerator(renderer), heavens = heaven.scene; let env = null;
+  function updateSky() {
+    const next = pmrem.fromScene(heavens, 0, 1, 2000); for (const k of ['steel', 'glass', 'lit', 'water', 'clear', 'pane', 'frost', 'polished']) { mats[k].envMap = indoors && shiny.includes(k) ? lamps : next.texture; mats[k].envMapIntensity = { steel: .75, glass: 1.15, lit: 1.0, water: 1, polished: .5 }[k] || .8; base[k] = mats[k].envMapIntensity; }      // matt surfaces keep the plain sky light
     env?.dispose(); env = next; if (picked) pick(picked);
   }
 
@@ -95,16 +84,14 @@ async function start() {
     const e = -Math.cos(dec)*Math.sin(ha), n = Math.cos(lat)*Math.sin(dec) - Math.sin(lat)*Math.cos(dec)*Math.cos(ha);
     const day = THREE.MathUtils.smoothstep(alt, -0.1, 0.25), up = Math.max(alt, 0.07), k = Math.cos(up)/Math.hypot(e, n);
     sunDir.set(e*k, Math.sin(up), -n*k).normalize(); sun.position.copy(sunDir).multiplyScalar(1200).add(sun.target.position);
-    sun.intensity = 3.4*THREE.MathUtils.smoothstep(alt, -0.02, 0.2); sun.color = mix('#ff9a55', '#fff3e0', THREE.MathUtils.smoothstep(alt, 0, 0.6));
-    sky.intensity = 1.1 + .5*day; sky.color = mix('#8496cc', '#eaf1fb', day); sky.groundColor = mix('#4a4658', '#8f8d84', day); base.color.copy(sky.color); base.ground.copy(sky.groundColor); base.power = sky.intensity;
-    const U = vault.material.uniforms, dusk = alt > -0.12 && alt < 0.24 ? 1 - Math.abs(alt - 0.05)/0.19 : 0; U.day.value = day; U.top.value.copy(mix('#0d1530', '#3f78bd', day)); U.low.value.copy(mix('#2a3350', '#c9dbea', day)).lerp(new THREE.Color('#eba77c'), .6*Math.max(0, dusk));
-    U.sunDir.value.copy(sunDir); U.sunCol.value.copy(sun.color).multiplyScalar(THREE.MathUtils.smoothstep(alt, -0.02, 0.1)); scene.background = U.low.value.clone(); scene.fog.color.copy(U.low.value);
-    mats.lit.emissiveIntensity = 1.5*(1 - day); mats.leaves.userData.back.value = day*THREE.MathUtils.smoothstep(alt, 0, .35);
+    const L = daylight(alt*180/Math.PI), high = THREE.MathUtils.smoothstep(alt, -.012, .05); sun.intensity = L.sun*high; sun.color.copy(L.sunCol); sky.intensity = L.sky*1.15; sky.color.copy(L.skyCol); sky.groundColor.copy(L.ground); base.color.copy(sky.color); base.ground.copy(sky.groundColor); base.power = sky.intensity;
+    heaven.set(L, new THREE.Vector3(e*Math.cos(alt)/Math.hypot(e, n), Math.sin(alt), -n*Math.cos(alt)/Math.hypot(e, n)), high); scene.background = L.low.clone().lerp(L.glow, .4); scene.fog.color.copy(scene.background);
+    mats.lit.emissiveIntensity = 1.35*(1 - THREE.MathUtils.smoothstep(alt, -.14, .1)); mats.leaves.userData.back.value = day*THREE.MathUtils.smoothstep(alt, 0, .35);
     const m = Math.round(h*60); $('clock').value = `${String(Math.floor(m/60)).padStart(2, '0')}:${String(m%60).padStart(2, '0')}`;
-    updateSky(day); evening.set(day, indoor); water.light(day, new THREE.Color('#ffffff').lerp(sun.color, .35)); daytime = h; $('daytime').textContent = `时间：${h < 5.5 || h > 21.4 ? '夜晚' : h > 19.5 || h < 7 ? '傍晚' : h > 17.4 ? '下午' : '白天'}`; cast(); redraw();
+    updateSky(); evening.set(day, indoor); water.light(day, new THREE.Color('#ffffff').lerp(sun.color, .35*high)); daytime = h; $('daytime').textContent = `时间：${h < 5.5 || h > 22 ? '夜晚' : h > 21.2 ? '晚霞' : h > 19.5 || h < 7 ? '夕阳' : h > 17.4 ? '下午' : '白天'}`; cast(); redraw();
   }
   $('hour').oninput = e => setHour(+e.target.value);
-  const TIMES = [['白天', 14], ['下午', 18.9], ['傍晚', 21], ['夜晚', 22.4]]; $('daytime').onclick = () => { const k = TIMES.find(t => t[1] > daytime + .01) || TIMES[0]; $('hour').value = k[1]; setHour(k[1]); $('daytime').blur(); };
+  const TIMES = [['白天', 14], ['下午', 18.9], ['夕阳', 20.3], ['晚霞', 21.65], ['夜晚', 22.75]]; $('daytime').onclick = () => { const k = TIMES.find(t => t[1] > daytime + .01) || TIMES[0]; $('hour').value = k[1]; setHour(k[1]); $('daytime').blur(); };
 
   // --- camera moves
   function goto(pos, target) {
@@ -206,15 +193,15 @@ async function start() {
   }
   addEventListener('resize', resize);
   const v = new THREE.Vector3(), seen = new THREE.Vector3(1e9, 0, 0); let skip = 0;
-  let corners = few ? null : occlusion(renderer, scene);      // phones do without it
+  let corners = few ? null : occlusion(renderer, scene), pond = few ? null : poolMirror(scene, () => near.map(n => n[0]));      // phones do without it
   const spring = new THREE.Vector3(41, .5, -68);
   function frame(dt) {
     if (!calm && cam.position.distanceTo(spring) < 75) { clock += dt; dirty = true; } water.step(clock, renderer.domElement.height/(2*Math.tan(cam.fov*Math.PI/360)));
-    if (walk.on) { const lively = walk.update(dt); if (!lively && !dirty && ++skip % 4) return; dirty = false; if (cam.position.distanceTo(seen) > 1.5) { seen.copy(cam.position); lod(); } vault.position.copy(cam.position); renderer.render(scene, cam); if (corners) corners.draw(cam, .55 + .4*indoor); return; }
+    if (walk.on) { const lively = walk.update(dt); if (!lively && !dirty && ++skip % 4) return; dirty = false; if (cam.position.distanceTo(seen) > 1.5) { seen.copy(cam.position); lod(); } vault.position.copy(cam.position); pond?.aim(cam); renderer.render(scene, cam); if (corners) corners.draw(cam, .55 + .4*indoor); return; }
     if (fly) { fly.t = Math.min(1, fly.t + dt/1.1); const s = fly.t*fly.t*(3 - 2*fly.t);
       cam.position.lerpVectors(fly.p0, fly.p1, s); ctl.target.lerpVectors(fly.t0, fly.t1, s); if (fly.t === 1) fly = null; dirty = true; }
     ctl.update(); const n = Math.min(5, Math.max(0.4, cam.position.distanceTo(ctl.target)*0.06)); if (Math.abs(n - cam.near) > 0.02) { cam.near = n; cam.updateProjectionMatrix(); dirty = true; }
-    if (!dirty) return; dirty = false; vault.position.copy(cam.position); lod(); renderer.render(scene, cam);
+    if (!dirty) return; dirty = false; vault.position.copy(cam.position); lod(); pond?.aim(cam); renderer.render(scene, cam);
     for (const { tag, b } of marks.values()) { v.copy(b.anchor).project(cam);
       tag.style.visibility = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 ? 'visible' : 'hidden';
       tag.style.transform = `translate(${(v.x + 1)*innerWidth/2}px,${(1 - v.y)*innerHeight/2}px) translate(-50%,-50%)`; }
@@ -232,10 +219,10 @@ async function start() {
   const loop = now => {
     const drew = dirty || fly || walk.on; frame(Math.min(0.05, (now - last)/1000));
     if (drew && now - last < 400 && document.visibilityState === 'visible') { slow = now - last > 30 ? slow + 1 : Math.max(0, slow - 1);      // lower the resolution if frames stay slow
-      if (slow > 24 && corners && walk.on && scale <= 1) { corners = null; slow = 0; } if (slow > 24 && scale > 1) { scale = Math.max(1, scale - 0.25); slow = 0; resize(); } }
+      if (slow > 24 && pond?.on) { pond.stop(); pond = null; slow = 0; } if (slow > 24 && corners && walk.on && scale <= 1) { corners = null; slow = 0; } if (slow > 24 && scale > 1) { scale = Math.max(1, scale - 0.25); slow = 0; resize(); } }
     last = now; if (!window.__still) requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   textures().catch(err => console.warn('Textures not loaded, showing plain colours.', err));
-  window.__campus = { scene, goto, frame, pick, setHour, VIEWS, redraw, renderer, mats, walk, campus, enter, cam };
+  window.__campus = { scene, goto, frame, pick, setHour, VIEWS, redraw, renderer, mats, walk, campus, enter, cam, get pond() { return pond; } };
 }
 start().catch(err => { console.error(err); const m = $('msg'); if (m) m.textContent = '模型没有加载成功。请刷新页面，或换用支持 WebGL 的浏览器。'; });

@@ -1,14 +1,15 @@
-// Evening light: a small pool of real point lights that always sits at the lamps nearest to the viewer, light pools and halos for all lamps,
+// Evening light: the lamps nearest to the viewer light walls, ground, trees and people in the materials themselves (lamps.js); light pools for lamps further away, halos for all,
 // and rooms that shine through their windows. During the day none of this is drawn.
 import * as THREE from 'three';
+import { lampField } from './lamps.js';
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a)/(b - a))); return t*t*(3 - 2*t); };
 
 export function eveningLights({ scene, lamps, mats, few }) {
-  const N = few ? 4 : 9, pool = Array.from({ length: N }, () => { const l = new THREE.PointLight('#ffffff', 0, 16, 1.6); l.visible = false; scene.add(l); return l; }), at = new THREE.Vector3(1e9, 0, 0); let night = 0, on = false;
+  const N = few ? 12 : 32, field = lampField(mats, N), at = new THREE.Vector3(1e9, 0, 0); let night = 0, on = false;
   // soft discs on the ground and halos round the lamp heads
   const c = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.55)'); gr.addColorStop(.6, 'rgba(255,255,255,.14)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); const tex = new THREE.CanvasTexture(c);
   const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI/2), flat = lamps.filter(l => l.ground !== undefined), pools = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), Math.max(1, flat.length)), M = new THREE.Matrix4(); flat.forEach((l, i) => { const s = l.r*1.7; pools.setMatrixAt(i, M.makeScale(s, 1, s).setPosition(l.x, l.ground + .03, -l.y)); pools.setColorAt(i, new THREE.Color(l.colour)); }); pools.visible = false; pools.frustumCulled = false; scene.add(pools);
-  const g = new THREE.BufferGeometry(), heads = lamps.filter(l => l.halo), col = new THREE.Color(); g.setAttribute('position', new THREE.Float32BufferAttribute(heads.flatMap(l => [l.x, l.z, -l.y]), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(heads.flatMap(l => col.set(l.colour).toArray()), 3)); const halo = new THREE.Points(g, new THREE.PointsMaterial({ map: tex, size: 2.6, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.visible = false; halo.frustumCulled = false; scene.add(halo);
+  const g = new THREE.BufferGeometry(), heads = lamps.filter(l => l.halo), col = new THREE.Color(); g.setAttribute('position', new THREE.Float32BufferAttribute(heads.flatMap(l => [l.x, l.z, -l.y]), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(heads.flatMap(l => col.set(l.colour).multiplyScalar(l.soft || 1).toArray()), 3)); g.setAttribute('wide', new THREE.Float32BufferAttribute(heads.map(l => l.halo === true ? 1 : l.halo), 1)); const halo = new THREE.Points(g, new THREE.PointsMaterial({ map: tex, size: 2.6, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float wide;').replace('gl_PointSize = size;', 'gl_PointSize = size*wide;'); }; halo.visible = false; halo.frustumCulled = false; scene.add(halo);
 
   // Rooms seen from outside: same materials, plus their own share of lamp light. The copies follow the originals.
   const glowing = { value: 0 }, twins = new Map(), panes = new Map(), clearGlass = new Map(), black = new THREE.Color('#05070b'), KEYS = ['map', 'roughnessMap', 'metalnessMap', 'normalMap', 'roughness', 'metalness', 'envMap', 'envMapIntensity', 'emissiveIntensity', 'visible', 'alphaTest'];
@@ -18,10 +19,12 @@ export function eveningLights({ scene, lamps, mats, few }) {
 
   // From a lit room a window is a dark mirror at night: the outer glazing closes, the glass inside the room (its own copy) stays clear.
   function mirror(k) { for (const m of new Set([...panes.keys(), ...['pane', 'clear'].map(n => mats[n]).filter(Boolean)])) { if (!clearGlass.has(m)) clearGlass.set(m, { c: m.color.clone(), o: m.opacity }); const b = clearGlass.get(m); m.color.copy(b.c).lerp(black, k*.95); m.opacity = b.o + (.93 - b.o)*k; } }
-  function place(p) {      // move the real lights to the best places near p
-    at.copy(p); if (!on) return; const near = lamps.map(l => [l, Math.hypot(l.x - p.x, l.z - p.y, l.y + p.z)]).filter(([l, d]) => d < 75).sort((a, b) => (a[1] - a[0].r*1.2) - (b[1] - b[0].r*1.2)).slice(0, N); const far = near.length === N ? Math.max(30, near.at(-1)[1]) : 80;
-    pool.forEach((q, i) => { const n = near[i]; if (!n) { q.intensity = 0; return; } const [l, d] = n; q.position.set(l.x, l.z, -l.y); q.color.set(l.colour); q.distance = l.r*2.2; q.intensity = l.power*night*(1 - smooth(far*.7, far, d)*.8); });
+  const tint = flat.map(l => new THREE.Color(l.colour)), dark = new THREE.Color(0), index = new Map(flat.map((l, i) => [l, i])); let held = [];
+  function place(p) {      // the lamps that matter most near p
+    at.copy(p); if (!on) return; const reach = 110, near = []; for (const l of lamps) { const b = l.b, X = b ? (l.x + b[0])/2 : l.x, Y = b ? (l.y + b[1])/2 : l.y, Z = b ? (l.z + b[2])/2 : l.z, d = Math.hypot(X - p.x, Z - p.y, Y + p.z); if (d < reach) near.push([l, d - l.r*1.2, d]); }
+    near.sort((a, b) => a[1] - b[1]); const last = near.length > N ? near[N][1] : reach, use = near.slice(0, N).map(([l, w]) => [l, 1 - smooth(last*.8, last, w)]); field.fill(use, night);
+    for (const i of held) pools.setColorAt(i, tint[i]); held = []; for (const [l, k] of use) { const i = index.get(l); if (i !== undefined) { pools.setColorAt(i, tint[i].clone().lerp(dark, k)); held.push(i); } } if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
   }
-  function set(day, inside = 0) { night = 1 - smooth(.12, .75, day); const now = night > .02; if (now !== on) { on = now; for (const l of pool) l.visible = on; pools.visible = halo.visible = on; } pools.material.opacity = .34*night; halo.material.opacity = .5*night; glowing.value = .85*night*(1 - inside); mirror(night*inside); sync(); if (on) place(at); }
+  function set(day, inside = 0) { night = 1 - smooth(.12, .75, day); const now = night > .02; if (now !== on) { on = now; if (!on) field.off(); pools.visible = halo.visible = on; } pools.material.opacity = .55*night; halo.material.opacity = .5*night; glowing.value = .85*night*(1 - inside); mirror(night*inside); mats.led?.color.setScalar(.16 + 1.5*night); sync(); if (on) place(at); }
   return { set, place, shine, sync, get night() { return night; }, dim(k) { glowing.value = .85*night*(1 - k); mirror(night*k); } };
 }
