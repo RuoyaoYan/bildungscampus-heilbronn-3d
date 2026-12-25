@@ -14,6 +14,6 @@ export function poolMirror(scene, details) {
         #include <colorspace_fragment>
       }` } });
   m.material.transparent = true; m.material.uniforms.color.value = new THREE.Color('#0d0c0a'); m.position.copy(mid); m.rotation.x = -Math.PI/2; m.visible = false; m.frustumCulled = false; scene.add(m); m.updateMatrixWorld(); for (const p of POOL) box.expandByPoint(new THREE.Vector3(p[0], y, -p[1]));
-  const draw = m.onBeforeRender; m.onBeforeRender = (...a) => { const hid = details().filter(o => o.visible); for (const o of hid) o.visible = false; draw.apply(m, a); for (const o of hid) o.visible = true; };
+  const draw = m.onBeforeRender; m.onBeforeRender = (...a) => { const hid = details().filter(o => o.visible && !/^(leaves|bark|plants|led)$/.test(o.material.name)); for (const o of hid) o.visible = false; draw.apply(m, a); for (const o of hid) o.visible = true; };
   return { mesh: m, get on() { return m.visible; }, stop() { scene.remove(m); m.dispose(); }, aim(cam) { cam.updateMatrixWorld(); look.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); m.visible = cam.position.y > y + .1 && cam.position.y < 45 && box.distanceToPoint(cam.position) < 70 && look.intersectsBox(box); } };
 }

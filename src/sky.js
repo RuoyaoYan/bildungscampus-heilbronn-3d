@@ -7,7 +7,7 @@ const KEYS = [
   [27, '#5088d8', '#8db5ea', '#cadff3', '#fffdf8', '#b2c0d6', .50, .1, 5.2, '#ffeed8', .88, '#bcd1f2', '#8a857c', '#e3e8ea'],
   [10, '#5a8fd9', '#86b4eb', '#acd3f0', '#fff4e6', '#a6b8d6', .30, .3, 3.9, '#ffb67c', 1.0, '#b3c6e6', '#6e6966', '#f3e2c4'],
   [3, '#6d8fc4', '#a8c0de', '#d6d3cf', '#ffc9a0', '#9aa5ba', .42, .8, 1.9, '#ff9252', .92, '#b6c0d8', '#5f5a58', '#ffd3a0'],
-  [-2, '#7d92b4', '#b4c3d3', '#c5c4c6', '#fb9d78', '#a6a4b0', .56, 1, 0, '#ff8a50', .80, '#c0c6d2', '#5a5552', '#f6d5b2'],
+  [-2, '#7d92b4', '#b4c3d3', '#c5c4c6', '#ff9a6e', '#a6a4b0', .56, 1, 0, '#ff8a50', .80, '#c0c6d2', '#5a5552', '#f6d5b2'],
   [-5, '#38497f', '#5f73a6', '#8d8fae', '#8d7f9c', '#525e8c', .50, 1, 0, '#ff8a50', .50, '#98a6d0', '#36353c', '#d8a790'],
   [-8.5, '#17194a', '#252a68', '#3c3f78', '#30346f', '#191b48', .55, .6, 0, '#ff8a50', .5, '#8390c8', '#26262f', '#5b4f7c'],
 ];
@@ -29,8 +29,8 @@ export function makeSky() {
         vec3 hor = mix(low, glow, pow(side, 3.)); vec3 c = mix(hor, mid, smoothstep(0., .34, y)); c = mix(c, zen, smoothstep(.22, .95, y));
         // clouds: heaps at midday, drawn out into bands towards the evening; lit from the side of the sun
         vec2 q = d.xz/(y + .14); vec2 along = normalize(vec2(-s2.y, s2.x) + .10*s2), Q = vec2(dot(q, along)*mix(1., .30, streak), dot(q, vec2(-along.y, along.x))*mix(1., 1.35, streak))*.95 + 2.7;
-        float f = cloud(Q), g = cloud(Q + .13*vec2(dot(s2, along), dot(s2, vec2(-along.y, along.x)))), T = 1.02 - cover - streak*.10*(1. - smoothstep(.12, .42, y)), a = smoothstep(T - .02, T + mix(.17, .30, streak), f + .22*0.)*smoothstep(.015, .16, y)*mix(1., mix(1., .22, smoothstep(.30, .62, y)), streak);
-        float k = clamp(.62 + (f - g)*3.4 - .9*max(0., f - T - .13), 0., 1.); vec3 warm = mix(shade, mix(lit, lit*vec3(1.08, .88, .74), streak*(1. - smoothstep(.12, .40, y))), mix(k, k*(.25 + .75*pow(side, 1.6)), streak)); c = mix(c, warm, a*mix(.94, .82, streak));
+        float f = cloud(Q), g = cloud(Q + .13*vec2(dot(s2, along), dot(s2, vec2(-along.y, along.x)))), T = 1.02 - cover - streak*(.06 + .20*exp(-pow((y - .20)/.13, 2.))), a = smoothstep(T - .02, T + mix(.17, .30, streak), f + .22*0.)*smoothstep(.015, .16, y)*mix(1., mix(1., .10, smoothstep(.26, .52, y)), streak);
+        float k = clamp(.62 + (f - g)*3.4 - .9*max(0., f - T - .13), 0., 1.); vec3 warm = mix(shade, mix(lit, lit*vec3(1.06, .92, .80), streak*(1. - smoothstep(.12, .40, y))), mix(k, k*(.25 + .75*pow(side, 1.6)), streak)); c = mix(c, warm, a*mix(.94, .82, streak));
         float m = max(dot(d, sunDir), 0.); c += sunCol*disc*(1. - .7*a)*(pow(m, 1400.)*2.4 + pow(m, 90.)*.22 + pow(m, 9.)*.10);
         c = mix(c, floor_, (1. - smoothstep(-.05, -.005, d.y))); gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
