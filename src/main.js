@@ -99,12 +99,12 @@ async function start() {
     sky.intensity = 1.1 + .5*day; sky.color = mix('#8496cc', '#eaf1fb', day); sky.groundColor = mix('#4a4658', '#8f8d84', day); base.color.copy(sky.color); base.ground.copy(sky.groundColor); base.power = sky.intensity;
     const U = vault.material.uniforms, dusk = alt > -0.12 && alt < 0.24 ? 1 - Math.abs(alt - 0.05)/0.19 : 0; U.day.value = day; U.top.value.copy(mix('#0d1530', '#3f78bd', day)); U.low.value.copy(mix('#2a3350', '#c9dbea', day)).lerp(new THREE.Color('#eba77c'), .6*Math.max(0, dusk));
     U.sunDir.value.copy(sunDir); U.sunCol.value.copy(sun.color).multiplyScalar(THREE.MathUtils.smoothstep(alt, -0.02, 0.1)); scene.background = U.low.value.clone(); scene.fog.color.copy(U.low.value);
-    mats.lit.emissiveIntensity = 1.5*(1 - day);
+    mats.lit.emissiveIntensity = 1.5*(1 - day); mats.leaves.userData.back.value = day*THREE.MathUtils.smoothstep(alt, 0, .35);
     const m = Math.round(h*60); $('clock').value = `${String(Math.floor(m/60)).padStart(2, '0')}:${String(m%60).padStart(2, '0')}`;
-    updateSky(day); evening.set(day, indoor); water.light(day, new THREE.Color('#ffffff').lerp(sun.color, .35)); daytime = h; $('daytime').textContent = `时间：${h < 5.5 || h > 21.4 ? '夜晚' : h > 19 || h < 7 ? '傍晚' : '白天'}`; cast(); redraw();
+    updateSky(day); evening.set(day, indoor); water.light(day, new THREE.Color('#ffffff').lerp(sun.color, .35)); daytime = h; $('daytime').textContent = `时间：${h < 5.5 || h > 21.4 ? '夜晚' : h > 19.5 || h < 7 ? '傍晚' : h > 17.4 ? '下午' : '白天'}`; cast(); redraw();
   }
   $('hour').oninput = e => setHour(+e.target.value);
-  const TIMES = [['白天', 14], ['傍晚', 21], ['夜晚', 22.4]]; $('daytime').onclick = () => { const k = TIMES.find(t => t[1] > daytime + .01) || TIMES[0]; $('hour').value = k[1]; setHour(k[1]); $('daytime').blur(); };
+  const TIMES = [['白天', 14], ['下午', 18.9], ['傍晚', 21], ['夜晚', 22.4]]; $('daytime').onclick = () => { const k = TIMES.find(t => t[1] > daytime + .01) || TIMES[0]; $('hour').value = k[1]; setHour(k[1]); $('daytime').blur(); };
 
   // --- camera moves
   function goto(pos, target) {

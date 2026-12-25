@@ -15,7 +15,7 @@ X0, X1, Y0, Y1 = -480, 400, -275, 670   # edge of the model base
 # Storeys: OSM, except L (ten, as stated by the architects Auer Weber). gfa/year/spaces: DHBW site plan, Dec 2018.
 CAMPUS = {
  'r2593757':  dict(key='A', name='Forum', no='1', use='论坛楼，0 楼是餐厅 Campus Garden', levels=2, h=5.05, style='ost', year=2011, gfa=3357, zone='Ost'),
- 'w130362423':dict(key='D', name='D-Bau', no='2', use='教学楼（TUM / GGS）', levels=5, h=4.36, style='ost', year=2011, gfa=5163, zone='Ost'),
+ 'w130362423':dict(key='D', name='D-Bau', no='2', use='教学楼（TUM）', levels=5, h=4.36, style='ost', year=2011, gfa=5163, zone='Ost'),
  'w130362357':dict(key='B', name='DHBW', no='4', use='巴符州双元制大学', levels=4, h=3.8, style='ost', year=2011, gfa=5963, zone='Ost'),
  'w130362412':dict(key='C', name='DHBW', no='5', use='巴符州双元制大学', levels=3, h=4.2, style='ost', year=2011, gfa=3324, zone='Ost'),
  'w192491951':dict(key='G', name='Parkhaus Ost', no='Dammstraße 1', use='停车楼，332 个车位', levels=3, h=3.0, style='parking', year=2011, gfa=8018, zone='Ost'),

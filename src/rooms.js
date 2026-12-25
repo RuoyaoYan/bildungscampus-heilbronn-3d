@@ -8,7 +8,7 @@ import { REWE, WEIPERT } from './weipert.js';
 import { UNITS, etzel } from './etzel.js';
 import { OS_UNIT, UG, basement, lightWell, nxtSpace, plate } from './labs.js';
 import { frameOf as hallFrame } from './interior.js';
-import { A_DOORS, aPlug, aShell, campusGarden, dShell } from './ost.js';
+import { A_DOORS, aPlug, aShell, campusGarden, dShell, hShell } from './ost.js';
 import { frameOf, library, libraryPlug, libraryShell, LIV } from './library.js';
 const H = Math.hypot, rect = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]], rotOf = u => Math.atan2(-u[1], u[0]);
 export function gateOf(b, { gate }) { return gate.map(([edge, at, w = 2.1, h = 2.45, z = 0, back = 0, part]) => { const p = part === undefined ? b.poly : b.parts[part], a = p[edge], q = p[(edge+1)%p.length], l = H(q[0]-a[0], q[1]-a[1]), u = [(q[0]-a[0])/l, (q[1]-a[1])/l], n = [u[1], -u[0]]; return { m: [a[0] + u[0]*at - n[0]*back, a[1] + u[1]*at - n[1]*back], u, n, w, h, z, edge, at, part }; }); }
@@ -238,8 +238,8 @@ export const HOUSES = {
   M: { name: 'DHBW（M 栋）', views: ['DHBW 咖啡厅'], gate: [[2, 14, 2.2]], build: twin, edge: 2 }, N: { name: 'HHN（N 栋）', views: ['HHN 2 楼走廊'], gate: [[0, 3.4, 2.2]], build: twin, edge: 0 },
   S: { name: 'HHN（S 栋）', gate: [[2, 28.6, 2.2]], build: pair, edge: 2 }, T: { name: 'HHN（T 栋）', views: ['大讲堂（T 栋）'], gate: [[3, 33.8, 2.2]], build: pair, edge: 3 },
   L: { name: 'TUM（L 栋高楼）', views: ['XR Lab（L 栋 −1 楼）', 'TUM 顶楼会议室'], front: lightWell, gate: [[1, 18.2, 2.2, 2.5, 0, 4.1]], build: tower, edge: 1 },
-  H: { name: '礼堂 Aula', views: ['Aula 门厅', 'Aula 会议层'], gate: [[2, 4.8, 2.4]], build: aula, edge: 7 }, A: { name: '论坛楼 Forum', gate: A_DOORS.map(([e, s, w]) => [e, s, w, 2.45, 0, .5]), bare: true, views: ['NXTSpace（Forum 1 楼）', 'NXTSpace 活动区', 'NXTSpace FabLab（位置是推测）', 'NXTSpace 吧台和厨房', 'NXTSpace 前台和酒廊', 'Forum 屋顶庭院', 'Campus Garden'], shell: aShell, plug: aPlug, build: forum, edge: 0 },
-  I: { name: 'aim（I 栋）', sketch: 1, note: sketch, gate: [[1, 28.5, 2.2]], edge: 1, build: (k, b, x) => plain(k, b, x, { edge: 1, name: 'aim（I 栋）', zs: [.06, 5.15, 8.4, 12.1], ch: [4.3, 2.75, 3.2, 3.2], look: { floor: '#9b958a' }, type: school, seed: 6 }) },
+  H: { name: '礼堂 Aula', views: ['Aula 门厅', 'Aula 会议层'], gate: [[2, 4.8, 2.4]], shell: hShell, build: aula, edge: 7 }, A: { name: '论坛楼 Forum', gate: A_DOORS.map(([e, s, w]) => [e, s, w, 2.45, 0, .5]), bare: true, views: ['NXTSpace（Forum 1 楼）', 'NXTSpace 活动区', 'NXTSpace FabLab（位置是推测）', 'NXTSpace 吧台和厨房', 'NXTSpace 前台和酒廊', 'Forum 屋顶庭院', 'Campus Garden'], shell: aShell, plug: aPlug, build: forum, edge: 0 },
+  I: { name: 'aim（I 栋）', sketch: 1, note: sketch, gate: [[1, 20.5, 2.2]], edge: 1, build: (k, b, x) => plain(k, b, x, { edge: 1, name: 'aim（I 栋）', zs: [.06, 5.15, 8.4, 12.1], ch: [4.3, 2.75, 3.2, 3.2], look: { floor: '#9b958a' }, type: school, seed: 6 }) },
   V: { name: 'V 栋', sketch: 1, note: '学校 2024 年已迁走，现在的室内没有资料，布局是示意', gate: [[0, 11.55, 2.1]], edge: 0, build: (k, b, x) => plain(k, b, x, { edge: 0, name: 'V 栋', zs: [.06, 4.25, 8.8, 12.7, 16.5, 20.3], ch: [3.7, 3.4, 3.2, 3.2, 3.2, 2.8], near: 6.6, far: 6.6, e: 0, core: [3.2, 10.3, 9.2, 15.4], rest: [12, 20, 9.2, 16.4], unit: 6.9, look: { floor: '#b3a98f' }, type: school, seed: 8 }) },
   B: { name: 'DHBW（B 栋）', sketch: 1, note: sketch, gate: [[3, 19.5, 2.2]], edge: 3, build: (k, b, x) => plain(k, b, x, { edge: 3, name: 'DHBW（B 栋）', type: uni, seed: 12, look: { floor: '#a09c94' } }) },
   C: { name: 'DHBW（C 栋）', sketch: 1, note: sketch, gate: [[0, 16.6, 2.2]], edge: 0, build: (k, b, x) => plain(k, b, x, { edge: 0, name: 'DHBW（C 栋）', near: 6.6, far: 6.6, e: 6, type: uni, seed: 14, look: { floor: '#a8a299' } }) },

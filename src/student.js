@@ -8,6 +8,9 @@ function parts(D) {
   g = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(bytes(D.normal, Int8Array), 3, true), skinIndex: new THREE.BufferAttribute(bytes(D.skinIndex, Uint8Array), 4), skinWeight: new THREE.BufferAttribute(bytes(D.skinWeight, Uint8Array), 4, true), index: new THREE.BufferAttribute(bytes(D.index, Uint16Array), 1), group: bytes(D.group, Uint8Array), shade: bytes(D.shade, Uint8Array),
     material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82 }) }; shared.set(D, g); return g;
 }
+// joint angles in degrees over one cycle, every tenth from heel strike to heel strike, after the usual curves of gait analysis; ankle: + is toes up
+const rad = a => a.map(v => v*Math.PI/180), WALK = { hip: rad([28, 24, 15, 5, -4, -10, -4, 13, 26, 31]), knee: rad([4, 15, 16, 9, 5, 10, 34, 60, 50, 17]), ankle: rad([1, -5, 2, 6, 9, 6, -15, -8, 1, 3]) }, RUN = { hip: rad([34, 28, 12, -5, -15, -8, 14, 38, 50, 44]), knee: rad([18, 36, 38, 26, 18, 32, 74, 104, 88, 40]), ankle: rad([4, 13, 18, 6, -18, -20, -8, 0, 4, 5]) };
+const curve = (a, p) => { const x = p*10, i = Math.floor(x), f = x - i, g = k => a[(k + 10) % 10], [p0, p1, p2, p3] = [g(i-1), g(i), g(i+1), g(i+2)]; return .5*(2*p1 + (p2-p0)*f + (2*p0 - 5*p1 + 4*p2 - p3)*f*f + (3*p1 - p0 - 3*p2 + p3)*f*f*f); }, SOLE = .085;
 export function makeStudent(D, look = {}, size = 1) {
   const g = parts(D), geo = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) geo.setAttribute(k, g[k]); geo.setIndex(g.index);
   const tone = D.groups.map(n => new THREE.Color(look[n] || (n === 'hands' && look.skin) || LOOK[n])), c = new Uint8Array(D.count*3); for (let i = 0; i < D.count; i++) { const t = tone[g.group[i]], s = g.shade[i]/255; c[i*3] = t.r*s*255; c[i*3+1] = t.g*s*255; c[i*3+2] = t.b*s*255; } geo.setAttribute('color', new THREE.BufferAttribute(c, 3, true));
@@ -26,13 +29,16 @@ export function makeStudent(D, look = {}, size = 1) {
       if (k > 0) foot.set(.022, r.deck + .085, .1); else foot.set(-.03 - .17*down, (r.deck + .085)*(1 - down) + .09*down, -.17 + .1*down); const yaw = k > 0 ? .12 : -.75*(1 - down) - .1; reach(J['leg'+s], J['shin'+s], J['foot'+s], foot, pole.set(k > 0 ? .1 : -.45, 0, 1)); J['shin'+s].getWorldQuaternion(Q).invert(); J['foot'+s].quaternion.copy(Q).multiply(object.quaternion).multiply(Q2.setFromAxisAngle(UP, yaw)); }
   }
   const self = { object, sit: false, ride: null, turn: 0, update(dt, speed) {
-    t += dt; pace += (speed - pace)*Math.min(1, dt*9); const v = pace/size, run = THREE.MathUtils.smoothstep(v, 3, 5.2), go = THREE.MathUtils.smoothstep(v, .05, 1), stride = .72 + .42*Math.min(v, 2.6)/1.4*.5 + run*.95; phase += dt*v/stride*Math.PI; const S = Math.sin, C = Math.cos;
-    lean += ((self.turn || 0) - lean)*Math.min(1, dt*6); root.position.y = hipY; body.rotation.z = -lean*.07*go; J.spine.rotation.set(.03*S(t*1.7)*(1-go)*.3, 0, 0);
-    for (const [s, o] of [['L', 0], ['R', Math.PI]]) { const p = phase + o, k = s === 'L' ? 1 : -1, amp = (.46 + run*.30)*go, lift = Math.max(0, S(p + .55));
-      J['leg'+s].rotation.set(-amp*S(p) - run*.14 - lift*.10*go, 0, 0); J['shin'+s].rotation.x = go*(.10 + (.62 + run*.85)*Math.max(0, C(p + .25))**1.6 + .12*lift) + run*.12; J['foot'+s].rotation.x = go*(-.18*Math.max(0, S(p)) + .42*Math.max(0, -S(p + .3))**2*(1 - lift));
-      J['arm'+s].rotation.set((.40 + run*.42)*go*S(p) + .04, 0, k*(.045 + run*.06)); J['fore'+s].rotation.x = -(.16 + .22*go + run*1.15) - .16*go*Math.max(0, -S(p)); J['hand'+s].rotation.set(0, 0, 0); }
-    J.hips.rotation.y = .09*go*S(phase)*(1 + run*.4); J.hips.rotation.x = .02*go + run*.13; J.chest.rotation.set(.02*go + run*.05 + .008*S(t*1.6), -.16*go*S(phase)*(1 + run*.3), 0); J.neck.rotation.y = .06*go*S(phase); J.head.rotation.set(-.05*run, .10*S(t*.37)*(1-go), 0);
-    root.position.y = hipY - go*(.016 + run*.028) + go*(.015 + run*.035)*C(phase*2 + .5); root.position.x = go*(1-run)*.012*S(phase);
+    t += dt; pace += (speed - pace)*Math.min(1, dt*9); const v = Math.abs(pace)/size, run = THREE.MathUtils.smoothstep(v, 2.4, 3.8), go = THREE.MathUtils.smoothstep(v, .05, .9), S = Math.sin, C = Math.cos;
+    // length of a full cycle (two steps) grows with speed; the swing of the hips grows with it, so the standing foot keeps its place
+    const cycle = THREE.MathUtils.lerp(.62 + .56*Math.min(v, 2.6), 1.2 + .36*v, run), reachK = THREE.MathUtils.lerp(cycle/1.5, 1, run)*go; phase = (phase + dt*pace/size/cycle*Math.PI*2) % (Math.PI*2); const p0 = ((phase/(Math.PI*2)) % 1 + 1) % 1;
+    lean += ((self.turn || 0) - lean)*Math.min(1, dt*6); body.rotation.z = -lean*.07*go; J.spine.rotation.set(.01*S(t*1.7)*(1-go), 0, 0); let low = 1e9;
+    for (const [s, o] of [['L', 0], ['R', .5]]) { const p = (p0 + o) % 1, k = s === 'L' ? 1 : -1, m = c => curve(WALK[c], p)*(1-run) + curve(RUN[c], p)*run, hip = m('hip')*reachK, knee = m('knee')*go + .03, ankle = m('ankle')*go;
+      const opp = m('hip')*go; J['leg'+s].rotation.set(-hip, 0, k*(.018 - .03*go)); J['shin'+s].rotation.x = knee; J['foot'+s].rotation.set(-ankle, k*.10, 0);
+      const a = -hip, b = a + knee, c = b - ankle, h = J['shin'+s].position.y, q = J['foot'+s].position.y; for (const z of [-.055, .15]) low = Math.min(low, h*C(a) + q*C(b) - SOLE*C(c) - z*S(c));
+      const sw = .10 - opp*(.62 + run*.55); J['arm'+s].rotation.set(sw*go*-1 + (1-go)*.03 + .10*go, 0, k*(.05 + run*.05)); const fwd = Math.max(0, -opp + .1); J['fore'+s].rotation.x = -(.14 + .16*go + run*1.2 + fwd*(.5 - .2*run)*go); J['hand'+s].rotation.set(0, 0, 0); }
+    const w = Math.PI*2*p0; J.hips.rotation.set(.015*go + run*.12, -.085*go*C(w)*(1 + run*.3), .035*go*(1-run)*S(w)); J.chest.rotation.set(.015*go + run*.05 + .008*S(t*1.6), .15*go*C(w)*(1 + run*.2), -.02*go*S(w)); J.neck.rotation.y = -.05*go*C(w); J.head.rotation.set(-.05*run, .10*S(t*.37)*(1-go), 0);
+    const contact = -low - .004, bounce = hipY - .035 + .035*C(2*w - 2.4); root.position.y = THREE.MathUtils.lerp(hipY, THREE.MathUtils.lerp(contact, bounce, run), go); root.position.x = go*(1-run)*.018*S(w);
     if (self.ride) { riding(self.ride, t); return; }
     if (self.sit) { root.position.y = hipY - .46; for (const s of 'LR') { const k = s === 'L' ? 1 : -1; J['leg'+s].rotation.set(-1.48, 0, k*.06); J['shin'+s].rotation.x = 1.46; J['foot'+s].rotation.x = 0; J['arm'+s].rotation.set(-.52, 0, k*.05); J['fore'+s].rotation.x = -1.05 + .05*S(t*.8 + k); } J.chest.rotation.x = .10 + .02*S(t*.6); J.head.rotation.set(.12, .35*S(t*.23), 0); J.spine.rotation.x = .03; }
   } }; return self;

@@ -25,9 +25,9 @@ const ribbon = {
 };
 // Colours, materials and window layouts follow photographs of the buildings; sizes in metres.
 const STYLES = {        // mat = PBR material, wall = its tint
-  ost:      { mat: 'brick', wall: '#8a7b73', band: 1.55, open: ribbon.plain },
-  aula:     { mat: 'brick', wall: '#79706b', band: 1.5, open: ribbon.hall },
-  aim:      { mat: 'brick', wall: '#655e5a' },
+  ost:      { mat: 'brick', wall: '#7c7a86', band: 1.55, open: ribbon.plain },
+  aula:     { mat: 'brick', wall: '#706e79', band: 1.5, open: ribbon.hall },
+  aim:      { mat: 'brick', wall: '#6a6972' },
   tower10:  { mat: 'brick', wall: '#dbd9d3' },
   greige:   { mat: 'brick', wall: '#d3d0ca' },
   grey:     { mat: 'brick', wall: '#bfbbb5' },
@@ -49,7 +49,10 @@ const GROUND = {       // tint, height, material
   water: ['#5fa3b5', 0.3, 'water'], river: ['#6f9fae', 0.05, 'water'],
 };
 export const PBR = ['brick', 'oldbrick', 'concrete', 'paving', 'asphalt', 'gravel', 'grass', 'wood', 'fabric', 'steel', 'stone', 'flag', 'bark', 'pinebark'];
-const PINES = [[41, 82, 14], [45.5, 86, 15.5], [43.5, 78, 13], [-52.7, -52.15, 14], [-59.8, -49.6, 14.5], [-65, -45, 12.5],
+// shadows that had been read as crowns, and trees which photographs of 2026 do not show
+const GONE = [[39.2, -168], [38.3, -162.2], [75.6, -153.4], [-43.5, -52], [-75.2, -62.1], [-61.9, -36.8]];
+const PINES = [[41, 82, 14], [45.5, 86, 15.5], [43.5, 78, 13], [-52.7, -52.15, 15.5], [-59.8, -49.6, 16],      // the video of June 2026 shows two in front of the canteen
+ 
   [-75.6, -97.5, 13.5], [-71.5, -92, 15], [-84.8, -95.5, 12]];      // by the library, west of the canteen, above the steps
 const PAVING_ANGLE = -0.39 + Math.PI/2;    // the slabs follow the campus grid, not north
 const FRAME = '#3d4043', STEEL = '#8b8f92';
@@ -189,7 +192,8 @@ function ribbed(m, code, slats) {
 export function makeMaterials() {
   const std = (name, o) => Object.assign(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, ...o }), { name });
   const m = Object.fromEntries(PBR.map(k => [k, std(k, k === 'steel' ? { metalness: 1, roughness: 0.38 } : k === 'fabric' || k === 'flag' ? { side: THREE.DoubleSide, roughness: 1 } : {})]));
-  return { ...m, paint: std('paint', { roughness: 0.5 }), glow: Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true }), { name: 'glow' }), plaster: std('plaster', { roughness: .85, emissive: new THREE.Color('#fff0d6'), emissiveIntensity: .2 }), shade: Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, side: THREE.DoubleSide, premultipliedAlpha: true, transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { name: 'shade' }), clear: std('clear', { roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }), pane: std('pane', { roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false }), leaves: std('leaves', { side: THREE.DoubleSide, roughness: 0.75 }), frost: std('frost', { roughness: 0.22, transparent: true, opacity: 0.5, depthWrite: false }), polished: std('polished', { roughness: 0.22 }), plants: std('plants', {}), water: std('water', { roughness: 0.08, metalness: 0.1 }),
+  // leaves let light through: a part of the daylight reaches the eye from behind
+  const all = { ...m, paint: std('paint', { roughness: 0.5 }), glow: Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true }), { name: 'glow' }), plaster: std('plaster', { roughness: .85, emissive: new THREE.Color('#fff0d6'), emissiveIntensity: .2 }), shade: Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, side: THREE.DoubleSide, premultipliedAlpha: true, transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { name: 'shade' }), clear: std('clear', { roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }), pane: std('pane', { roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false }), leaves: std('leaves', { side: THREE.DoubleSide, roughness: 0.75 }), frost: std('frost', { roughness: 0.22, transparent: true, opacity: 0.5, depthWrite: false }), polished: std('polished', { roughness: 0.22 }), plants: std('plants', {}), water: std('water', { roughness: 0.08, metalness: 0.1 }),
     slats: ribbed(std('slats', { roughness: .8 }), `vec3 V0 = normalize(cameraPosition - vWorld); vec2 ax = normalize(vAxis); float x = vRib.x/.1, w = fwidth(x), f = fract(x), W = .4, L = dot(V0.xz, ax)/max(abs(V0.y), .04), D = (L < 0. ? 1. - f : f - W)*.1/max(abs(L), .001), hit = 1. - smoothstep(.07, .09, D), gap = mix(.05, mix(.62, .2, clamp(D/.09, 0., 1.)), hit), e = abs(f - W*.5); e = min(e, 1. - e);
       float k = mix(gap, 1., clamp(.5 + (W*.5 - e)/max(w, .001), 0., 1.)), mean = W + (1. - W)*mix(.05, .36, min(1., abs(L)*1.5)); diffuseColor.rgb *= mix(k, mean, smoothstep(.3, .9, w))*(.94 + .12*fract(sin(floor(x)*78.2)*437.5));`, true),      // timber slats, 10 cm apart: depth and shade are worked out per pixel, so they neither flicker nor cost triangles
     ribs: ribbed(std('ribs', { roughness: .62 }), `float x = vRib.x/.034, w = fwidth(x), g = .5 + .5*cos(6.2832*x), b = floor(vRib.x/.62), fade = smoothstep(.1, .3, w); diffuseColor.rgb *= mix(mix(.58, 1.06, smoothstep(.12, .5, g)), .92, fade)*(.94 + .12*fract(sin(b*41.7 + floor(vRib.y/2.4)*7.)*137.3)); float j = abs(fract(vRib.x/.62) - .5); diffuseColor.rgb *= mix(1., .72, smoothstep(.494, .497, j)*(1. - smoothstep(.02, .2, w*.034)));`),      // grooved wood panels
@@ -203,6 +207,7 @@ export function makeMaterials() {
     quarry: ribbed(std('quarry', { roughness: .45 }), `vec2 c = vRib/.3; float w = max(fwidth(c.x), fwidth(c.y)), h = fract(sin(dot(floor(c), vec2(41.3, 289.1)))*43758.5); vec2 q = abs(fract(c) - .5); diffuseColor.rgb *= mix((.9 + .2*h)*(1. - .42*smoothstep(.47, .485, max(q.x, q.y))), .97, smoothstep(.12, .5, w));`),
     glass: std('glass', { roughness: 0.06, metalness: 0.25 }),
     lit: std('lit', { roughness: 0.14, metalness: 0.25, emissive: new THREE.Color('#ffc774'), emissiveIntensity: 0 }) };
+  const back = { value: 1 }; for (const [k, a] of [['leaves', .42], ['plants', .16]]) { const f = all[k]; f.userData.back = back; f.onBeforeCompile = s => { s.uniforms.uBack = back; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uBack;').replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb*vec3(1.08, 1.12, .72)*uBack*${a.toFixed(2)};\n#include <opaque_fragment>`); }; f.customProgramCacheKey = () => k + 'back'; } return all;
 }
 
 // One volume with a real relief facade: glass panes set 28 cm back between bands and piers,
@@ -563,10 +568,10 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   const trees = (p, s, grate, k = Math.floor(rnd()*3)) => { const z = ground(...p), a = rnd()*6.28, dir = [Math.cos(a), Math.sin(a)]; planted.push(p); tk.put('trunk', [], spot(...p, z, dir, s), { near: 45, far: 700 }); tk.put('crown', [k], spot(...p, z, dir, s), { near: 55, far: 6000, key: 'tree' });
     if (grate && flat.some(a => inPoly(...p, a.poly)) && !green.some(g => inPoly(...p, g))) tk.put('grate', [], spot(...p, z + .048, [Math.cos(PAVING_ANGLE), Math.sin(PAVING_ANGLE)]), { far: 110 }); };
   const pines = (x, y, h) => tk.put('pinetree', [Math.floor(rnd()*2)], spot(x, y, ground(x, y), [Math.cos(x), Math.sin(x)], h/14), { near: 70, far: 6000 }), noPine = p => !PINES.some(q => Math.hypot(p[0]-q[0], p[1]-q[1]) < 5);
-  for (const q of data.trees) { const p = q[0] === -19.59 && q[1] === -21.46 ? [-17.3, -19.5] : q; if (noPine(p)) trees(p, 1.05 + rnd()*0.5, true); }
+  for (const q of data.trees) { const p = q[0] === -19.59 && q[1] === -21.46 ? [-17.3, -19.5] : q; if (noPine(p)) { const big = Math.hypot(p[0] + 79.29, p[1] + 60.75) < 1; trees(p, big ? 2.7 : 1.05 + rnd()*0.5, !big); } }
   const steps = [[-94,-122],[-72,-128],[-62,-98],[-90,-94]], flags = [[-146,-60],[-128,-60],[-124,-82],[-138,-84]], ring = [-187, -59], keep = [[44,-119],[53,-119],[53,-109],[44,-109]], lane = data.bridges.flatMap(b => resample(b.line, 2));
-  for (const [cx, cy, w] of [...(data.canopy || []), ...yard.trees]) { const p = cx === -21.2 && cy === -57.3 ? [-19.53, -55.71] : [cx, cy], [x, y] = p;      // one trunk is placed after a photograph
-     if (!noPine(p) || inPoly(x, y, GREEN) || CEDARS.some(q => Math.hypot(q[0]-x, q[1]-y) < 3) || inPoly(x, y, steps) || inPoly(x, y, flags) || inPoly(x, y, keep) || Math.hypot(x-65, y+80) < 11 || Math.hypot(x+57.6, y+10) < 5.5) continue; const under = Math.min(...lane.map(q => Math.hypot(q[0]-x, q[1]-y))) < 6, isle = Math.hypot(x - ring[0], y - ring[1]) < 24; if (isle) continue;
+  for (const [cx, cy, w] of [...(data.canopy || []), [56.8, -150.2, 2.9], ...yard.trees]) { const p = cx === -21.2 && cy === -57.3 ? [-19.53, -55.71] : [cx, cy], [x, y] = p;      // one trunk is placed after a photograph
+     if (GONE.some(q => Math.hypot(q[0]-x, q[1]-y) < 1.5) || !noPine(p) || inPoly(x, y, GREEN) || CEDARS.some(q => Math.hypot(q[0]-x, q[1]-y) < 3) || inPoly(x, y, steps) || inPoly(x, y, flags) || inPoly(x, y, keep) || Math.hypot(x-65, y+80) < 11 || Math.hypot(x+57.6, y+10) < 5.5) continue; const under = Math.min(...lane.map(q => Math.hypot(q[0]-x, q[1]-y))) < 6, isle = Math.hypot(x - ring[0], y - ring[1]) < 24; if (isle) continue;
     if (isle || under) tk.put('shrub', [Math.floor(rnd()*3)], spot(x, y, ground(x, y) + .05, [Math.cos(x), Math.sin(x)], 1 + rnd()*.6), { near: 45, far: 1500 }); else trees(p, Math.min(2.5, w/1.75)*(.9 + rnd()*.2)); }
   for (const [x, y] of [[-140.5,-49.5],[-139.2,-55.4],[-134.6,-52.2],[-135.6,-57.2],[-131.4,-59.2]]) trees([x, y], 1.2 + rnd()*.25);      // young trees between the letters and building I
   for (const [a, b] of [[15.5, -14.5], [15.5, 18.5], [0, -14], [0, 18], [-13, 17.5]]) trees(toXY(a, b), 0.62 + rnd()*0.12);      // evergreens at both ends of the piers
