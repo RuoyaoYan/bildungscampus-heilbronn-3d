@@ -4,10 +4,10 @@
 
 | 链接 | 说明 |
 |---|---|
-| **<https://ruoyaoyan.github.io/bildungscampus-heilbronn-3d/>** | GitHub Pages 版，每次推送到 `main` 后自动更新；仓库公开并开启 Pages 后生效 |
-| **<https://claude.ai/artifact/VRJuyFeT7HS7ucy9m4XzsQ>** | Claude 版，现在就能打开 |
+| **<https://ruoyaoyan.github.io/bildungscampus-heilbronn-3d/>** | GitHub Pages 版，每次推送到 `main` 后自动更新，加载更快 |
+| **<https://claude.ai/artifact/VRJuyFeT7HS7ucy9m4XzsQ>** | Claude 版，备用 |
 
-[![点图打开](render/liv_hill.jpg)](https://claude.ai/artifact/VRJuyFeT7HS7ucy9m4XzsQ)
+[![点图打开](render/liv_hill.jpg)](https://ruoyaoyan.github.io/bildungscampus-heilbronn-3d/)
 
 电脑和手机的浏览器都能打开，不用安装。点「走进校园」就可以操控学生到处走。
 
