@@ -65,9 +65,9 @@ SHIFT = {
 for k, v in SHIFT.items(): SHOTS[k] = (v[:3], (v[0]+20*math.sin(v[3]), v[1]+20*math.cos(v[3]), v[2]), v[4], 0, 24 if v[2] < 3 else 0)
 ROLL = {'entrance': (-0.0276, 2/3)}      # camera roll and picture format of the photograph
 NIGHT = {'liv_night'}; EVENING = any(s in NIGHT for s in sys.argv)      # blue hour; render these in a run of their own
-EXPOSURE = {'liv_night': 1.75, 'liv': .25, 'liv_hill': -.05, 'liv_atrium': 0, 'liv_top': .1, 'dhbw': .8, 'hhn': .7, 'aula': .9, 'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
+EXPOSURE = {'liv_hall': .75, 'aldi_in': 1.0, 'boxes': .3, 'liv_night': 1.75, 'liv': .25, 'liv_hill': -.05, 'liv_atrium': 0, 'liv_top': .1, 'dhbw': .8, 'hhn': .7, 'aula': .9, 'hall': .75, 'counters': .75, 'cafe': .7, 'osyard': .25, 'openspace': .75, 'lobby': 1.75, 'court': 1.0}
 SPRING = {'entrance', *SHIFT}      # taken in April: thin young leaves
-MORNING = {'liv': (128, 38), 'liv_hill': (112, 42), 'liv_atrium': (112, 42), 'liv_top': (200, 48), 'dhbw': (210, 56), 'hhn': (210, 56), 'aula': (200, 40), 'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
+MORNING = {'liv_hall': (128, 38), 'boxes': (292, 34), 'aldi_in': (200, 40), 'liv': (128, 38), 'liv_hill': (112, 42), 'liv_atrium': (112, 42), 'liv_top': (200, 48), 'dhbw': (210, 56), 'hhn': (210, 56), 'aula': (200, 40), 'hall': (200, 44), 'counters': (200, 44), 'openspace': (235, 32), 'cafe': (235, 32), 'osyard': (262, 34), 'woodtables': (200, 42), 'halbe_ne': (200, 40), 'halbe_sw': (190, 42), 'halbe_e': (165, 40), 'halbe_well': (165, 40), 'halbe_bridge': (165, 40), 'mensa': (118, 36), 'mensa_edge': (105, 34), 'entrance': (200, 46), 'gravity': (128, 24), 'lobby': (232, 37), 'court': (232, 38)}      # azimuth and height of the sun where the evening light would leave the subject in shade
 # thin mist: density per metre and the box (centre, size) it fills; small boxes leave the rest of the scene clear
 MIST = {'tunnel': (0.004, (-52, -163, 1), (60, 60, 14)), 'lobby': (0.003, (-76, 16, 4.1), (75, 75, 7.6)), 'plaza': (0.002, (-20, 5, 14), (130, 130, 30)), 'axis': (0.0022, (10, 15, 16), (150, 150, 34)),
         'terrace': (0.004, (-20, 0, 8), (70, 70, 18)), 'steps': (0.0018, (-80, -100, 9), (120, 120, 24)), 'flags': (0.0016, (-150, -60, 12), (150, 150, 30)), 'gravity': (0.0016, (-55, -5, 15), (140, 140, 36)), 'gravity_w': (0.002, (-105, 0, 14), (120, 120, 34))}
@@ -180,8 +180,13 @@ def clear(mat):                                             # thin balustrade gl
     geo, ior = node('NewGeometry'), node('MapRange'); ior.inputs['To Min'].default_value = 1.5; ior.inputs['To Max'].default_value = 1/1.5; link(geo.outputs['Backfacing'], ior.inputs[0]); link(ior.outputs[0], f.inputs[0])      # panes have two sides; the back must not turn into a mirror
     link(f.outputs[0], mix.inputs[0]); link(a.outputs[0], mix.inputs[1]); link(g.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
 
+def tiled(mat):                                             # beige floor tiles, 30 cm
+    t, node, link = graph(mat); uv, br, tint, mul, b, out = node('UVMap'), node('TexBrick', _offset=0), node('VertexColor'), node('Mix', _data_type='RGBA', _blend_type='MULTIPLY'), node('BsdfPrincipled', Roughness=.32), node('OutputMaterial'); mul.inputs[0].default_value = 1
+    for k, v in (('Color1', (1, 1, 1, 1)), ('Color2', (.82, .8, .76, 1)), ('Mortar', (.42, .38, .32, 1)), ('Scale', 1), ('Mortar Size', .004), ('Brick Width', .3), ('Row Height', .3)): br.inputs[k].default_value = v
+    link(uv.outputs[0], br.inputs[0]); link(tint.outputs[0], mul.inputs[6]); link(br.outputs[0], mul.inputs[7]); link(mul.outputs[2], b.inputs['Base Color']); link(b.outputs[0], out.inputs[0])
+
 def rippled(mat):                                           # polished stainless steel pressed into ripples (shop.box, care.box)
-    t, node, link = graph(mat); uv, mp, n1, bump, b, out = node('UVMap'), node('Mapping'), node('TexNoise'), node('Bump', Strength=1.0, Distance=.035), node('BsdfPrincipled', Metallic=1, Roughness=.05), node('OutputMaterial'); mp.inputs['Scale'].default_value = (4.2, 9.5, 1); n1.inputs['Detail'].default_value = 1.2; n1.inputs['Distortion'].default_value = .6; b.inputs['Base Color'].default_value = (.78, .78, .77, 1)
+    t, node, link = graph(mat); uv, mp, n1, bump, b, out = node('UVMap'), node('Mapping'), node('TexNoise'), node('Bump', Strength=1.0, Distance=.035), node('BsdfPrincipled', Metallic=1, Roughness=.05), node('OutputMaterial'); mp.inputs['Scale'].default_value = (5.5, 11, 1); n1.inputs['Scale'].default_value = 1; n1.inputs['Detail'].default_value = 1.2; n1.inputs['Distortion'].default_value = .6; b.inputs['Base Color'].default_value = (.78, .78, .77, 1)
     link(uv.outputs[0], mp.inputs[0]); link(mp.outputs[0], n1.inputs[0]); link(n1.outputs[0], bump.inputs['Height']); link(bump.outputs[0], b.inputs['Normal']); link(b.outputs[0], out.inputs[0])
 
 def lamp(mat, colour=None, power=3.2):                                              # lamps: shine, but the light in the rooms comes mainly from area lights
@@ -215,7 +220,8 @@ for m in bpy.data.materials:
     elif n in ('clear', 'pane'): clear(m)
     elif n == 'frost': frosted(m)
     elif n == 'ripple': rippled(m)
-    elif n in ('tiles', 'quarry'): simple(m, .7 if n == 'tiles' else .4)
+    elif n == 'tiles': simple(m, .7)
+    elif n == 'quarry': tiled(m)
     elif n == 'polished': simple(m, 0.16, 0.9)
     elif n == 'glow': lamp(m)
     elif n == 'plaster': simple(m, 0.8)
@@ -395,13 +401,13 @@ for name in A.shots or [k for k in SHOTS if k not in SHIFT]:
     shoot(out/f'{name}_raw.png', False, EXPOSURE.get(name, 0))
     if fogbox: bpy.data.objects.remove(fogbox)
     for o in extra_l: bpy.data.objects.remove(o)
-    shoot(out/f'{name}_z.png', True)
+    if name not in ROOMS: shoot(out/f'{name}_z.png', True)      # rooms need no aerial perspective
     if extra: bpy.data.objects.remove(extra)
     for o, d in zip(swap, keep): o.data = d
     # aerial perspective: distant surfaces fade towards the warm light of the sky
-    c = cv2.imread(str(out/f'{name}_raw.png'), -1).astype(np.float32)/65535; z = cv2.imread(str(out/f'{name}_z.png'), -1).astype(np.float32)/65535*1500
+    c = cv2.imread(str(out/f'{name}_raw.png'), -1).astype(np.float32)/65535; z = np.zeros(c.shape[:2], np.float32) if name in ROOMS else cv2.imread(str(out/f'{name}_z.png'), -1).astype(np.float32)/65535*1500
     f = np.where(z > 1, 1-np.exp(-np.maximum(z-40, 0)/2100), 0)[..., None]; c = c*(1-f)+np.array([0.10, 0.14, 0.25] if name in NIGHT else [0.74, 0.83, 0.93], np.float32)[::-1 if name in NIGHT else 1]*f
     glow = cv2.GaussianBlur(np.clip(c-0.82, 0, 1), (0, 0), A.width/90); c = np.clip(c+0.5*glow, 0, 1)
     cv2.imwrite(str(out/f'{name}.jpg'), (c*255+0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 93])
-    for s in ('raw', 'z'): (out/f'{name}_{s}.png').unlink()
+    for s in ('raw', 'z'): (out/f'{name}_{s}.png').unlink(missing_ok=True)
     print('SHOT', name, flush=True)

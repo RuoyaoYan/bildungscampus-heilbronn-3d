@@ -7,7 +7,7 @@
 | **<https://ruoyaoyan.github.io/bildungscampus-heilbronn-3d/>** | GitHub Pages 版，每次推送到 `main` 后自动更新，加载更快 |
 | **<https://claude.ai/artifact/VRJuyFeT7HS7ucy9m4XzsQ>** | Claude 版，备用 |
 
-[![点图打开](render/liv_hill.jpg)](https://ruoyaoyan.github.io/bildungscampus-heilbronn-3d/)
+[![点图打开](render/liv_hall.jpg)](https://ruoyaoyan.github.io/bildungscampus-heilbronn-3d/)
 
 电脑和手机的浏览器都能打开，不用安装。点「走进校园」就可以操控学生到处走。
 
@@ -38,6 +38,10 @@ python3 -m http.server 8000
 | ![](render/liv_hill.jpg) | ![](render/liv_atrium.jpg) |
 
 ![图书馆顶楼](render/liv_top.jpg)
+
+| shop.box 和 care.box | ALDI SÜD |
+|---|---|
+| ![](render/boxes.jpg) | ![](render/aldi_in.jpg) |
 
 | 图书馆和喷泉 | 夜景 |
 |---|---|
@@ -121,8 +125,8 @@ npm install && npm run export
 **Cycles 渲染**（Blender 5，`pip install bpy`）：
 
 ```bash
-node tools/export_glb.mjs rooms M S H      # dhbw、hhn、aula 三张用的单栋室内
-for s in liv liv_night liv_hill liv_atrium liv_top dhbw hhn aula hall counters cafe osyard woodtables openspace mensa mensa_edge entrance lift court flags lobby steps flag_detail gravity plaza aerial tunnel terrace axis; do python tools/render_cycles.py $s --samples 20 --width 1600; done   # 每张单独一个进程，省内存
+node tools/export_glb.mjs rooms M S H AL      # dhbw、hhn、aula、aldi_in 四张用的单栋室内
+for s in liv_hall boxes aldi_in liv liv_night liv_hill liv_atrium liv_top dhbw hhn aula hall counters cafe osyard woodtables openspace mensa mensa_edge entrance lift court flags lobby steps flag_detail gravity plaza aerial tunnel terrace axis; do python tools/render_cycles.py $s --samples 20 --width 1600; done   # 每张单独一个进程，省内存
 ```
 
 法线图与高度图（Bump）叠加；织物有绒毛和透光，钢材为各向异性金属，玻璃按菲涅尔反射。太阳高度角 33–38°，远处的空气透视由深度图合成。棱边用 Bevel 节点柔化 4–9 mm；各空间有低密度体积雾（`MIST`，每米 0.0016–0.004；航拍和旗面特写不加）。树冠和松针在渲染脚本里单独生成。
