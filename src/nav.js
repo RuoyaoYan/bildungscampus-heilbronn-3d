@@ -5,6 +5,7 @@ import { hex, local, block } from './parts.js';
 import { COURT, STEPS, ground } from './terrain.js';
 import { GREEN } from './ost.js';
 import { TIERS } from './etzel.js';
+import { pits, wellRail } from './labs.js';
 const inside = (x, y, p) => { let r = false; for (let i = 0, j = p.length-1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0]) r = !r; return r; };
 const len = Math.hypot;
 
@@ -40,7 +41,7 @@ export function walkPlan({ data, canteen, hall, os, lobby, crossing, solids, gat
     return S.low + k*r + .01; }, solid: true });
   { const C = COURT, Q = (u, o) => [C.a[0] + C.u[0]*u + C.n[0]*o, C.a[1] + C.u[1]*u + C.n[1]*o], out = -C.d, h = v => C.low + Math.min(5, Math.max(1, Math.floor(v/(C.run/5)) + 1))*(-C.low/5) + .05, loc = (x, y) => [(x-C.a[0])*C.u[0] + (y-C.a[1])*C.u[1], (x-C.a[0])*C.n[0] + (y-C.a[1])*C.n[1]];
     floors.push({ poly: [Q(-3, out), Q(C.e + C.run, out), Q(C.e + C.run, out + C.run), Q(-3, out + C.run)], z: (x, y) => h(loc(x, y)[1] - out) }, { poly: [Q(C.e, -30), Q(C.e + C.run, -30), Q(C.e + C.run, out), Q(C.e, out)], z: (x, y) => h(loc(x, y)[0] - C.e) }); }
-  const holes = [...canteen.holes, GREEN, [P(-1, .02), P(21, .02), P(21, -20.4), P(-1, -20.4)]];
+  walls.push(...wellRail(data)); const holes = [...pits(data), ...canteen.holes, GREEN, [P(-1, .02), P(21, .02), P(21, -20.4), P(-1, -20.4)]];
   // spatial index, cells of 6 m
   const C = 6, grid = new Map(), cells = (x0, y0, x1, y1, f) => { for (let i = Math.floor(x0/C); i <= Math.floor(x1/C); i++) for (let j = Math.floor(y0/C); j <= Math.floor(y1/C); j++) f(i*4096 + j); }, get = k => { let g = grid.get(k); if (!g) grid.set(k, g = { walls: [], posts: [], floors: [] }); return g; };
   const add = ({ walls = [], posts = [], floors = [] }) => {

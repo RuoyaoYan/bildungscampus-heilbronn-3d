@@ -44,7 +44,7 @@ export function aShell(kit, b, { elevation, st, r }) {
 }
 export const aPlug = (k, b) => { for (const i of [1, 2]) { const e = frame(b.base, i); local(k.get('glass'), e).quad([0, .08, -.35], [e.len, .08, -.35], [e.len, 4.2, -.35], [0, 4.2, -.35], [0, 0, 1], hex('#46534e')); } };
 Object.assign(SHAPES, { tuft: (c, i = 0) => k => { const m = k.get('paint'), r = seeded(i*91 + 17), C = hex(c); for (let j = 0; j < 34; j++) { const a = r()*TAU, l = .45 + .5*r(), o = .12 + .4*r(), w = .009, s = [-Math.sin(a)*w, Math.cos(a)*w], P = t => [Math.cos(a)*(.05 + o*t*t), l*(t - .28*t*t*o*2), Math.sin(a)*(.05 + o*t*t)], n = [Math.cos(a)*.3, .9, Math.sin(a)*.3]; for (const [t0, t1] of [[0, .5], [.5, 1]]) { const A = P(t0), B = P(t1), k0 = 1 - .5*t0, k1 = 1 - .85*t1; for (const g of [1, -1]) m.quad(...(g > 0 ? [[-1, A, k0], [1, A, k0], [1, B, k1], [-1, B, k1]] : [[1, A, k0], [-1, A, k0], [-1, B, k1], [1, B, k1]]).map(([v, p, z]) => [p[0] + v*s[0]*z, p[1], p[2] + v*s[1]*z]), n.map(v => v*g), tone(C, .6 + .5*t1)); } } } });
-function text(kit, e, name, x, y, size, z, deep, c, tall = size, mat = 'paint') {      // letters with a front, a back and edges
+export function text(kit, e, name, x, y, size, z, deep, c, tall = size, mat = 'paint') {      // letters with a front, a back and edges
   const m = local(kit.get(mat), e), Q = (p, t) => [x + p[0]*size, y + p[1]*tall, t]; for (const rings of SIGNS[name].f) { const all = rings.flat(); for (const f of triangulate(rings[0], rings.slice(1))) for (const [t, g] of [[z + deep, 1], [z, -1]]) m.quad(...f.map(i => Q(all[i], t)), Q(all[f[2]], t), [0, 0, g], c); for (const r of rings) r.forEach((p, i) => { const q = r[(i+1)%r.length]; m.quad(Q(p, z), Q(q, z), Q(q, z + deep), Q(p, z + deep), [q[1]-p[1], p[0]-q[0], 0], tone(c, .8)); }); }
 }
 
@@ -71,7 +71,7 @@ export function campusGarden(I, z, h, S, N) {
 
 // --- the green: water slab level with the paving, sunken lawn that rises to a mound with cedars, timber deck at the eastern end
 const G = { a: [79.0, -178.7], u: [.9904, -.1383], n: [-.1383, -.9904], w: 19.3, pool: 4, len: 36.6 }, at = (e, s) => [G.a[0] + G.u[0]*e + G.n[0]*s, G.a[1] + G.u[1]*e + G.n[1]*s];      // e to the east, s to the south
-export const GREEN = [[G.pool - .05, 0], [G.len, 0], [G.len, G.w], [G.pool - .05, G.w]].map(p => at(...p)).reverse(), CEDARS = [[115.0, -191.2, 12.5], [111.6, -196.3, 11.8], [112.3, -185.6, 10.5]];
+export const GREEN = [[G.pool - .05, 0], [G.len, 0], [G.len, G.w], [G.pool - .05, G.w]].map(p => at(...p)).reverse(), CEDARS = [[115.0, -191.2, 23.5], [111.6, -196.3, 21.5], [112.3, -185.6, 16]];
 const ss = (a, b, v) => { const k = Math.min(1, Math.max(0, (v-a)/(b-a))); return k*k*(3 - 2*k); };
 const lawn = (e, s) => { const k = Math.min(s, G.w - s); return -.42 + .45*ss(5, 21, e) + (.62*ss(17, 29, e))*ss(.3, 5, k)*(1 - .62*ss(29, 36.4, e)); };
 export function green(kit) {
