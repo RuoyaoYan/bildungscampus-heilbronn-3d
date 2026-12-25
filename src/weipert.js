@@ -105,8 +105,8 @@ export const REWE = (planFrame, finish) => { const gate = (b, [a, z], d) => { co
 // --- car park between the wings, trolley rows, columns
 export function weipertYard(kit, data) {
   const out = { floors: [], walls: [], lamp: [], trees: [] }, b = data.buildings.find(q => q.key === 'RW'); if (!b) return out; const e = frame(b.poly, 0), q = (s, z) => [e.a[0] + e.u[0]*s + e.n[0]*z, e.a[1] + e.u[1]*s + e.n[1]*z], P = local(kit.get('paint'), e), C = local(kit.get('concrete'), e), rnd = seeded(2607), wall = (a, c, h) => out.walls.push([q(...a), q(...c), 0, h]);
-  { const V = kit.get('paving'); V.cap([q(-1, 0), q(-1, 3.2), q(35, 3.2), q(35.5, 34), q(39.6, 36), q(40.4, 20), q(44, 4.7), q(37.5, 0)].reverse(), [], .112, hex('#a6a39c')); }
-  const bay = (s, z, fill) => { block(C, s, s + 2.4, .1, .112, z, z + 4.9, 0, hex(rnd() < .5 ? '#9a6f60' : '#8f6657')); if (rnd() < fill) { const c = q(s + 1.2, z + 2.45), g = rnd() < .5 ? 1 : -1; kit.put('car', [CAR[Math.floor(rnd()*CAR.length)]], spot(...c, .11, e.n.map(v => v*g)), { near: 70, far: 600 }); } };
+  { const V = kit.get('paving'); V.prism([q(-1, 0), q(-1, 3.2), q(35, 3.2), q(35.5, 34), q(39.6, 36), q(40.4, 20), q(44, 4.7), q(37.5, 0)].reverse(), [], .02, .112, hex('#8d8a83'), hex('#a6a39c')); }
+  const bay = (s, z, fill) => { block(C, s, s + 2.4, .02, .076, z, z + 4.9, 0, hex(rnd() < .5 ? '#9a6f60' : '#8f6657')); if (rnd() < fill) { const c = q(s + 1.2, z + 2.45), g = rnd() < .5 ? 1 : -1; kit.put('car', [CAR[Math.floor(rnd()*CAR.length)]], spot(...c, .11, e.n.map(v => v*g)), { near: 70, far: 600 }); } };
   for (const z0 of [8.2, 24.4, 41.2, 57.8]) for (const z of [z0, z0 + 5.4]) for (const [s0, n] of [[9, 8], [-19, 9]]) for (let i = 0; i < n; i++) bay(s0 + i*2.5, z, z0 < 30 ? .42 : .22);
   for (const [s, z] of [[4.9, 10], [4.9, 17.6], [30.2, 13.4], [30.2, 29.6], [4.9, 26], [30.2, 46], [4.9, 43]]) out.trees.push([...q(s, z), 1.7]);
   // rows of trolleys under the canopy, posts of the shelter
