@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { triangulate } from './campus.js';
 import { DOTS, GLYPH } from './glyphs.js';
 
-const TAU = Math.PI*2, unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q/l); };
+const TAU = Math.PI*2, unit = v => { const l = Math.hypot(...v) || 1; return v.length === 3 ? [v[0]/l, v[1]/l, v[2]/l] : v.map(q => q/l); };
 const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]], cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
 export const hex = c => new THREE.Color(c);
 const tint = (c, k) => c.clone().multiplyScalar(k);
@@ -12,7 +12,7 @@ const tint = (c, k) => c.clone().multiplyScalar(k);
 // Smooth face: every corner has its own normal.
 export function smooth(m, P, N, T, c) {
   const base = m.p.length/3, n = cross(sub(P[1], P[0]), sub(P[2], P[0])), a = n[0]*N[0][0]+n[1]*N[0][1]+n[2]*N[0][2], q = Math.hypot(...n) < 1e-10 ? cross(sub(P[2], P[0]), sub(P[3], P[0])) : n, flip = (Math.hypot(...n) < 1e-10 ? q[0]*N[0][0]+q[1]*N[0][1]+q[2]*N[0][2] : a) < 0;
-  P.forEach((p, i) => { m.p.push(...p); m.n.push(...N[i]); m.t.push(...T[i]); m.c.push(c.r, c.g, c.b); });
+  for (let i = 0; i < P.length; i++) { const p = P[i], q = N[i], t = T[i]; m.p.push(p[0], p[1], p[2]); m.n.push(q[0], q[1], q[2]); m.t.push(t[0], t[1]); m.c.push(c.r, c.g, c.b); }
   for (let k = 2; k < P.length; k++) m.i.push(base, base + (flip ? k : k-1), base + (flip ? k-1 : k));
 }
 export function lathe(m, prof, n, c, x = 0, z = 0) {        // round part; profile [radius, height] from bottom to top
@@ -82,9 +82,11 @@ export function span(p, q) {                                // unit part stretch
 // Lettering on a hanging cloth, read from bottom to top; both sides, so it is mirrored on the back as on a real flag.
 function print(m, F, text, ink, fine, lift) {
   let w = 0; for (const ch of text) w += GLYPH[ch][0] + 1.3; const size = Math.min(.62, 27/w), k = size/10; let at = .5 + (w - 1.3)*k/2/3.6;      // text length along v (3.6 m)
-  const P = ([x, y], g) => { const u = .5 + (5 - y)*k/1.22, v = at - x*k/3.6, p = F(u, v), e = .004, n = unit(cross(sub(F(u+e, v), F(u-e, v)), sub(F(u, v+e), F(u, v-e)))); return p.map((q, j) => q + n[j]*g*lift); };
+  let seen = new Map();      // corners are shared by several triangles and both sides: each is worked out once per letter
+  const spot = (x, y) => { let row = seen.get(x); if (!row) seen.set(x, row = new Map()); let r = row.get(y); if (!r) { const u = .5 + (5 - y)*k/1.22, v = at - x*k/3.6, e = .004; row.set(y, r = [F(u, v), unit(cross(sub(F(u+e, v), F(u-e, v)), sub(F(u, v+e), F(u, v-e))))]); } return r; };
+  const P = ([x, y], g) => { const [p, n] = spot(x, y); return [p[0] + n[0]*g*lift, p[1] + n[1]*g*lift, p[2] + n[2]*g*lift]; };
   const put = (t, d) => { if (d) { const h = [0,1,2].map(i => t[i].map((v, j) => (v + t[(i+1)%3][j])/2)); for (const q of [[t[0],h[0],h[2]], [h[0],t[1],h[1]], [h[2],h[1],t[2]], h]) put(q, d-1); return; } for (const g of [1, -1]) { const q = t.map(p => P(p, g)), n = cross(sub(q[1], q[0]), sub(q[2], q[0])), z = sub(P(t[0], g), P(t[0], -g)); m.tri(...q, n[0]*z[0]+n[1]*z[1]+n[2]*z[2] < 0 ? n.map(v => -v) : n, ink); } };
-  for (const ch of text) { const [cw, ...rings] = GLYPH[ch]; if (rings.length) { const all = rings.flat(); for (const f of triangulate(rings[0], rings.slice(1))) put(f.map(i => all[i]), fine); if (ch === 'Ü') for (const q of DOTS) for (const t of [[0,1,2], [0,2,3]]) put(t.map(i => q[i]), fine); } at -= (cw + 1.3)*k/3.6; }
+  for (const ch of text) { const [cw, ...rings] = GLYPH[ch]; if (rings.length) { const all = rings.flat(); for (const f of triangulate(rings[0], rings.slice(1))) put(f.map(i => all[i]), fine); if (ch === 'Ü') for (const q of DOTS) for (const t of [[0,1,2], [0,2,3]]) put(t.map(i => q[i]), fine); } at -= (cw + 1.3)*k/3.6; seen = new Map(); }
 }
 const seeded = v => { let q = v*7919 + 13; return () => (q = (q*16807) % 2147483647)/2147483647; };
 const ball = r => { const a = r()*TAU, z = r()*2 - 1, q = Math.sqrt(1 - z*z); return [q*Math.cos(a), z, q*Math.sin(a)]; };

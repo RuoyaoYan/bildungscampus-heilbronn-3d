@@ -69,9 +69,9 @@ class Mesher {                  // collects coloured faces into one indexed geom
     if (this.cuts) { const rest = carve(pts, this.cuts); if (rest) { const c = this.cuts; this.cuts = null; for (const q of rest) this.add(q, up, col); this.cuts = c; return; } }
     let n = null;
     for (let k = 2; k < pts.length && !n; k++) {
-      const [a, b, c] = [pts[0], pts[k-1], pts[k]], u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], v = [c[0]-a[0], c[1]-a[1], c[2]-a[2]];
-      const m = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]], len = Math.hypot(...m);
-      if (len > 1e-7) n = m.map(q => q/len);
+      const a = pts[0], b = pts[k-1], c = pts[k], u0 = b[0]-a[0], u1 = b[1]-a[1], u2 = b[2]-a[2], v0 = c[0]-a[0], v1 = c[1]-a[1], v2 = c[2]-a[2];
+      const x = u1*v2-u2*v1, y = u2*v0-u0*v2, z = u0*v1-u1*v0, len = Math.hypot(x, y, z);
+      if (len > 1e-7) n = [x/len, y/len, z/len];
     }
     if (!n) return;
     const flip = n[0]*up[0]+n[1]*up[1]+n[2]*up[2] < 0; if (flip) n = neg(n);
@@ -119,7 +119,7 @@ class Mesher {                  // collects coloured faces into one indexed geom
   }
   mesh(mat, name, detail) {
     const g = new THREE.BufferGeometry(), n8 = new Int8Array(this.n.length), c8 = new Uint8Array(this.c.length);
-    this.n.forEach((v, i) => { n8[i] = Math.round(v*127); }); this.c.forEach((v, i) => { c8[i] = Math.round(Math.min(1, v)*255); });
+    for (let i = 0; i < n8.length; i++) { n8[i] = Math.round(this.n[i]*127); c8[i] = Math.round(Math.min(1, this.c[i])*255); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(n8, 3, true));
     g.setAttribute('color', new THREE.BufferAttribute(c8, 3, true));

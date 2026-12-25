@@ -7,7 +7,13 @@
     "data": "python3 tools/build_data.py",
     "export": "node tools/export_glb.mjs",
     "check": "node tools/check_instances.mjs",
-    "start": "python3 -m http.server 8000"
+    "start": "python3 -m http.server 8000",
+    "build": "node tools/build_site.mjs"
   },
-  "devDependencies": { "three": "0.180.0", "@gltf-transform/core": "4.5.1", "@gltf-transform/extensions": "4.5.1" }
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "esbuild": "^0.28.2",
+    "three": "0.180.0"
+  }
 }

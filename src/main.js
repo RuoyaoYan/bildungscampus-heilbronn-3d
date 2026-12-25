@@ -11,10 +11,21 @@ const $ = id => document.getElementById(id);
 const ZONE = { Ost: '东区', Mitte: '中区', Nord: '北区', Extern: '核心区以外的校园建筑', Wohnen: '学生公寓' };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
+// Everything that has to be downloaded starts at once, while the model is still being put together.
+const json = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return r.json(); };
+const plan = json('data/campus.json'), manifest = json('textures/manifest.json'), pictures = new Map(), loader = new THREE.TextureLoader();
+for (const f of ['leaf_diff', ...PBR.flatMap(k => ['diff', 'orm', 'nor'].map(m => `${k}_${m}`))]) { const p = loader.loadAsync(`textures/web/${f}.webp`).then(async t => { await t.image.decode?.().catch(() => {}); return t; }); p.catch(() => {}); pictures.set(f, p); }
+manifest.catch(() => {});
+const say = text => { const m = $('msg'); if (m) m.textContent = text; return new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(r, 120); }); };      // lets the browser paint the text before the next long step
+// Stand-ins of one pixel: the shaders are compiled once, with their final set of maps, and not again for every picture that arrives.
+function standIns(mats) {
+  const dot = c => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; }, white = dot([255, 255, 255, 255]), flat = dot([128, 128, 255, 255]);
+  for (const k of PBR) { const m = mats[k]; m.map = m.roughnessMap = m.metalnessMap = white; m.normalMap = flat; } Object.assign(mats.leaves, { map: white, alphaTest: 0.36 });
+}
+
 async function start() {
-  const res = await fetch('data/campus.json');
-  if (!res.ok) throw new Error(`campus.json: HTTP ${res.status}`);
-  const campus = buildCampus(await res.json()), { buildings, mats } = campus, noLeaves = (mats.leaves.visible = false), wide0 = innerWidth > 700;
+  const data = await plan; await say('正在搭建校园…');
+  const campus = buildCampus(data); standIns(campus.mats); const { buildings, mats } = campus, noLeaves = (mats.leaves.visible = false), wide0 = innerWidth > 700;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -161,13 +172,14 @@ async function start() {
 
   // --- PBR textures: loaded after the first picture is on screen
   async function textures() {
-    const man = await (await fetch('textures/manifest.json')).json(), load = new THREE.TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const get = async (name, map, size, srgb) => { const t = await load.loadAsync(`textures/web/${name}_${map}.webp`);
+    const man = await manifest, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    let queue = Promise.resolve(); const turn = () => queue = queue.then(() => new Promise(r => { requestAnimationFrame(r); setTimeout(r, 100); }));      // one upload to the graphics card per frame, so the picture keeps moving
+    const get = async (name, map, size, srgb) => { const t = await pictures.get(`${name}_${map}`); await turn();
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(1/size); t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; renderer.initTexture(t); return t; };
-    load.loadAsync('textures/web/leaf_diff.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; Object.assign(mats.leaves, { map: t, alphaTest: 0.36, visible: true, needsUpdate: true }); renderer.shadowMap.needsUpdate = true; redraw(); });
+    pictures.get('leaf_diff').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; Object.assign(mats.leaves, { map: t, visible: true }); renderer.shadowMap.needsUpdate = true; redraw(); });
     await Promise.all(PBR.map(async k => {
       const { size } = man.materials[k], [diff, orm, nor] = await Promise.all([get(k, 'diff', size, true), get(k, 'orm', size), get(k, 'nor', size)]), m = mats[k];
-      m.map = diff; m.roughnessMap = m.metalnessMap = orm; m.normalMap = nor; m.roughness = m.metalness = 1; m.color.setScalar(1/man.base); m.needsUpdate = true; evening.sync();
+      m.map = diff; m.roughnessMap = m.metalnessMap = orm; m.normalMap = nor; m.roughness = m.metalness = 1; m.color.setScalar(1/man.base); evening.sync();
       for (const c of glow.values()) if (c === m) pick(picked);        // refresh the highlighted copy
       redraw();
     }));
@@ -195,7 +207,7 @@ async function start() {
       tag.style.visibility = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 ? 'visible' : 'hidden';
       tag.style.transform = `translate(${(v.x + 1)*innerWidth/2}px,${(1 - v.y)*innerHeight/2}px) translate(-50%,-50%)`; }
   }
-  const walk = makeWalk({ campus, scene, cam, ctl, canvas: renderer.domElement, light: roomLight, shadow: aimShadow, touch: matchMedia('(pointer:coarse)').matches, load: async () => (await fetch('data/student.json')).json(), ensure });
+  const walk = makeWalk({ campus, scene, cam, ctl, canvas: renderer.domElement, light: roomLight, shadow: aimShadow, touch: matchMedia('(pointer:coarse)').matches, load: () => json('data/student.json'), ensure });
   const enter = async place => { fly = null; pick(null); for (const b of document.querySelectorAll('.walkin')) b.disabled = true; try { await walk.start(place); mats.lit.emissiveIntensity ||= 0; resize(); seen.set(1e9, 0, 0); for (const b of $('places').children) b.setAttribute('aria-pressed', b.textContent === place); $('more').value = [...$('more').options].some(o => o.value === place) ? place : ''; } finally { for (const b of document.querySelectorAll('.walkin')) b.disabled = false; } };
   { const list = Object.entries(walk.PLACES).filter(([, p]) => !Array.isArray(p)), group = (label, f) => { const g = document.createElement('optgroup'); g.label = label; for (const [n, p] of list) if (f(p.r)) { const o = document.createElement('option'); o.value = o.textContent = n; g.append(o); } if (g.children.length) $('more').append(g); }; group('按照片和平面图做的室内', r => !r.sketch); group('示意室内（没有找到室内资料）', r => r.sketch); $('more').onchange = e => { if (e.target.value) enter(e.target.value); e.target.blur(); }; }
   for (const name of walk.places.filter(n => Array.isArray(walk.PLACES[n]) || n === '图书馆')) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { enter(name); b.blur(); }; $('places').append(b); }
@@ -203,7 +215,7 @@ async function start() {
   resize(); setHour(+$('hour').value); describe(null);
   cam.position.set(...VIEWS['全景'][0]); ctl.target.set(...VIEWS['全景'][1]);
   if (cam.aspect < 1) cam.position.sub(ctl.target).multiplyScalar(1.55).add(ctl.target);
-  ctl.update(); $('msg').remove();
+  ctl.update(); await say('正在准备画面…'); if (!window.__still) await renderer.compileAsync(scene, cam); $('msg').remove();
   let last = performance.now();
   const loop = now => {
     const drew = dirty || fly || walk.on; frame(Math.min(0.05, (now - last)/1000));

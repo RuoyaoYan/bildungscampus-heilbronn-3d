@@ -23,10 +23,13 @@ function hill(poly, profile, dome) {
   const n = 180, line = rounded(poly, n, 26), c = middle(line), at = profile.map(q => nearest(line, q)), dir = ((at[2] - at[0] + n) % n) < n/2 ? 1 : -1, steps = i => (dir*(i - at[0]) + 2*n) % n, S0 = at.map(steps), last = S0.at(-1);
   const raw = line.map((_, i) => { const s = steps(i); if (s >= last) return 0; let k = 0; while (S0[k+1] <= s) k++; return profile[k][2] + (profile[k+1][2] - profile[k][2])*(s - S0[k])/(S0[k+1] - S0[k]); });
   let edge = raw; for (let k = 0; k < 5; k++) edge = edge.map((v, i) => raw[i] === 0 ? 0 : (edge[(i+n-1)%n] + 2*v + edge[(i+1)%n])/4);
-  const height = p => {      // mean-value interpolation of the edge heights plus a low dome: smooth everywhere
-    let sw = 0, sz = 0, r = 0; const v = line.map(q => [q[0]-p[0], q[1]-p[1]]), d = v.map(q => H(...q)), k0 = d.findIndex(q => q < 1e-4); if (k0 >= 0) return edge[k0];
-    const tan = v.map((a, i) => { const j = (i+1)%n, b = v[j]; return Math.tan(Math.atan2(a[0]*b[1]-a[1]*b[0], a[0]*b[0]+a[1]*b[1])/2); }); for (let i = 0; i < n; i++) { const w = (tan[(i+n-1)%n] + tan[i])/d[i]; sw += w; sz += w*edge[i]; }
-    const u = [p[0]-c[0], p[1]-c[1]], l = H(...u); if (l > 1e-6) for (let i = 0; i < n; i++) { const a = line[i], b = line[(i+1)%n], e = [b[0]-a[0], b[1]-a[1]], D = u[0]*e[1] - u[1]*e[0]; if (Math.abs(D) < 1e-9) continue; const A = [a[0]-c[0], a[1]-c[1]], t = (A[0]*e[1] - A[1]*e[0])/D, s = (A[0]*u[1] - A[1]*u[0])/D; if (t > 0 && s >= 0 && s <= 1) { r = 1/t; break; } }
+  // Called some hundred thousand times while loading: the same sums as before in flat arrays, and every point only once.
+  const LX = Float64Array.from(line, q => q[0]), LY = Float64Array.from(line, q => q[1]), vx = new Float64Array(n), vy = new Float64Array(n), d = new Float64Array(n), tan = new Float64Array(n), known = new Map();
+  const height = p => { let row = known.get(p[0]); if (!row) known.set(p[0], row = new Map()); let z = row.get(p[1]); if (z === undefined) row.set(p[1], z = heightAt(p)); return z; };
+  const heightAt = p => {      // mean-value interpolation of the edge heights plus a low dome: smooth everywhere
+    let sw = 0, sz = 0, r = 0; for (let i = 0; i < n; i++) { vx[i] = LX[i] - p[0]; vy[i] = LY[i] - p[1]; d[i] = H(vx[i], vy[i]); if (d[i] < 1e-4) return edge[i]; }
+    for (let i = 0; i < n; i++) { const j = i + 1 === n ? 0 : i + 1; tan[i] = Math.tan(Math.atan2(vx[i]*vy[j]-vy[i]*vx[j], vx[i]*vx[j]+vy[i]*vy[j])/2); } for (let i = 0; i < n; i++) { const w = (tan[i ? i - 1 : n - 1] + tan[i])/d[i]; sw += w; sz += w*edge[i]; }
+    const ux = p[0]-c[0], uy = p[1]-c[1], l = H(ux, uy); if (l > 1e-6) for (let i = 0; i < n; i++) { const j = i + 1 === n ? 0 : i + 1, ex = LX[j]-LX[i], ey = LY[j]-LY[i], D = ux*ey - uy*ex; if (Math.abs(D) < 1e-9) continue; const ax = LX[i]-c[0], ay = LY[i]-c[1], t = (ax*ey - ay*ex)/D, s = (ax*uy - ay*ux)/D; if (t > 0 && s >= 0 && s <= 1) { r = 1/t; break; } }
     return sz/sw + dome*(1 - Math.min(1, r)**2); };
   return { line, edge, height, c, order: Array.from({ length: last + 1 }, (_, s) => (at[0] + dir*s + 2*n) % n), dir };
 }
