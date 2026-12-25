@@ -15,7 +15,7 @@ const PEOPLE = [       // others: colours, and a loop they walk
 ];
 const SIT = [{ jacket: '#506a86' }, { jacket: '#a4483c', hat: '#3a2a20' }, { jacket: '#d6cfbf', hat: '#1b1816' }, { jacket: '#47604a', hat: '#8a5f3c' }, { jacket: '#2b2d31', hat: '#2b211b' }, { jacket: '#c49a3f', hat: '#15120f' }, { jacket: '#7b6a86', hat: '#5a3c28' }, { jacket: '#3a4a5c', hat: '#caa777' }];
 
-export function makeWalk({ campus, scene, cam, ctl, canvas, light, shadow, load, touch, ensure }) {
+export function makeWalk({ campus, scene, cam, ctl, canvas, light, lamp, shadow, load, touch, ensure }) {
   const { walk } = campus, keys = new Set(), look = { yaw: 0, pitch: .12, dist: 3.3, want: 3.3 }, stick = { x: 0, y: 0, id: null }, me = { x: 0, y: 0, z: 0 }, drag = new Map(), head = new THREE.Vector3(), eye = new THREE.Vector3(), warm = new THREE.Color('#fff2dc'), floorTone = new THREE.Color('#dccdb2'), cool = new THREE.Color('#fffbf3'), pale = new THREE.Color('#e4dfd5');
   for (const r of walk.rooms) { const s = r.start || r.enter, z = r.name === '食堂' ? -4.7 : 1; PLACES[r.name === '食堂' ? '食堂里' : r.name] = [...s.at, z, ...s.look]; if (r.name === 'OpenSpace') PLACES['OpenSpace 门口'] = [...r.enter.at, 1, ...r.enter.look]; }
   for (const r of walk.later) { PLACES[r.name] = { r }; for (const v of r.views) PLACES[v] = { r, v }; }
@@ -82,7 +82,7 @@ export function makeWalk({ campus, scene, cam, ctl, canvas, light, shadow, load,
     // doors
     const P = people(); for (const d of walk.doors) { const near = P.some(p => Math.abs(p.z - d.z) < 1.2 && Math.hypot(p.x-d.mid[0], p.y-d.mid[1]) < 2.3); if (near || d.open) { d.open = clamp(d.open + (near ? 1.9 : -1.2)*dt, 0, 1); d.object.rotation.y = d.a0 + d.swing*d.open*d.open*(3 - 2*d.open); } }
     // light: rooms get their own lamps
-    const room = room0; inside += ((room ? 1 : 0) - inside)*Math.min(1, dt*3.5); if (Math.abs(inside - (room ? 1 : 0)) < .004) inside = room ? 1 : 0; light(inside, room?.key ? cool : warm, room?.key ? pale : floorTone, room?.key ? 2.45 : 2.15);
+    const room = room0; inside += ((room ? 1 : 0) - inside)*Math.min(1, dt*3.5); if (Math.abs(inside - (room ? 1 : 0)) < .004) inside = room ? 1 : 0; light(inside, room?.key ? cool : warm, room?.key ? pale : floorTone, room?.key ? 2.45 : 2.15); if (room) lamp(me.x, me.y, me.z);
     // camera behind the back, in front of walls, below ceilings
     look.dist += (look.want - look.dist)*Math.min(1, dt*8); const h = seat ? 1.15 : 1.52, D = look.dist, cp = Math.cos(look.pitch), off = [sn*cp*D, cs*cp*D], z0 = vz + h; let zt = z0 + Math.sin(look.pitch)*D, k = walk.sight([me.x, me.y], [me.x - off[0], me.y - off[1]], z0, zt); k = Math.max(.1, k - (k < 1 ? .25/D : 0));
     let cx = me.x - off[0]*k, cy = me.y - off[1]*k, cz = z0 + (zt - z0)*k; const fl = walk.floorAt(cx, cy, Math.max(me.z, cz), 0); if (fl > -100 && cz < fl + .25) cz = fl + .25; if (room && room.within(cx, cy, vz + 1)) cz = Math.min(cz, room.ceil(cx, cy, me.z) - .35); if (!room && me.z < -1.4) cz = Math.min(cz, -1.15);

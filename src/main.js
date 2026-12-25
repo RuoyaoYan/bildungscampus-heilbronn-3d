@@ -6,6 +6,7 @@ import { buildCampus, PBR } from './campus.js';
 import { makeWalk } from './walk.js';
 import { liveWater } from './fountain.js';
 import { eveningLights } from './lights.js';
+import { occlusion } from './occlusion.js';
 
 const $ = id => document.getElementById(id);
 const ZONE = { Ost: '东区', Mitte: '中区', Nord: '北区', Extern: '核心区以外的校园建筑', Wohnen: '学生公寓' };
@@ -43,7 +44,7 @@ async function start() {
         #include <colorspace_fragment>
       }` }));
   vault.renderOrder = -1; vault.frustumCulled = false; scene.add(vault);
-  const few = matchMedia('(pointer:coarse)').matches, water = liveWater(campus.pool.water, mats), evening = eveningLights({ scene, lamps: campus.lamps, mats, few }); scene.add(water.group); for (const r of campus.walk.rooms) if (r.object) evening.shine(r.object); let clock = 3;
+  const few = matchMedia('(pointer:coarse)').matches, water = liveWater(campus.pool.water, mats), evening = eveningLights({ scene, lamps: campus.lamps, mats, few }); scene.add(water.group); for (const r of campus.walk.rooms) if (r.object) evening.shine(r.object); let indoor = 0, clock = 3;
   const cam = new THREE.PerspectiveCamera(38, 1, 5, 9000);
   const ctl = new OrbitControls(cam, renderer.domElement);
   Object.assign(ctl, { enableDamping: !calm, dampingFactor: 0.09, maxPolarAngle: 1.52, minDistance: 5, maxDistance: 1900 });
@@ -54,9 +55,18 @@ async function start() {
   const [bx0, bx1, by0, by1] = campus.base, mid = new THREE.Vector3((bx0 + bx1)/2, 0, -(by0 + by1)/2);
   sun.target.position.copy(mid); scene.add(sun, sun.target, sky);
 
+  // Rooms: ceiling light from just below the ceiling, so that furniture, desks, stairs and walls throw soft shadows on the floor.
+  const lampLight = new THREE.DirectionalLight('#fff4e4', 0), roomCast = o => /^(clear|pane|frost|shade|glow|slats|leaves)$/.test(o.material.name) || o.traverse && (o.castShadow = true), REACH = 21; lampLight.castShadow = true; lampLight.shadow.mapSize.set(few ? 1024 : 1536, few ? 1024 : 1536); lampLight.shadow.bias = -.0012; lampLight.shadow.normalBias = .025;
+  Object.assign(lampLight.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: .05, far: 9 }); sun.shadow.autoUpdate = lampLight.shadow.autoUpdate = false; scene.add(lampLight, lampLight.target);
+  { // The light falls at a slant, but its shadow picture starts at a level plane just below the ceiling, otherwise the ceiling itself would darken half the room.
+    const c = lampLight.shadow.camera, all = new THREE.Matrix4(), slant = new THREE.Matrix4().set(1, 0, -1.5/3.05, 0, 0, 1, 1.05/3.05, 0, 0, 0, 1, 0, 0, 0, 0, 1); c.updateProjectionMatrix(); c.projectionMatrix.multiply(slant); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.rotation.set(-Math.PI/2, 0, 0);
+    lampLight.shadow.updateMatrices = function (l) { c.position.set(l.target.position.x, l.position.y, l.target.position.z); c.updateMatrixWorld(); all.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this._frustum.setFromProjectionMatrix(all, c.coordinateSystem, c.reversedDepth); this.matrix.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(all); }; }
+  const lampAt = new THREE.Vector3(1e9, 0, 0);
+  function cast() { sun.shadow.needsUpdate = true; if (indoor) lampLight.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true; }
+  function aimLamp(x, y, z) { if (Math.hypot(x - lampAt.x, y - lampAt.y) < 5 && Math.abs(z - lampAt.z) < .7) return; lampAt.set(x, y, z); lampLight.target.position.set(x, z, -y); lampLight.position.set(x + 1.5, z + 2.9, -y + 1.05); lampLight.updateMatrixWorld(); lampLight.target.updateMatrixWorld(); lampLight.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true; redraw(); }
   const wideShadow = { left: -660, right: 660, top: 560, bottom: -560 }, sunDir = new THREE.Vector3(0, 1, 0);
   function aimShadow(p) {      // the whole campus, or a sharp patch around the walking figure
-    const k = p ? 62 : 0; Object.assign(sun.shadow.camera, p ? { left: -k, right: k, top: k, bottom: -k } : wideShadow); sun.shadow.normalBias = p ? .035 : .25; sun.shadow.bias = p ? -.00012 : -.0004; spotAt = p; const c = p ? new THREE.Vector3(p[0], 0, -p[1]) : mid; sun.target.position.copy(c); sun.position.copy(sunDir).multiplyScalar(1200).add(c); sun.shadow.camera.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; redraw();
+    const k = p ? 62 : 0; Object.assign(sun.shadow.camera, p ? { left: -k, right: k, top: k, bottom: -k } : wideShadow); sun.shadow.normalBias = p ? .035 : .25; sun.shadow.bias = p ? -.00012 : -.0004; spotAt = p; const c = p ? new THREE.Vector3(p[0], 0, -p[1]) : mid; sun.target.position.copy(c); sun.position.copy(sunDir).multiplyScalar(1200).add(c); sun.shadow.camera.updateProjectionMatrix(); cast(); redraw();
   }
   let picked = null, spotAt = null, daytime = 17;
   // Reflections come from a physical sky that follows the time of day.
@@ -69,9 +79,9 @@ async function start() {
     env?.dispose(); env = next; if (picked) pick(picked);
   }
 
-  const base = { color: new THREE.Color(), ground: new THREE.Color(), power: 1 }, shiny = ['steel', 'polished', 'glass', 'lit']; let indoor = 0;
+  const base = { color: new THREE.Color(), ground: new THREE.Color(), power: 1 }, shiny = ['steel', 'polished', 'glass', 'lit'];
   let lamps = null, indoors = false;
-  function roomLight(k, warm, tone, power = 2.15) { if ((k > .5) !== indoors) { indoors = k > .5; lamps ||= pmrem.fromScene(new RoomEnvironment(), .04).texture; for (const m of shiny) mats[m].envMap = indoors ? lamps : env.texture; } if (k === indoor && k === 0) return; indoor = k; sky.color.copy(base.color); sky.groundColor.copy(base.ground); if (k) { sky.color.lerp(warm, k); sky.groundColor.lerp(tone, k); } sky.intensity = base.power*(1 - k) + power*k; mats.plaster.emissiveIntensity = .2 - .12*k; for (const m of shiny) mats[m].envMapIntensity = indoors ? (m === 'steel' ? .55 : .3) : base[m]*(1 - .62*k); evening.dim(k); evening.sync(); }
+  function roomLight(k, warm, tone, power = 2.15) { if ((k > .5) !== indoors) { indoors = k > .5; lamps ||= pmrem.fromScene(new RoomEnvironment(), .04).texture; for (const m of shiny) mats[m].envMap = indoors ? lamps : env.texture; } if (k === indoor && k === 0) return; indoor = k; sky.color.copy(base.color); sky.groundColor.copy(base.ground); if (k) { sky.color.lerp(warm, k); sky.groundColor.lerp(tone, k); } sky.intensity = base.power*(1 - k) + power*.5*k; lampLight.intensity = power*.62*k; mats.plaster.emissiveIntensity = .2 - .04*k; for (const m of shiny) mats[m].envMapIntensity = indoors ? (m === 'steel' ? .55 : .3) : base[m]*(1 - .62*k); evening.dim(k); evening.sync(); }
   let dirty = true, fly = null;
   const redraw = () => { dirty = true; };
   ctl.addEventListener('change', redraw);
@@ -91,7 +101,7 @@ async function start() {
     U.sunDir.value.copy(sunDir); U.sunCol.value.copy(sun.color).multiplyScalar(THREE.MathUtils.smoothstep(alt, -0.02, 0.1)); scene.background = U.low.value.clone(); scene.fog.color.copy(U.low.value);
     mats.lit.emissiveIntensity = 1.5*(1 - day);
     const m = Math.round(h*60); $('clock').value = `${String(Math.floor(m/60)).padStart(2, '0')}:${String(m%60).padStart(2, '0')}`;
-    updateSky(day); evening.set(day, indoor); water.light(day, new THREE.Color('#ffffff').lerp(sun.color, .35)); daytime = h; $('daytime').textContent = `时间：${h < 5.5 || h > 21.4 ? '夜晚' : h > 19 || h < 7 ? '傍晚' : '白天'}`; renderer.shadowMap.needsUpdate = true; redraw();
+    updateSky(day); evening.set(day, indoor); water.light(day, new THREE.Color('#ffffff').lerp(sun.color, .35)); daytime = h; $('daytime').textContent = `时间：${h < 5.5 || h > 21.4 ? '夜晚' : h > 19 || h < 7 ? '傍晚' : '白天'}`; cast(); redraw();
   }
   $('hour').oninput = e => setHour(+e.target.value);
   const TIMES = [['白天', 14], ['傍晚', 21], ['夜晚', 22.4]]; $('daytime').onclick = () => { const k = TIMES.find(t => t[1] > daytime + .01) || TIMES[0]; $('hour').value = k[1]; setHour(k[1]); $('daytime').blur(); };
@@ -157,17 +167,18 @@ async function start() {
     const hit = ray.intersectObject(campus.root, true).find(h => h.object.visible);
     pick(hit?.object.userData.key ?? null);
   });
-  $('ctx').onchange = e => { campus.context.visible = e.target.checked; renderer.shadowMap.needsUpdate = true; redraw(); };
+  $('ctx').onchange = e => { campus.context.visible = e.target.checked; cast(); redraw(); };
   $('lab').onchange = e => { $('labels').hidden = !e.target.checked; };
 
   // --- level of detail: window frames, sills, sleepers, furniture only near the camera
   const near = [], watch = root => root.traverse(o => { if (o.userData.detail) { const g = o.isInstancedMesh || o.isBatchedMesh ? o : o.geometry; g.computeBoundingBox(); near.push([o, g.boundingBox]); } }); watch(campus.root);
   const LOD = wide0 ? 330 : 200;
+  for (const r of campus.walk.rooms) r.object?.traverse(o => o.isMesh && roomCast(o));
   const middle = r => r.shell.reduce((s, p) => [s[0] + p[0]/r.shell.length, s[1] + p[1]/r.shell.length], [0, 0]), halls = campus.walk.rooms.filter(r => r.object).map(r => { const c = middle(r); return [r, c, Math.max(...r.shell.map(p => Math.hypot(p[0]-c[0], p[1]-c[1])))]; });
   // rooms of the other buildings: built when one comes near, hidden again behind their walls
-  const ensure = r => { if (!r.built) { r.build(); watch(r.built.object); evening.shine(r.built.object); renderer.shadowMap.needsUpdate = true; } return r.built; }, later = campus.walk.later;
+  const ensure = r => { if (!r.built) { r.build(); watch(r.built.object); evening.shine(r.built.object); r.built.object.traverse(o => o.isMesh && roomCast(o)); cast(); } return r.built; }, later = campus.walk.later;
   const gap = (r, x, y) => { let b = 1e9; for (const p of r.parts) p.forEach((a, i) => { const q = p[(i+1)%p.length], u = q[0]-a[0], v = q[1]-a[1], t = Math.max(0, Math.min(1, ((x-a[0])*u + (y-a[1])*v)/(u*u + v*v || 1))); b = Math.min(b, Math.hypot(a[0]+u*t-x, a[1]+v*t-y)); }); return b; };
-  const lod = () => { evening.place(cam.position); const cx = cam.position.x, cy = -cam.position.z; for (const r of later) { const d = Math.max(0, Math.hypot(cx - r.mid[0], cy - r.mid[1]) - r.R), on = r.glass ? d < 150 && cam.position.y < 120 : walk.on && d < 26 && (gap(r, cx, cy) < 22 || r.built?.within(cx, cy, cam.position.y)); if (on) ensure(r); if (r.built && r.built.object.visible !== on || r.plug.visible === on) { if (r.built) r.built.object.visible = on; r.plug.visible = !on; renderer.shadowMap.needsUpdate = true; } }
+  const lod = () => { evening.place(cam.position); const cx = cam.position.x, cy = -cam.position.z; for (const r of later) { const d = Math.max(0, Math.hypot(cx - r.mid[0], cy - r.mid[1]) - r.R), on = r.glass ? d < 150 && cam.position.y < 120 : walk.on && d < 26 && (gap(r, cx, cy) < 22 || r.built?.within(cx, cy, cam.position.y)); if (on) ensure(r); if (r.built && r.built.object.visible !== on || r.plug.visible === on) { if (r.built) r.built.object.visible = on; r.plug.visible = !on; cast(); } }
     for (const [r, c, R] of halls) r.object.visible = Math.hypot(cam.position.x - c[0], cam.position.z + c[1]) < R + 190; for (const [o, box] of near) { if (o.parent.visible === false) continue; o.visible = box.distanceToPoint(cam.position) < (o.isBatchedMesh ? 1500 : LOD); if (o.visible) o.userData.lod?.(cam.position); } };
 
   // --- PBR textures: loaded after the first picture is on screen
@@ -176,7 +187,7 @@ async function start() {
     let queue = Promise.resolve(); const turn = () => queue = queue.then(() => new Promise(r => { requestAnimationFrame(r); setTimeout(r, 100); }));      // one upload to the graphics card per frame, so the picture keeps moving
     const get = async (name, map, size, srgb) => { const t = await pictures.get(`${name}_${map}`); await turn();
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(1/size); t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; renderer.initTexture(t); return t; };
-    pictures.get('leaf_diff').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; Object.assign(mats.leaves, { map: t, visible: true }); renderer.shadowMap.needsUpdate = true; redraw(); });
+    pictures.get('leaf_diff').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; Object.assign(mats.leaves, { map: t, visible: true }); cast(); redraw(); });
     await Promise.all(PBR.map(async k => {
       const { size } = man.materials[k], [diff, orm, nor] = await Promise.all([get(k, 'diff', size, true), get(k, 'orm', size), get(k, 'nor', size)]), m = mats[k];
       m.map = diff; m.roughnessMap = m.metalnessMap = orm; m.normalMap = nor; m.roughness = m.metalness = 1; m.color.setScalar(1/man.base); evening.sync();
@@ -195,10 +206,11 @@ async function start() {
   }
   addEventListener('resize', resize);
   const v = new THREE.Vector3(), seen = new THREE.Vector3(1e9, 0, 0); let skip = 0;
+  let corners = few ? null : occlusion(renderer, scene);      // phones do without it
   const spring = new THREE.Vector3(41, .5, -68);
   function frame(dt) {
     if (!calm && cam.position.distanceTo(spring) < 75) { clock += dt; dirty = true; } water.step(clock, renderer.domElement.height/(2*Math.tan(cam.fov*Math.PI/360)));
-    if (walk.on) { const lively = walk.update(dt); if (!lively && !dirty && ++skip % 4) return; dirty = false; if (cam.position.distanceTo(seen) > 1.5) { seen.copy(cam.position); lod(); } vault.position.copy(cam.position); renderer.render(scene, cam); return; }
+    if (walk.on) { const lively = walk.update(dt); if (!lively && !dirty && ++skip % 4) return; dirty = false; if (cam.position.distanceTo(seen) > 1.5) { seen.copy(cam.position); lod(); } vault.position.copy(cam.position); renderer.render(scene, cam); if (corners) corners.draw(cam, .55 + .4*indoor); return; }
     if (fly) { fly.t = Math.min(1, fly.t + dt/1.1); const s = fly.t*fly.t*(3 - 2*fly.t);
       cam.position.lerpVectors(fly.p0, fly.p1, s); ctl.target.lerpVectors(fly.t0, fly.t1, s); if (fly.t === 1) fly = null; dirty = true; }
     ctl.update(); const n = Math.min(5, Math.max(0.4, cam.position.distanceTo(ctl.target)*0.06)); if (Math.abs(n - cam.near) > 0.02) { cam.near = n; cam.updateProjectionMatrix(); dirty = true; }
@@ -207,7 +219,7 @@ async function start() {
       tag.style.visibility = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 ? 'visible' : 'hidden';
       tag.style.transform = `translate(${(v.x + 1)*innerWidth/2}px,${(1 - v.y)*innerHeight/2}px) translate(-50%,-50%)`; }
   }
-  const walk = makeWalk({ campus, scene, cam, ctl, canvas: renderer.domElement, light: roomLight, shadow: aimShadow, touch: matchMedia('(pointer:coarse)').matches, load: () => json('data/student.json'), ensure });
+  const walk = makeWalk({ campus, scene, cam, ctl, canvas: renderer.domElement, light: roomLight, lamp: aimLamp, shadow: aimShadow, touch: matchMedia('(pointer:coarse)').matches, load: () => json('data/student.json'), ensure });
   const enter = async place => { fly = null; pick(null); for (const b of document.querySelectorAll('.walkin')) b.disabled = true; try { await walk.start(place); mats.lit.emissiveIntensity ||= 0; resize(); seen.set(1e9, 0, 0); for (const b of $('places').children) b.setAttribute('aria-pressed', b.textContent === place); $('more').value = [...$('more').options].some(o => o.value === place) ? place : ''; } finally { for (const b of document.querySelectorAll('.walkin')) b.disabled = false; } };
   { const list = Object.entries(walk.PLACES).filter(([, p]) => !Array.isArray(p)), group = (label, f) => { const g = document.createElement('optgroup'); g.label = label; for (const [n, p] of list) if (f(p.r)) { const o = document.createElement('option'); o.value = o.textContent = n; g.append(o); } if (g.children.length) $('more').append(g); }; group('按照片和平面图做的室内', r => !r.sketch); group('示意室内（没有找到室内资料）', r => r.sketch); $('more').onchange = e => { if (e.target.value) enter(e.target.value); e.target.blur(); }; }
   for (const name of walk.places.filter(n => Array.isArray(walk.PLACES[n]) || n === '图书馆')) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { enter(name); b.blur(); }; $('places').append(b); }
@@ -220,10 +232,10 @@ async function start() {
   const loop = now => {
     const drew = dirty || fly || walk.on; frame(Math.min(0.05, (now - last)/1000));
     if (drew && now - last < 400 && document.visibilityState === 'visible') { slow = now - last > 30 ? slow + 1 : Math.max(0, slow - 1);      // lower the resolution if frames stay slow
-      if (slow > 24 && scale > 1) { scale = Math.max(1, scale - 0.25); slow = 0; resize(); } }
+      if (slow > 24 && corners && walk.on && scale <= 1) { corners = null; slow = 0; } if (slow > 24 && scale > 1) { scale = Math.max(1, scale - 0.25); slow = 0; resize(); } }
     last = now; if (!window.__still) requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   textures().catch(err => console.warn('Textures not loaded, showing plain colours.', err));
-  window.__campus = { goto, frame, pick, setHour, VIEWS, redraw, renderer, mats, walk, campus, enter, cam };
+  window.__campus = { scene, goto, frame, pick, setHour, VIEWS, redraw, renderer, mats, walk, campus, enter, cam };
 }
 start().catch(err => { console.error(err); const m = $('msg'); if (m) m.textContent = '模型没有加载成功。请刷新页面，或换用支持 WebGL 的浏览器。'; });

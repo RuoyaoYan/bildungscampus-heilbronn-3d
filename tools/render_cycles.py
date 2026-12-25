@@ -34,6 +34,8 @@ SHOTS = {   # camera position, target (metres, x east, y north, z up), focal len
     'osyard':   ((-88.5, 330.5, 1.7), (-68.5, 343, 2.9), 22, 0, 0),
     'woodtables': ((-37.6, -11.8, 1.65), (-22.5, -7.2, 1.2), 26, 0, 14),
     'liv':      ((52.5, 61.5, 1.65), (24.5, 86, 9.4), 20, 0, 14),
+    'boxes':    ((54.8, 57.6, 1.7), (64.0, 43.2, 1.9), 24, 0, 0),
+    'aldi':     ((38, 226, 1.75), (58, 178, 4.0), 24, 0, 0),
     'liv_night': ((52.5, 60.5, 1.65), (30.5, 80.5, 5.6), 20, 0, 14),
     'flag_detail': ((-147, -69.4, 1.6), (-134.5, -72.6, 4.6), 30, 0, 0),
 }
@@ -42,6 +44,8 @@ CAMPUS = {b['key']: b['poly'] for b in json.loads((ROOT/'data/campus.json').read
 def framed(key, edge):
     a, b = CAMPUS[key][edge], CAMPUS[key][(edge+1) % len(CAMPUS[key])]; l = math.dist(a, b); u = ((b[0]-a[0])/l, (b[1]-a[1])/l); return lambda s, d, z: (a[0]+u[0]*s-u[1]*d, a[1]+u[1]*s+u[0]*d, z)
 ROOMS = {
+    'liv_hall':   ('interior-library', 'R', 2, (14.4, 7.2, 1.62), (7.0, 16.2, 1.75), 20, [(3, 31, 4, 30, 3.3, 4, 4, 70)]),
+    'aldi_in':    ('rooms/AL', 'AL', 3, (17.6, 12.3, 1.6), (-8, 13.4, 1.3), 20, [(-20, 32, 7, 23, 3.0, 8, 4, 60)]),
     'liv_hill':   ('interior-library', 'R', 2, (27.9, 13.2, 5.35), (11.0, 11.4, 6.6), 17, [(3, 31, 4, 30, z, 4, 4, 55) for z in (7.2, 11.1, 15.0, 18.9, 22.8)]),
     'liv_atrium': ('interior-library', 'R', 2, (27.9, 7.4, 17.2), (11.2, 9.8, 12.4), 17, [(3, 31, 4, 30, z, 4, 4, 55) for z in (7.2, 11.1, 15.0, 18.9, 22.8)]),
     'liv_top':    ('interior-library', 'R', 2, (22.8, 21.8, 21.0), (15.4, 6, 20.8), 18, [(3, 31, 4, 30, 22.8, 4, 4, 70)]),
@@ -176,6 +180,10 @@ def clear(mat):                                             # thin balustrade gl
     geo, ior = node('NewGeometry'), node('MapRange'); ior.inputs['To Min'].default_value = 1.5; ior.inputs['To Max'].default_value = 1/1.5; link(geo.outputs['Backfacing'], ior.inputs[0]); link(ior.outputs[0], f.inputs[0])      # panes have two sides; the back must not turn into a mirror
     link(f.outputs[0], mix.inputs[0]); link(a.outputs[0], mix.inputs[1]); link(g.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
 
+def rippled(mat):                                           # polished stainless steel pressed into ripples (shop.box, care.box)
+    t, node, link = graph(mat); uv, mp, n1, bump, b, out = node('UVMap'), node('Mapping'), node('TexNoise'), node('Bump', Strength=1.0, Distance=.035), node('BsdfPrincipled', Metallic=1, Roughness=.05), node('OutputMaterial'); mp.inputs['Scale'].default_value = (4.2, 9.5, 1); n1.inputs['Detail'].default_value = 1.2; n1.inputs['Distortion'].default_value = .6; b.inputs['Base Color'].default_value = (.78, .78, .77, 1)
+    link(uv.outputs[0], mp.inputs[0]); link(mp.outputs[0], n1.inputs[0]); link(n1.outputs[0], bump.inputs['Height']); link(bump.outputs[0], b.inputs['Normal']); link(b.outputs[0], out.inputs[0])
+
 def lamp(mat, colour=None, power=3.2):                                              # lamps: shine, but the light in the rooms comes mainly from area lights
     t, node, link = graph(mat); tint, em, out = node('VertexColor'), node('Emission'), node('OutputMaterial'); em.inputs[1].default_value = power; em.inputs[0].default_value = (*(colour or (1, 1, 1)), 1); colour or link(tint.outputs[0], em.inputs[0]); link(em.outputs[0], out.inputs[0]); mat.cycles.emission_sampling = 'NONE'
 
@@ -206,6 +214,8 @@ for m in bpy.data.materials:
     elif n in ('glass', 'lit'): window(m)
     elif n in ('clear', 'pane'): clear(m)
     elif n == 'frost': frosted(m)
+    elif n == 'ripple': rippled(m)
+    elif n in ('tiles', 'quarry'): simple(m, .7 if n == 'tiles' else .4)
     elif n == 'polished': simple(m, 0.16, 0.9)
     elif n == 'glow': lamp(m)
     elif n == 'plaster': simple(m, 0.8)

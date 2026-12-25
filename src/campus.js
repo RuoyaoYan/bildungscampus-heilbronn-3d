@@ -8,6 +8,7 @@ import { mensa, plan } from './mensa.js';
 import { diningHall, factoryShell, openSpace } from './interior.js';
 import { doorLeaves, walkPlan } from './nav.js';
 import { surroundings } from './surroundings.js';
+import { shopYard } from './shops.js';
 import { JETS, basin } from './fountain.js';
 import { bridge, resample, street } from './street.js';
 import { HOUSES, courtRoof, gateOf, planFrame } from './rooms.js';
@@ -34,6 +35,7 @@ const STYLES = {        // mat = PBR material, wall = its tint
   hall:     { mat: 'oldbrick', wall: '#9b5d47', bay: 4.6, pier: 1.3, band: 1.5, gable: 4.2 },
   retail:   { mat: 'concrete', plain: true, wall: '#d3ccc0', bay: 5.5, pier: 1.3, band: 2.1 },
   tower:    { mat: 'concrete', wall: '#dddad3', bay: 3.2, pier: 0.4, band: 1.1 },
+  box:      { mat: 'steel', wall: '#c9cccd' },      // drawn by shops.js
   housing:  { mat: 'concrete', wall: '#eeebe4', bay: 3.6, pier: 1.5, band: 1.0, plain: true },
   parking:  { mat: 'concrete', pierMat: 'steel', wall: '#b9b8b3', bay: 5, pier: 0.12, band: 0.5, glass: '#26282a', unlit: true, slats: 5 },
 };
@@ -189,6 +191,12 @@ export function makeMaterials() {
     ribs: ribbed(std('ribs', { roughness: .62 }), `float x = vRib.x/.034, w = fwidth(x), g = .5 + .5*cos(6.2832*x), b = floor(vRib.x/.62), fade = smoothstep(.1, .3, w); diffuseColor.rgb *= mix(mix(.58, 1.06, smoothstep(.12, .5, g)), .92, fade)*(.94 + .12*fract(sin(b*41.7 + floor(vRib.y/2.4)*7.)*137.3)); float j = abs(fract(vRib.x/.62) - .5); diffuseColor.rgb *= mix(1., .72, smoothstep(.494, .497, j)*(1. - smoothstep(.02, .2, w*.034)));`),      // grooved wood panels
     terrazzo: ribbed(std('terrazzo', { roughness: .34 }), `vec2 c = vRib/.013; float w = max(fwidth(c.x), fwidth(c.y)), h = fract(sin(dot(floor(c + .35*sin(c.yx*1.7)), vec2(41.3, 289.1)))*43758.5); diffuseColor.rgb *= 1. + (h - .5)*.5*(1. - smoothstep(.3, 1.2, w)); vec2 q = abs(fract(vRib/6.) - .5); diffuseColor.rgb *= 1. - .25*step(.4992, max(q.x, q.y))*(1. - smoothstep(.01, .05, w*.013));`),
     parquet: ribbed(std('parquet', { roughness: .5 }), `float r = floor(vRib.y/.16), o = fract(sin(r*12.9)*43.7)*.022, x = (vRib.x + o)/.022, w = fwidth(x), c = floor(x), h = fract(sin(c*91.7 + r*47.3)*437.5); diffuseColor.rgb *= mix(.80 + .36*h, .98, smoothstep(.3, 1.3, w)); float j = min(abs(fract(x) - .5), 1.); diffuseColor.rgb *= 1. - .22*smoothstep(.44, .5, j)*(1. - smoothstep(.1, .5, w)); diffuseColor.rgb *= .96 + .08*fract(sin(r*3.1 + floor(vRib.x/1.3)*5.3)*91.7);`),
+    // stainless steel sheets pressed into ripples: every point mirrors another piece of paving, hedge, facade or sky
+    ripple: ribbed(std('ripple', { roughness: .2 }), `vec2 p = vRib*vec2(8., 15.), g = vec2(0.); float a = 1.; for (int i = 0; i < 4; i++) { vec2 q = p + 1.9*vec2(sin(p.y*.47 + float(i)*2.1), cos(p.x*.53 + float(i)*1.3)); g += a*vec2(cos(q.x + 1.6*sin(q.y*.7)), 1.3*cos(q.y + 1.3*sin(q.x*.8))); p = mat2(.8, .6, -.6, .8)*p*1.7; a *= .6; }
+      vec3 Nw = normalize(cross(dFdx(vWorld), dFdy(vWorld))), Vw = normalize(vWorld - cameraPosition), Tw = normalize(cross(vec3(0., 1., 0.), Nw)); float far = smoothstep(10., 70., distance(vWorld, cameraPosition)); vec3 n = normalize(Nw + (Tw*g.x + vec3(0., 1., 0.)*g.y)*.17*(1. - .5*far)), r = reflect(Vw, n); float h = r.y + .06*sin(r.x*7. + r.z*5.) + .05*sin(r.x*19. - r.z*11.);
+      float facade = .5 + .5*sin(r.x*3.1 + r.z*2.3 + 1.), leaf = smoothstep(.35, .75, .5 + .5*sin(r.x*4.3 - r.z*3.7)); vec3 c = mix(vec3(.50, .49, .47), vec3(.30, .295, .285), smoothstep(-.9, -.25, h)); c = mix(c, vec3(.10, .105, .10), smoothstep(-.3, -.02, h)); c = mix(c, mix(mix(vec3(.30, .285, .26), vec3(.16, .17, .18), facade), vec3(.21, .26, .11), leaf), smoothstep(-.04, .10, h)); c = mix(c, vec3(.46, .46, .44), smoothstep(.12, .34, h)); c = mix(c, vec3(.86, .91, .97), smoothstep(.26, .62, h)); diffuseColor.rgb *= c*1.3*(.9 + .2*smoothstep(.4, 1., dot(n, Nw)));`),
+    tiles: ribbed(std('tiles', { roughness: .75 }), `float y = vRib.y/.34, r = floor(y), x = vRib.x/.3 + .5*mod(r, 2.), w = max(fwidth(x), fwidth(y)), fy = fract(y), fx = abs(fract(x) - .5), h = fract(sin(dot(vec2(r, floor(x)), vec2(41.3, 289.1)))*43758.5); diffuseColor.rgb *= mix((.86 + .24*h)*(1. - .5*smoothstep(.12, 0., fy))*(1. - .4*smoothstep(.45, .5, fx)), .88, smoothstep(.25, .8, w));`),
+    quarry: ribbed(std('quarry', { roughness: .45 }), `vec2 c = vRib/.3; float w = max(fwidth(c.x), fwidth(c.y)), h = fract(sin(dot(floor(c), vec2(41.3, 289.1)))*43758.5); vec2 q = abs(fract(c) - .5); diffuseColor.rgb *= mix((.9 + .2*h)*(1. - .42*smoothstep(.47, .485, max(q.x, q.y))), .97, smoothstep(.12, .5, w));`),
     glass: std('glass', { roughness: 0.06, metalness: 0.25 }),
     lit: std('lit', { roughness: 0.14, metalness: 0.25, emissive: new THREE.Color('#ffc774'), emissiveIntensity: 0 }) };
 }
@@ -480,8 +488,10 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     }
   }
   const ck = new Kit(), leaves = mensa(ck, canteen); root.add(ck.group(mats, 'Mensa')); const ik = new Kit(), hall = diningHall(ik, canteen), inner = ik.group(mats, 'Mensa innen'); root.add(inner);      // apart from the draped ground, which would lose the smooth shading
-  data.benches.forEach(q => { gk.get('concrete').prism(scaled(q, 0.92), [], 0.06, 0.4, col('#a9a59d')); const W = gk.get('wood'), t = offset([...q, q[0], q[1]], -.012).slice(1, q.length + 1), top = [t.at(-1), ...t.slice(0, -1)], c = col('#c08a5a');      // seat with a chamfered rim
-    W.walls(q, 0.4, 0.468, c); W.cap(q, [], 0.4, c, -1); W.cap(top, [], 0.48, c); q.forEach((a, i) => { const j = (i+1) % q.length, b = q[j]; W.quad([a[0], .468, -a[1]], [b[0], .468, -b[1]], [top[j][0], .48, -top[j][1]], [top[i][0], .48, -top[i][1]], [0,1,0], c); }); });
+  data.benches.forEach(q => { gk.get('concrete').prism(scaled(q, 0.92), [], 0.06, 0.4, col('#66686a')); const W = gk.get('wood'), t = offset([...q, q[0], q[1]], -.012).slice(1, q.length + 1), top = [t.at(-1), ...t.slice(0, -1)], c = col('#cfc9bd');      // seat of weathered boards with a chamfered rim
+    W.walls(q, 0.4, 0.468, c); W.cap(q, [], 0.4, c, -1); W.cap(top, [], 0.48, c); q.forEach((a, i) => { const j = (i+1) % q.length, b = q[j]; W.quad([a[0], .468, -a[1]], [b[0], .468, -b[1]], [top[j][0], .48, -top[j][1]], [top[i][0], .48, -top[i][1]], [0,1,0], c); });
+    const l = edges(q).sort((a, b) => b.len - a.len)[0].u, k = [-l[1], l[0]], cr = p => p[0]*k[0] + p[1]*k[1], al = p => p[0]*l[0] + p[1]*l[1], lo = Math.min(...q.map(cr)), hi = Math.max(...q.map(cr));      // joints between the boards
+    for (let v = lo + .12; v < hi - .03; v += .12) { const x = []; q.forEach((a, i) => { const b = q[(i+1) % q.length], g = cr(a) - v, h = cr(b) - v; if (g*h < 0) x.push(al(a) + (al(b) - al(a))*g/(g - h)); }); x.sort((a, b) => a - b); for (let i = 0; i + 1 < x.length; i += 2) { const P = (t, w) => [l[0]*t + k[0]*w, .4815, -(l[1]*t + k[1]*w)]; gk.get('paint').quad(P(x[i] + .01, v - .005), P(x[i+1] - .01, v - .005), P(x[i+1] - .01, v + .005), P(x[i] + .01, v + .005), [0, 1, 0], col('#4f4b45')); } } });
   gk.parts.forEach(drape);      // lower street level and underpass
   root.add(gk.group(mats, 'Gelände'), rk.group(mats, 'Gleise'));
 
@@ -523,7 +533,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
       anchor = lerp([0, 0], b.parts.map(p => centroid(p)).reduce((s, c) => [s[0]+c[0], s[1]+c[1]]), 1/b.parts.length);
     } else { const court = b.key === 'S' || b.key === 'T'; volume(m, b, b.poly, b.holes, 0, b.levels, st, r, !st.gable && !court); if (court) courtRoof(m, b, b.levels*b.h); }
     if (st.gable) gable(m.get('oldbrick'), b.poly, b.levels*b.h + 0.76, st.gable, st.hollow);
-    if (gate) for (const g of gate) doorway(m, g); if (house) later.push({ b, house, gate, open: m.open });
+    if (gate && house.bare) { m.cuts = null; for (const k of m.parts.values()) k.cuts = null; } else if (gate) for (const g of gate) doorway(m, g); if (house) later.push({ b, house, gate, open: m.open });
     const grp = m.group(mats, `${b.key} ${b.name}`); grp.children.forEach(k => { k.userData.key = b.key; });
     if (b.style === 'gravity') grp.position.y = COURT.low;
     grp.userData = { key: b.key }; root.add(grp);
@@ -536,7 +546,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   const crossing = bridge(bk, data);
   const link = [[77,109],[59,116],[58,113],[76,106]];
   br.glass.prism(link, [], 6, 9, col('#86a9b0'), col('#c9c4ba')); br.wall.prism(link, [], 5.7, 6, deck);
-  root.add(bk.group(mats, 'Campusbrücke')); const vk = new Kit(); street(vk, data); root.add(vk.group(mats, 'Straße'));
+  root.add(bk.group(mats, 'Campusbrücke')); const yard = {}; { const yk = new Kit(); Object.assign(yard, shopYard(yk, data)); pool.floors.push(...yard.floors); pool.walls.push(...yard.walls); for (const [x, y, z] of yard.lamp) lamps.push({ x, y, z, ground: .2, halo: true, colour: '#ffe9c9', power: 16, r: 8 }); root.add(yk.group(mats, 'Straße Läden')); } const vk = new Kit(); street(vk, data); root.add(vk.group(mats, 'Straße'));
 
   const fk = new Kit(), M = data.buildings.find(b => b.key === 'M'), L = data.buildings.find(b => b.key === 'L');
   const pickEdge = (b, f) => edges(b.poly).filter(e => e.len > 15).sort((p, q) => f(q.n) - f(p.n))[0];
@@ -551,7 +561,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   const pines = (x, y, h) => tk.put('pinetree', [Math.floor(rnd()*2)], spot(x, y, ground(x, y), [Math.cos(x), Math.sin(x)], h/14), { near: 70, far: 6000 }), noPine = p => !PINES.some(q => Math.hypot(p[0]-q[0], p[1]-q[1]) < 5);
   for (const q of data.trees) { const p = q[0] === -19.59 && q[1] === -21.46 ? [-17.3, -19.5] : q; if (noPine(p)) trees(p, 1.05 + rnd()*0.5, true); }
   const steps = [[-94,-122],[-72,-128],[-62,-98],[-90,-94]], flags = [[-146,-60],[-128,-60],[-124,-82],[-138,-84]], ring = [-187, -59], keep = [[44,-119],[53,-119],[53,-109],[44,-109]], lane = data.bridges.flatMap(b => resample(b.line, 2));
-  for (const [cx, cy, w] of data.canopy || []) { const p = cx === -21.2 && cy === -57.3 ? [-19.53, -55.71] : [cx, cy], [x, y] = p;      // one trunk is placed after a photograph
+  for (const [cx, cy, w] of [...(data.canopy || []), ...yard.trees]) { const p = cx === -21.2 && cy === -57.3 ? [-19.53, -55.71] : [cx, cy], [x, y] = p;      // one trunk is placed after a photograph
      if (!noPine(p) || inPoly(x, y, steps) || inPoly(x, y, flags) || inPoly(x, y, keep) || Math.hypot(x-65, y+80) < 11 || Math.hypot(x+57.6, y+10) < 5.5) continue; const under = Math.min(...lane.map(q => Math.hypot(q[0]-x, q[1]-y))) < 6, isle = Math.hypot(x - ring[0], y - ring[1]) < 24;
     if (isle || under) tk.put('shrub', [Math.floor(rnd()*3)], spot(x, y, ground(x, y) + .05, [Math.cos(x), Math.sin(x)], 1 + rnd()*.6), { near: 45, far: 1500 }); else trees(p, Math.min(2.5, w/1.75)*(.9 + rnd()*.2)); }
   for (const [x, y] of [[-140.5,-49.5],[-139.2,-55.4],[-134.6,-52.2],[-135.6,-57.2],[-131.4,-59.2]]) trees([x, y], 1.2 + rnd()*.25);      // young trees between the letters and building I
@@ -572,7 +582,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     const shell = (b.parts || [b.poly]).flat(), c = [0, 1].map(k => (Math.min(...shell.map(p => p[k])) + Math.max(...shell.map(p => p[k])))/2), room = { key: b.key, name: house.name, sketch: !!house.sketch, note: house.note, views: house.views || [], glass: !!house.plug, mid: c, R: Math.max(...shell.map(p => Math.hypot(p[0]-c[0], p[1]-c[1]))), shell, parts: b.parts || [b.poly], plug, built: null };
     room.build = () => { if (room.built) return room.built; const kit = new Kit({ quiet: true, rot: house.rot ? house.rot(b) : 0 }), r = house.build(kit, b, { open, data, gate }); room.built = Object.assign(r, { key: b.key, sketch: room.sketch, note: room.note, object: kit.group(ctx, `${b.key} innen`) }); if (!opt.apart) root.add(r.object); walk.join(r); return r; }; return room; });
   for (const [x, y] of [JETS[0], JETS[1], JETS[3], JETS[5]]) lamps.push({ x, y, z: .62, colour: '#bdeee0', power: 7, r: 5 });
-  for (const { b, house, gate } of later) for (const l of house.leaves ? house.leaves(b) : (gate || []).map(g => ({ a: g.m, b: g.m, n: g.n, z: g.z }))) { const m = lerp(l.a, l.b, .5), n = l.n || (([x, y]) => { const d = Math.hypot(x, y); return [x/d, y/d]; })([m[0] - l.room[0], m[1] - l.room[1]]); lamps.push({ x: m[0] + n[0]*1.3, y: m[1] + n[1]*1.3, z: l.z + 2.75, ground: .05, colour: '#ffe9c9', ...(house.plug ? { power: 60, r: 13 } : { power: 16, r: 5 }) }); }      // light over the entrances
+  for (const { b, house, gate } of later) for (const l of house.leaves ? house.leaves(b) : (gate || []).map(g => ({ a: g.m, b: g.m, n: g.n, z: g.z }))) { const m = lerp(l.a, l.b, .5), n = l.n || (([x, y]) => { const d = Math.hypot(x, y); return [x/d, y/d]; })([m[0] - l.room[0], m[1] - l.room[1]]); lamps.push({ x: m[0] + n[0]*1.3, y: m[1] + n[1]*1.3, z: l.z + 2.75, ground: .05, colour: '#ffe9c9', ...(b.key === 'R' || b.key === 'AL' ? { power: 60, r: 13 } : { power: 16, r: 5 }) }); }      // light over the entrances
   for (const [l, depth, z, k] of [[lobby.leaves, 4, 3.6, { power: 130, r: 16 }], ...os.leaves.map(l => [l, -1.4, 2.8, { power: 20, r: 6 }])]) { const m = lerp(l.a, l.b, .5), d = Math.hypot(l.room[0] - m[0], l.room[1] - m[1]); lamps.push({ x: m[0] + (l.room[0] - m[0])/d*depth, y: m[1] + (l.room[1] - m[1])/d*depth, z: l.z + z, colour: '#ffe9c9', ...k }); }
   delete mats.mode; delete mats.shared; return { lamps, pool, root, buildings, context, mats, base: data.base, walk };
 }

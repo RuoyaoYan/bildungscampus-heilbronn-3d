@@ -32,6 +32,9 @@ CAMPUS = {
  'w443802901':dict(key='K', name='Parkhaus Mitte', no='Weipertstraße 51', use='停车楼，520 个车位', levels=7, h=2.9, style='parking', year=2016, gfa=14777, zone='Mitte'),
 
  # Campus sites outside the core
+ 'w1420183536': dict(key='SB', name='shop.box', no='Bildungscampus Nord', use='无人自助超市，扫码进门', levels=1, h=3.5, style='box', year=2021, zone='Nord', surveyed='ca'),
+ 'w1420183535': dict(key='CB', name='care.box', no='Bildungscampus Nord', use='S | Medical-Center 远程问诊；2025 年前是 collect.box', levels=1, h=3.5, style='box', year=2021, zone='Nord', surveyed='ca'),
+ 'w48925351': dict(key='AL', name='ALDI SÜD', no='Gaswerkstraße 41', use='超市', levels=1, h=7.2, style='box', zone='Extern', surveyed='ca'),
  'w35710237': dict(key='OS', name='OpenSpace · 42', no='Weipertstraße 8–10', use='OpenSpace 活动空间、编程学校 42 Heilbronn，TUM 也在这里', levels=2, h=4.5, style='hall', zone='Extern'),
  'w89070893': dict(key='E38', name='TUM Etzelstraße', no='Etzelstraße 38', use='TUM 教室在二楼，楼下是 REWE、dm 等商店', levels=2, h=5, style='retail', zone='Extern'),
  'w33874755': dict(key='E3', name='TUM Edisonstraße', no='Edisonstraße 3', use='TUM 场地', levels=3, h=4, style='retail', zone='Extern'),
