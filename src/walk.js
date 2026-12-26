@@ -1,6 +1,6 @@
 // Walking through the campus: a student one steers, camera behind the back, doors that open, lifts, seats, other people.
 import * as THREE from 'three';
-import { makeStudent } from './student.js';
+import { CAST, makeStudent } from './student.js';
 import { AXLE, GRIP, TILT, makeScooter } from './scooter.js';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const PLACES = {       // [x, y, height, looking towards x, y]
@@ -28,7 +28,7 @@ export function makeWalk({ campus, scene, cam, ctl, canvas, light, lamp, shadow,
   function prepare() { return ready ??= load().then(D => {
     const shade = new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 64, height: 64 })), c = shade.image.getContext('2d'), g = c.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.5, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64);
     const disc = new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI/2), mat = new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), add = (lk, size) => { const s = makeStudent(D, lk, size), b = new THREE.Mesh(disc, mat); b.position.y = .025; s.object.add(b); s.blob = b; s.object.traverse(o => { o.receiveShadow = o.isSkinnedMesh; }); scene.add(s.object); s.object.visible = false; return s; }; D0 = D; add0 = add;
-    student = add({}, 1); student.object.rotation.order = 'YXZ'; bike.model = makeScooter(); bike.model.object.visible = false; scene.add(bike.model.object);
+    student = add(...CAST.me); student.object.rotation.order = 'YXZ'; bike.model = makeScooter(); bike.model.object.visible = false; scene.add(bike.model.object);
     others = PEOPLE.slice(0, touch ? 4 : 6).map(([lk, path, z], i) => { const s = add(lk, .94 + (i*37 % 12)/100), at = { x: path[0][0], y: path[0][1], z: z ?? 0 }; at.z = walk.floorAt(at.x, at.y, at.z + .3); return { s, at, path, k: 1, v: 1.15 + (i*17 % 10)/30, a: 0, near: false }; });
     const chairs = walk.seats.filter((_, i) => i % 7 === 2 || i >= walk.seats.length - 2); chairs.slice(-(touch ? 5 : 8)).forEach((q, i) => { const s = add(SIT[i], .95 + (i % 3)*.03); s.sit = true; s.taken = q; q.taken = true; s.object.position.set(q[0], q[2], -q[1]); s.object.rotation.y = q[3]; s.object.children[0].traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; }); others.push({ s, at: { x: q[0], y: q[1], z: q[2] }, near: false }); });
   }); }
@@ -38,7 +38,9 @@ export function makeWalk({ campus, scene, cam, ctl, canvas, light, lamp, shadow,
   }
   // a few people at the desks of a room that was just built
   const more = (r, n) => { if (!D0 || r.crowd || !r.seats?.length) return; r.crowd = true; const free = walk.seats.filter(q => q[4] === r && !q.taken), step = Math.max(1, Math.floor(free.length/n)); for (let i = 0, k = 0; i < free.length && k < n; i += step, k++) { const q = free[i], s = add0(SIT[(k*3 + free.length) % SIT.length], .95 + (k % 3)*.03); s.sit = true; q.taken = true; s.object.position.set(q[0], q[2], -q[1]); s.object.rotation.y = q[3]; s.object.children[0].traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; }); others.push({ s, room: r, at: { x: q[0], y: q[1], z: q[2] }, near: false }); } };
-  function crowd(r) { more(r, r.key === 'R' ? (touch ? 5 : 12) : touch ? 2 : 4); }
+  // people with a place of their own: they work at a certain desk
+  const folk = r => { if (!D0 || r.settled || !r.folk) return; r.settled = true; for (const f of r.folk) { const s = add0(...CAST[f.who]); s.sit = true; s.work = f.who === 'cardigan' ? 'type' : 'write'; s.object.position.set(f.at[0], f.z, -f.at[1]); s.object.rotation.y = f.turn; others.push({ s, room: r, at: { x: f.at[0], y: f.at[1], z: f.z }, near: false }); } };
+  function crowd(r) { folk(r); more(r, r.key === 'R' ? (touch ? 5 : 12) : touch ? 2 : 4); }
   async function start(place = '食堂门口') {
     await prepare(); if (!on) { on = true; ctl.enabled = false; lens = { fov: cam.fov, near: cam.near, pos: cam.position.clone(), target: ctl.target.clone() }; cam.clearViewOffset(); cam.fov = 58; cam.near = .16; cam.updateProjectionMatrix(); document.body.classList.add('walking'); } put(place); student.object.visible = true; canvas.focus?.({ preventScroll: true });
   }
@@ -53,8 +55,8 @@ export function makeWalk({ campus, scene, cam, ctl, canvas, light, lamp, shadow,
   $('ride').onclick = () => { mount(!bike.on); $('ride').blur(); };
   // --- controls
   const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], KeyD: [1, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-  addEventListener('keydown', e => { if (!on || e.metaKey || e.ctrlKey) return; if (MOVE[e.code] || e.code.startsWith('Shift')) { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); } else if (e.code === 'KeyE' && action) action.go(); else if (e.code === 'KeyF' && !e.repeat) mount(!bike.on); else if (e.code === 'Escape') $('leave').click(); });
-  addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); });
+  addEventListener('keydown', e => { if (!on) return; if (e.metaKey || e.ctrlKey) { keys.clear(); return; } if (MOVE[e.code] || e.code.startsWith('Shift')) { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); } else if (e.code === 'KeyE' && action) action.go(); else if (e.code === 'KeyF' && !e.repeat) mount(!bike.on); else if (e.code === 'Escape') $('leave').click(); });
+  addEventListener('keyup', e => { if (e.key === 'Meta') keys.clear(); keys.delete(e.code); });      // a Mac sends no keyup for letters released while Cmd is held addEventListener('blur', () => { keys.clear(); });
   canvas.addEventListener('pointerdown', e => { if (!on) return; drag.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { const p = drag.get(e.pointerId); if (!on || !p) return; const q = [...drag.values()], d0 = q.length > 1 ? Math.hypot(q[0][0]-q[1][0], q[0][1]-q[1][1]) : 0; const k = touch ? .0062 : .0042; if (q.length < 2) { look.yaw += (e.clientX - p[0])*k; look.pitch = clamp(look.pitch + (e.clientY - p[1])*k, -.75, 1.15); } p[0] = e.clientX; p[1] = e.clientY; if (q.length > 1) look.want = clamp(look.want*d0/Math.max(1, Math.hypot(q[0][0]-q[1][0], q[0][1]-q[1][1])), 1.2, 7); });
   for (const k of ['pointerup', 'pointercancel']) canvas.addEventListener(k, e => drag.delete(e.pointerId));
