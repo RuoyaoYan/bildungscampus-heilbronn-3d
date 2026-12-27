@@ -3,7 +3,7 @@
 // view, the layout goes on in the rhythm of the trees, which are mapped (western row) or traced on the aerial photo (eastern row).
 import { SHAPES, block, cards, hex, lathe, local, pipe, spot } from './parts.js';
 import { ground } from './terrain.js';
-import { frame } from './shops.js';
+import { frame, sign } from './shops.js';
 import { text } from './ost.js';
 import { seeded } from './inner.js';
 const TAU = Math.PI*2, O = [15, 54.5], U = [.388, .9217], N = [.9217, -.388];      // s runs from the northern end of M to the canteen, d from M to N
@@ -47,6 +47,9 @@ export function court(kit, out, house) {
   { const s0 = -8.6, s1 = -.36, d0 = -13, d1 = -.12, c = '#77756c', y = z + .004; kit.get('grass').cap([q(s0, d0), q(s0, d1), q(s1, d1), q(s1, d0)], [], y, hex('#8a9560')); const M = L('concrete'); box('concrete', s0 - .08, s1, z - .02, z + .02, d1, d1 + .08, '#8b8880', 0); box('concrete', s0 - .08, s0, z - .02, z + .02, d0, d1, '#8b8880', 0);
     const ns = Math.floor((s1 - s0)/.17), nd = Math.floor((d1 - d0)/.3), t = (a, b, e, f) => M.quad([-b, y + .009, e], [-a, y + .009, e], [-a, y + .009, f], [-b, y + .009, f], [0, 1, 0], hex(c)); for (let i = 0; i <= ns; i++) { const s = s0 + i*.17; t(s, s + .045, d0, d1); if (i < ns) for (let j = 0; j < nd; j++) { const d = d0 + (j + (i % 2)/2)*.3; t(s + .045, s + .17, d, d + .06); } }
     for (const [s, d, k, i] of [[-3.1, -1.6, '#3a2430', 0], [-4.5, -1.75, '#1f2023', 1], [-3.4, -4.4, '#8d9092', 2], [-4.2, -6.1, '#2f4a3b', 0]]) kit.put('bicycle', [k, i], spot(...q(s, d), z + .01, (a => [U[0]*Math.cos(a) + N[0]*Math.sin(a), U[1]*Math.cos(a) + N[1]*Math.sin(a)])(.55 + .12*i)), { near: 45, far: 260 }); }
+  // standing letters LIV and the square plate beside them (known from the architects' photographs), seen from behind in the photograph. Corners of the upper edges give place, direction and widths; the
+  // height follows from the thickness of the stems. They face the court in front of N and T, so L stands towards the canteen
+  { const a = q(-11.7, 5.53), b = q(-13.66, 5.78), l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0])/l, (b[1] - a[1])/l], E = { a, u, n: [u[1], -u[0]] }, h = 1.35; text(kit, E, 'LIV', -.2, ground(...a) + .05, h/.73*1.2, -.05, .10, hex('#5c5f62'), h/.73); { const F = local(P, E), y = ground(...a) + .05, k = hex('#5c5f62'), x = 3.85, w = 1.25; block(F, x, x + w, y, y + w, -.05, .05, .006, k); sign(F, '15', x + w - .66, y + w - .52, .4, .05, hex('#eceae4'), .006); for (const [o, l] of [[.2, .26], [.33, .38]]) block(F, x + .13, x + .13 + l, y + w - o, y + w - o + .03, .05, .054, 0, hex('#d6d3cc')); } const c = t => [a[0] + u[0]*t, a[1] + u[1]*t]; out.walls.push([c(0), c(5.1), -.2, 1.4]); }
   // N: door of house 12 beside the first windows, the letter on the glass of the second entrance, door stops
   { const e = frame(house.poly, 0), K = local(P, e), D = hex('#3a3f44'); block(K, 15.84, 17.0, .02, 2.62, .05, .15, .004, D); block(K, 15.84, 17.0, 2.66, 3.24, .05, .13, .004, D); block(K, 15.95, 16.89, 2.74, 3.16, .13, .135, 0, hex('#6d8078')); block(K, 15.96, 16.88, .06, 2.56, .15, .165, .003, hex('#434a50')); block(K, 16.05, 16.55, 1.75, 2.3, .165, .168, 0, hex('#75857f')); text(kit, e, '12', 16.42, 1.18, .42, .165, .003, hex('#e6e6e2')); block(K, 16.01, 16.15, .99, 1.012, .2, .22, .003, hex('#b5b8ba')); block(K, 16.01, 16.03, .99, 1.012, .165, .2, 0, hex('#b5b8ba')); text(kit, e, 'N', 11.75, .32, .95, .075, .003, hex('#c9cdca'));
     for (const s of [1.6, 6.7, 25.3, 31.4]) { const c = [e.a[0] + e.u[0]*s + e.n[0]*.95, e.a[1] + e.u[1]*s + e.n[1]*.95]; lathe(P, [[.028, z], [.028, .98], [.024, .985], [0, .985]], 12, hex('#6d7072'), c[0], -c[1]); } }
