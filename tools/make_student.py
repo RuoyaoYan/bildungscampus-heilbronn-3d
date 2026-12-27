@@ -147,7 +147,8 @@ arms = [f'{a}{s}' for a in ('arm', 'fore') for s in 'LR']; G = {n: (f, b, h, t, 
  ('polo', polo, ((-.22, .88, -.18), (.22, 1.53, .18)), .0055, 2600, ['hips', 'spine', 'chest', 'neck']), ('cardigan', cardigan, ((-.34, .87, -.2), (.34, 1.53, .19)), .0062, 5200, ['spine', 'chest', 'neck', *arms]), ('long_hair', long_hair, ((-.15, 1.29, -.23), (.15, 1.81, .14)), .0042, 3400, ['head', 'neck', 'chest']),
  ('sweater', sweater, ((-.38, .84, -.2), (.38, 1.53, .18)), .0075, 4600, ['hips', 'spine', 'chest', 'neck', *arms]), ('crop', crop, ((-.12, 1.58, -.14), (.12, 1.83, .14)), .0036, 2200, ['head']), ('glasses', glasses, ((-.1, 1.63, -.03), (.1, 1.70, .125)), .0016, 1500, ['head'])]}
 FIGURES = dict(student=('m', ['jacket', 'trousers', 'shoes', 'soles', 'hands', 'skin', 'eyes', 'hat', 'hair', 'pack']), hoodie=('f', ['hoodie', 'cords', 'jeans', 'shoes', 'soles', 'hands_f', 'skin_f', 'eyes_f', 'whites_f', 'lips', 'bob', 'pack_f']),
- cardigan=('f', ['cardigan', 'polo', 'jeans', 'shoes', 'soles', 'hands_f', 'skin_f', 'eyes_f', 'whites_f', 'lips', 'long_hair']), glasses=('m', ['sweater', 'trousers', 'shoes', 'soles', 'hands', 'skin', 'eyes_m', 'whites_m', 'lips_m', 'crop', 'glasses']))
+ cardigan=('f', ['cardigan', 'polo', 'jeans', 'shoes', 'soles', 'hands_f', 'skin_f', 'eyes_f', 'whites_f', 'lips', 'long_hair']), glasses=('m', ['sweater', 'trousers', 'shoes', 'soles', 'hands', 'skin', 'eyes_m', 'whites_m', 'lips_m', 'crop', 'glasses']),
+ sweater=('m', ['sweater', 'trousers', 'shoes', 'soles', 'hands', 'skin', 'eyes_m', 'whites_m', 'lips_m', 'crop']))
 P, N, C, SI, SW, I = [], [], [], [], [], []; base = 0; order, spans = [], []
 J = RIGS['f']; STRAPS = straps()
 for name, rig in [(n, r) for r, names in FIGURES.values() for n in names]:

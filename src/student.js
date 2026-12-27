@@ -8,6 +8,7 @@ export const CAST = {
   me: [{ figure: 'hoodie', pack: '#17181a', skin: '#e6b795' }, 1.68/1.77],
   cardigan: [{ figure: 'cardigan', jeans: '#9db7cf', skin: '#ecc3a6', shoes: '#f0eee9' }, 1.78/1.77],
   glasses: [{ figure: 'glasses', trousers: '#3b3f46', skin: '#e0b08c', shoes: '#33363a', soles: '#e9e6df' }, 1.83/1.77],
+  mensa: [{ figure: 'sweater', sweater: '#a9665c', trousers: '#2f3d57', skin: '#d9ab88', lips_m: '#ab6f5e', crop: '#17130f', shoes: '#e8e6e1', soles: '#f4f2ee' }, 1.65/1.77],
 };
 const shared = new WeakMap();
 function parts(D) {
