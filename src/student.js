@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 const bytes = (s, T) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return new T(a.buffer); };
 const LOOK = { jacket: '#39424f', trousers: '#2c313a', shoes: '#d9d6cf', soles: '#f0eee8', hands: '#d9a487', skin: '#d9a487', eyes: '#1c1614', hat: '#2a2d32', hair: '#2b211b', pack: '#5b3a2c', hoodie: '#2f6b4a', cords: '#e6e3da', jeans: '#2a303b', lips: '#b8685e', lips_m: '#b27562', whites_f: '#e9e4dd', whites_m: '#e9e4dd', bob: '#262123', cardigan: '#d9c7a8', polo: '#f1efe9', long_hair: '#d8b36a', sweater: '#5d6b7a', crop: '#141316', glasses: '#26241f' },
-  SKIN = ['skin', 'hands', 'skin_f', 'hands_f'], SAME = { pack_f: 'pack', eyes_f: 'eyes', eyes_m: 'eyes' };
+  SKIN = ['skin', 'hands', 'skin_f', 'hands_f', 'bare'], SAME = { pack_f: 'pack', eyes_f: 'eyes', eyes_m: 'eyes' };
 // who can be put into the scene; heights in metres, the figures are modelled 1.77 m tall
 export const CAST = {
   me: [{ figure: 'hoodie', pack: '#17181a', skin: '#e6b795' }, 1.68/1.77],
   cardigan: [{ figure: 'cardigan', jeans: '#9db7cf', skin: '#ecc3a6', shoes: '#f0eee9' }, 1.78/1.77],
   glasses: [{ figure: 'glasses', trousers: '#3b3f46', skin: '#e0b08c', shoes: '#33363a', soles: '#e9e6df' }, 1.83/1.77],
-  mensa: [{ figure: 'sweater', sweater: '#a9665c', trousers: '#2f3d57', skin: '#d9ab88', lips_m: '#ab6f5e', crop: '#17130f', shoes: '#e8e6e1', soles: '#f4f2ee' }, 1.65/1.77],
+  mensa: [{ figure: 'tee', tee: '#c62f26', trousers: '#2f3d57', skin: '#d9ab88', lips_m: '#ab6f5e', crop: '#17130f', shoes: '#e8e6e1', soles: '#f4f2ee' }, 1.65/1.77],
 };
 const shared = new WeakMap();
 function parts(D) {

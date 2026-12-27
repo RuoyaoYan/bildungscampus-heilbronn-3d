@@ -95,6 +95,14 @@ def jeans(p):
 def sweater(p):
     d = cap(p, (0, 1.36, -.02), (0, 1.02, -.004), .160, .148, (1, 1, 1.42)); d = su(d, cap(p, (-.125, 1.412, -.024), (.125, 1.412, -.024), .068, .068), .06); d = su(d, cap(p, (0, .985, 0), (0, .9, 0), .170, .184, (1, 1, 1.3)), .07); d = np.maximum(d, .868-p[..., 1]); d = sleeves(p, d, .064, .053, .042, .035)
     ring = np.hypot(np.hypot(p[..., 0], p[..., 2]+.014)-.069, p[..., 1]-1.474+.35*p[..., 2])-.0115; d = su(d, ring, .004); return d+wob(p, .0026)+folds(p, (0, 1.03, 0), .004, .17, 95)+.004*np.exp(-((p[..., 1]-.915)/.005)**2)
+def bare(p):      # arms under short sleeves
+    d = np.full(p.shape[:-1], 9.)
+    for s in 'LR': a, b, c = V(*J['arm'+s]), V(*J['fore'+s]), V(*J['hand'+s]); d = np.minimum(d, su(su(cap(p, a+(b-a)*.35, b, .044, .037), cap(p, b, c+V(0, -.020, .002), .038, .0285), .02), cap(p, b+(c-b)*.12, b+(c-b)*.42, .038, .034, (1.08, 1, 1)), .02))
+    return d
+def tee(p):
+    d = cap(p, (0, 1.36, -.02), (0, 1.02, -.004), .157, .148, (1, 1, 1.42)); d = su(d, cap(p, (-.125, 1.412, -.024), (.125, 1.412, -.024), .064, .064), .06); d = su(d, cap(p, (0, .985, 0), (0, .9, 0), .172, .188, (1, 1, 1.24)), .07); d = np.maximum(d, .862-p[..., 1]); k = .002+.033*np.clip((p[..., 1]-1.19)/.1, 0, 1); inner = bare(p)-.009
+    for s in 'LR': a, b = V(*J['arm'+s]), V(*J['fore'+s]); l = np.linalg.norm(b-a); t = (p-a)@((b-a)/l); q = cap(p, a, b, .063, .062)+folds(p, a+(b-a)*.6, .003, .08, 120)+.0028*np.exp(-((t-.158)/.004)**2); q = np.maximum(q, t-.178); q = np.maximum(q, -np.maximum(inner, .150-t)); d = su(d, q, k)
+    ring = np.hypot(np.hypot(p[..., 0], p[..., 2]+.014)-.068, p[..., 1]-1.474+.35*p[..., 2])-.0085; d = su(d, ring, .004); return d+wob(p, .0022)+folds(p, (0, 1.03, 0), .004, .17, 95)+.0025*np.exp(-((p[..., 1]-.882)/.004)**2)
 def skin_f(p):
     d = ell(p, (0, 1.668, .002), (.073, .102, .091)); d = su(d, ell(p, (0, 1.597, .036), (.043, .050, .050)), .05); d = su(d, cap(p, (0, 1.40, -.012), (0, 1.58, -.012), .050, .045), .03); d = su(d, cap(p, (0, 1.662, .092), (0, 1.636, .1045), .0065, .0105), .013); d = su(d, cap(p, (-.028, 1.688, .080), (.028, 1.688, .080), .009, .009), .018)
     for k in (1, -1): d = su(d, ell(p, (.074*k, 1.65, -.006), (.010, .028, .017)), .012); d = -su(-d, ell(p, (.031*k, 1.667, .097), (.018, .010, .010)), .010); d = su(d, ell(p, (.031*k, 1.6665, .0815), (.0145, .0135, .0135)), .003); d = su(d, ell(p, (.040*k, 1.632, .066), (.023, .021, .019)), .03)
@@ -145,21 +153,21 @@ arms = [f'{a}{s}' for a in ('arm', 'fore') for s in 'LR']; G = {n: (f, b, h, t, 
  ('eyes_m', eyes_m, ((-.06, 1.65, .04), (.06, 1.70, .12)), .0014, 700, ['head']), ('whites_m', whites_m, ((-.06, 1.65, .04), (.06, 1.70, .12)), .0018, 220, ['head']), ('lips_m', lips_m, ((-.03, 1.595, .05), (.03, 1.62, .12)), .0014, 200, ['head']),
  ('bob', bob, ((-.14, 1.52, -.15), (.14, 1.81, .14)), .0036, 3400, ['head']), ('pack_f', pack_f, ((-.2, .95, -.33), (.2, 1.54, .19)), .006, 2600, ['chest', 'spine']),
  ('polo', polo, ((-.22, .88, -.18), (.22, 1.53, .18)), .0055, 2600, ['hips', 'spine', 'chest', 'neck']), ('cardigan', cardigan, ((-.34, .87, -.2), (.34, 1.53, .19)), .0062, 5200, ['spine', 'chest', 'neck', *arms]), ('long_hair', long_hair, ((-.15, 1.29, -.23), (.15, 1.81, .14)), .0042, 3400, ['head', 'neck', 'chest']),
- ('sweater', sweater, ((-.38, .84, -.2), (.38, 1.53, .18)), .0075, 4600, ['hips', 'spine', 'chest', 'neck', *arms]), ('crop', crop, ((-.12, 1.58, -.14), (.12, 1.83, .14)), .0036, 2200, ['head']), ('glasses', glasses, ((-.1, 1.63, -.03), (.1, 1.70, .125)), .0016, 1500, ['head'])]}
+ ('sweater', sweater, ((-.38, .84, -.2), (.38, 1.53, .18)), .0075, 4600, ['hips', 'spine', 'chest', 'neck', *arms]), ('tee', tee, ((-.36, .84, -.2), (.36, 1.53, .18)), .0060, 4600, ['hips', 'spine', 'chest', 'neck', *arms]), ('bare', bare, ((-.36, .86, -.12), (.36, 1.42, .09)), .0055, 1500, ['armL', 'armR', 'foreL', 'foreR', 'handL', 'handR']), ('crop', crop, ((-.12, 1.58, -.14), (.12, 1.83, .14)), .0036, 2200, ['head']), ('glasses', glasses, ((-.1, 1.63, -.03), (.1, 1.70, .125)), .0016, 1500, ['head'])]}
 FIGURES = dict(student=('m', ['jacket', 'trousers', 'shoes', 'soles', 'hands', 'skin', 'eyes', 'hat', 'hair', 'pack']), hoodie=('f', ['hoodie', 'cords', 'jeans', 'shoes', 'soles', 'hands_f', 'skin_f', 'eyes_f', 'whites_f', 'lips', 'bob', 'pack_f']),
  cardigan=('f', ['cardigan', 'polo', 'jeans', 'shoes', 'soles', 'hands_f', 'skin_f', 'eyes_f', 'whites_f', 'lips', 'long_hair']), glasses=('m', ['sweater', 'trousers', 'shoes', 'soles', 'hands', 'skin', 'eyes_m', 'whites_m', 'lips_m', 'crop', 'glasses']),
- sweater=('m', ['sweater', 'trousers', 'shoes', 'soles', 'hands', 'skin', 'eyes_m', 'whites_m', 'lips_m', 'crop']))
+ tee=('m', ['tee', 'bare', 'trousers', 'shoes', 'soles', 'hands', 'skin', 'eyes_m', 'whites_m', 'lips_m', 'crop']))
 P, N, C, SI, SW, I = [], [], [], [], [], []; base = 0; order, spans = [], []
 J = RIGS['f']; STRAPS = straps()
 for name, rig in [(n, r) for r, names in FIGURES.values() for n in names]:
     if name in order: continue
-    order.append(name); gi = len(order)-1; J, TIP = RIGS[rig], TIPS[rig]; f, (lo, hi), h, tris, bones = G[name]; fields = [G[n][0] for n in next(v[1] for v in FIGURES.values() if name in v[1])]; upper = name in ('jacket', 'hoodie', 'cardigan', 'sweater')
+    order.append(name); gi = len(order)-1; J, TIP = RIGS[rig], TIPS[rig]; f, (lo, hi), h, tris, bones = G[name]; fields = [G[n][0] for n in next(v[1] for v in FIGURES.values() if name in v[1])]; upper = name in ('jacket', 'hoodie', 'cardigan', 'sweater', 'tee')
     ax = [np.arange(a, b, h) for a, b in zip(lo, hi)]; g = np.stack(np.meshgrid(*ax, indexing='ij'), -1); d = f(g); v, t, _, _ = marching_cubes(d, 0, spacing=(h,)*3); v = v+V(*lo)
     v, t = fs.simplify(v.astype(np.float32), t.astype(np.int64), target_count=min(tris, len(t)-10)); v = v.astype(float); e = .002; n = np.stack([f(v+V(*(e*(np.arange(3) == k))))-f(v-V(*(e*(np.arange(3) == k)))) for k in range(3)], -1); n /= np.linalg.norm(n, axis=1)[:, None]+1e-9
     a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]; wrong = (np.cross(b-a, c-a)*(n[t].mean(1))).sum(1) < 0; t[wrong] = t[wrong][:, ::-1]
     occ = np.zeros(len(v))      # soft shadow in folds and under straps: how close is other cloth along the normal
     for k, s in enumerate((.012, .03, .07, .14)): q = v+n*s; m = np.min([ff(q) for ff in fields], 0); occ += np.clip((s-m)/s, 0, 1)*(.42, .3, .2, .16)[k]
-    ao = np.clip(1-occ*(.35 if name in ('shoes', 'soles', 'eyes', 'eyes_f', 'whites_f', 'lips', 'eyes_m', 'whites_m', 'lips_m', 'glasses', 'cords') else .5 if name == 'skin_f' else .85), .25, 1)
+    ao = np.clip(1-occ*(.35 if name in ('shoes', 'soles', 'eyes', 'eyes_f', 'whites_f', 'lips', 'eyes_m', 'whites_m', 'lips_m', 'glasses', 'cords') else .2 if name in ('hands', 'bare') else .5 if name == 'skin_f' else .85), .25, 1)
     w = np.stack([np.exp(-(seg(v, J[b], TIP[b])[0]/.062)**2) for b in bones], 1)+1e-9
     if upper:
         torso = cap(v, (0, 1.36, -.02), (0, .95, -.004), .165, .160, (1, 1, 1.42)) if rig == 'm' else trunk(v, *((.010, .134, .160) if name == 'hoodie' else (.015, .120, .13)), .8); limb = np.min([cap(v, J['arm'+q], J['fore'+q], .068, .055) for q in 'LR']+[cap(v, J['fore'+q], J['hand'+q], .054, .042) for q in 'LR'], 0); side = np.clip((torso-limb-.004)/.03+.15 if rig == 'm' else (torso-limb)/np.interp(v[:, 1], [1.1, 1.3], [.012, .03])+np.interp(v[:, 1], [1.1, 1.3], [-.1, .15]), 0, 1)*np.clip((np.abs(v[:, 0])-(.13 if rig == 'm' else .105))/.05, 0, 1); below = np.clip((1.47-v[:, 1])/.1, 0, 1)
@@ -171,7 +179,7 @@ for name, rig in [(n, r) for r, names in FIGURES.values() for n in names]:
             if b == 'spine': w[:, i] *= np.clip((v[:, 1]-.98)/.05, 0, 1)
             elif b != 'hips': w[:, i] *= np.clip(.5+v[:, 0]*(1 if b[-1] == 'L' else -1)/.02, 0, 1)
             else: w[:, i] *= np.clip((v[:, 1]-.82)/.1, 0, 1)*3
-    if name in ('hands', 'hands_f', 'shoes', 'soles'):
+    if name in ('hands', 'hands_f', 'bare', 'shoes', 'soles'):
         for i, b in enumerate(bones): w[:, i] *= np.sign(v[:, 0]) == (1 if b[-1] == 'L' else -1)
         if name == 'shoes': w[:, 2:] *= np.clip((v[:, 1]-.1)/.05, 0, 1)[:, None]
     if name == 'long_hair': y = v[:, 1]; w = np.stack([np.clip((y-1.46)/.14, 0, 1), np.clip(1-np.abs(y-1.48)/.12, 0, 1), np.clip((1.52-y)/.12, 0, 1)], 1)+1e-9
