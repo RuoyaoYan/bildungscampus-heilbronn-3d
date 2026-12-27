@@ -7,6 +7,7 @@ const row = (list, y0, y1, kind) => list.map(([a, b]) => [a, b, y0, y1, kind]);
 const rep = (a, w, step, n) => Array.from({ length: n }, (_, i) => [a + i*step, a + i*step + w]);
 const F = [[0, 3.25], [4.9, 7.05], [8.8, 10.95], [12.65, 14.4], [16.15, 17.9], [19.6, 21.35]];      // storeys of M and N
 const on = (f, ...list) => row(list, ...F[f]);
+const down = (list, c = '#b3afa5') => list.map(([a, b, y0, y1, k]) => [a, b, y0, y1, k, { c, door: a === 15.8 && !y0 }]);      // external blinds let down, as in the user's photograph of the court
 
 // M and N: a six-storey head and a three-storey body. "long" runs from the head to the low end, "back" is the other long side.
 export const HEADS = {
@@ -15,10 +16,10 @@ export const HEADS = {
     long: [...on(5, [.75, 15.8]), ...on(4, [.75, 15.8]), ...on(3, [3.8, 18.85]), ...on(2, [3.8, 70]), [0, 15.9, 0, 7.05, 'c'], ...[0, 1].flatMap(f => on(f, [19.5, 31.6], [33.7, 45.8], [47.9, 60], [62.1, 70.6]))],
     back: [...on(5, [.9, 15.8]), ...on(4, [.9, 15.8]), ...on(3, [3.8, 18.7]), ...on(2, [3.8, 70]), ...[0, 1].flatMap(f => on(f, [2, 15], [19.5, 31.6], [33.7, 45.8], [47.9, 60], [62.1, 70.6]))],      // guess
     inner: [...on(5, [.8, 32.6]), ...on(4, [.8, 32.6]), ...on(3, [5, 32.6])],
-    far: [0, 1, 2].flatMap(f => on(f, [1.5, 15.5], [18, 31.9])) },      // guess
+    far: down(row([[2.42, 15.05], [18.25, 30.9]], .95, 3.55).concat(row([[2.42, 15.05], [18.25, 30.9]], 5.05, 7.25), row([[2.42, 15.05], [18.25, 30.9]], 8.9, 11.1)), '#54565a') },      // left edge, sills and heads from the photograph; the western half is a guess
   N: { head: 19, top: 23.2, low: 13.05, flip: true,
-    end: [...[2, 3, 4, 5].flatMap(f => on(f, [1.9, 7], [8.3, 13.4], [15.8, 20.9], [22.2, 27.3])), ...[0, 1].flatMap(f => on(f, [1.9, 7], [8.3, 13.4], [15.8, 20.9])), [27.6, 34.3, 0, 7.05, 'c']],      // only the glazed corner is on a picture
-    long: [...[3, 4, 5].flatMap(f => on(f, [1.95, 7], [8.25, 13.35])), ...on(2, [1.95, 7], [8.25, 13.35]), [0, 6.85, 0, 7.05, 'c'], [8.25, 13.3, 0, 7.05, 'c'], ...[0, 1, 2].flatMap(f => on(f, [15.8, 20.95], [22.2, 27.2], [29.8, 34.8], [36.2, 41.2], [43.9, 48.9]))],
+    end: [...[2, 3, 4, 5].flatMap(f => on(f, [1.9, 7], [8.3, 13.4], [15.8, 20.9], [22.2, 27.3])), ...[0, 1].flatMap(f => on(f, [1.9, 7], [8.3, 13.4], [15.8, 20.9])), ...down([[27.6, 34.3, 0, 7.05, 'c']])],      // only the glazed corner is on a picture
+    long: down([...[3, 4, 5].flatMap(f => on(f, [1.95, 7], [8.25, 13.35])), ...on(2, [1.95, 7], [8.25, 13.35]), [0, 6.85, 0, 7.05, 'c'], [8.25, 13.3, 0, 7.05, 'c'], ...[0, 1, 2].flatMap(f => on(f, [15.8, 20.95], [22.2, 27.2], [29.8, 34.8], [36.2, 41.2], [43.9, 48.9]))]),
     back: [...[3, 4, 5].flatMap(f => on(f, [1.95, 7], [8.25, 13.35])), ...[0, 1, 2].flatMap(f => on(f, [1.95, 7], [8.25, 13.35], [15.8, 20.95], [22.2, 27.2], [29.8, 34.8], [36.2, 41.2], [43.9, 48.9]))],      // guess
     inner: [3, 4, 5].flatMap(f => on(f, [2, 7], [8.3, 13.3], [21, 26], [27.3, 32.3])),      // guess
     far: [0, 1, 2].flatMap(f => on(f, [0, 8], [31.35, 34.3])) },

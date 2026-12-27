@@ -16,6 +16,7 @@ import { bridge, resample, street } from './street.js';
 import { HOUSES, courtRoof, gateOf, planFrame } from './rooms.js';
 import { pits } from './labs.js';
 import { photographed } from './details.js';
+import { inCourt } from './court.js';
 import { Library, block, local, place, smooth, span, spot } from './parts.js';
 
 // Long horizontal windows. Each rule returns the openings of one storey as [from, to] fractions of the facade.
@@ -29,8 +30,8 @@ const STYLES = {        // mat = PBR material, wall = its tint
   aula:     { mat: 'brick', wall: '#706e79', band: 1.5, open: ribbon.hall },
   aim:      { mat: 'brick', wall: '#6a6972' },
   tower10:  { mat: 'brick', wall: '#dbd9d3' },
-  greige:   { mat: 'brick', wall: '#d3d0ca' },
-  grey:     { mat: 'brick', wall: '#bfbbb5' },
+  greige:   { mat: 'brick', wall: '#e2dfd7' },
+  grey:     { mat: 'brick', wall: '#cdc8bf' },
   beige:    { mat: 'brick', wall: '#bdb7ab', bay: 5.4, pier: 1.5, band: 0.95, shift: 0.3, mull: 4 },
   stone:    { mat: 'brick', wall: '#a3a099', bay: 5.4, pier: 1.5, band: 0.95, shift: 0.3, mull: 4 },
   red:      { mat: 'brick', wall: '#7a675f' },
@@ -297,16 +298,17 @@ function elevation(kit, poly, faces, y0, top, st, rnd, { skip = [], flush = [], 
     for (let i = 0; i + 1 < ys.length; i++) { const lo = ys[i], hi = ys[i+1], mid = (lo + hi)/2, list = open.filter(o => o[2] < mid && o[3] > mid).sort((a, b) => a[0] - b[0]); let u = from;
       for (const [p, q] of [...list, [1e9]]) { const a = Math.min(p <= .01 ? from : p, to); if (a > u + .01) (mid < plinth ? C : W).box(e, u, a, lo, hi, lo > top - .73 ? -.25 : 0, D, mid < plinth ? grey : wall, lo > top - .73 ? '' : 'i'); u = q >= L - .01 ? to : q; if (u >= to) break; } }
     if (coping) kit.put('coping', [-.29, D + .04, STEEL], place(e, from - .03, 0, top, { w: to - from + .06, scale: [to - from + .06, 1, 1] }), { far: 900 });
-    for (const [a, b, lo, hi, kind] of open) { if (kind === 'o') continue;
+    for (const [a, b, lo, hi, kind, down] of open) { if (kind === 'o') continue;
       const big = kind === 'c' || kind === 'p', m = kind === 'p' ? .42 : 0, u0 = a + m, u1 = b - m, y1 = hi - m, w = u1 - u0;
-      const n = kind === 'n' ? 2 : Math.max(1, Math.round(w/(big ? 1.75 : 1.3))), rows = big ? (y1 > 6 ? [lo, 2.7, 5, y1] : [lo, 2.7, y1]) : [lo, hi], drop = !big && rb() < (kind ? .12 : .22);
+      const n = kind === 'n' ? 2 : Math.max(1, Math.round(w/(big ? 1.75 : 1.3))), rows = big ? (down ? [lo, 2.58, 3.98, y1] : y1 > 6 ? [lo, 2.7, 5, y1] : [lo, 2.7, y1]) : [lo, hi], drop = !big && rb() < (kind ? .12 : .22);
       for (let c = 0; c < n; c++) for (let r = 0; r + 1 < rows.length; r++) { const x0 = u0 + w*c/n, x1 = u0 + w*(c + 1)/n, p = rows[r], q = rows[r+1], Q = (u, v) => at(e, x0 + (x1 - x0)*u, .052, p + (q - p)*v), G = (u, y) => at(e, u, .04, y);
         kit.get(rnd() < (big ? .6 : .4) ? 'lit' : 'glass').quad(G(x0, p), G(x1, p), G(x1, q), G(x0, q), N, tmp.set(big ? '#43564f' : '#2f3a3f').multiplyScalar(.85 + rnd()*.35));
         kit.open.push({ a: e.a, u: e.u, x0, x1, y0: p, y1: q }); if (!big) behind(kit, rb, Q, N); kit.put('window', [mm(x1 - x0), mm(q - p), FRAME, big], place(e, x0, 0, p, { w: x1 - x0 }), { near: 38 });
-        if (drop && rb() < .75) kit.put('blind', [mm(x1 - x0), Math.round((q - p - .2)/.075*[.55, .8, 1][Math.floor(rb()*3)])], place(e, x0, 0, q, { w: x1 - x0 }), { near: 32 }); }
+        if (down) { if (big ? r === 2 : c || !down.door) kit.put('louvre', [mm(x1 - x0), Math.round((q - p - .1)/.075), down.c], place(e, x0, 0, q, { w: x1 - x0 }), { near: 55 }); }
+        else if (drop && rb() < .75) kit.put('blind', [mm(x1 - x0), Math.round((q - p - .2)/.075*[.55, .8, 1][Math.floor(rb()*3)])], place(e, x0, 0, q, { w: x1 - x0 }), { near: 32 }); }
       if (!big && lo > .5) kit.put('sill', ['#5b5e60'], place(e, a - .02, 0, lo, { w: b - a + .04, scale: [b - a + .04, 1, 1] }), { far: 160 });
       if (kind === 'p') { const c = (a + b)/2; for (const [p, q, r, s] of [[a, u0, 0, hi], [u1, b, 0, hi], [u0, u1, y1, hi], [c - .25, c + .25, 0, y1]]) P.box(e, p, q, r, s, 0, D + .05, dark, 'i'); P.box(e, u0, u1, 4.1, 4.45, 0, .2, dark, 'i'); }
-      if (big && !m) for (const y of [2.7, 5]) if (y < y1 - 1) F.box(e, a, b, y - .05, y + .05, .04, .16, col(FRAME), 'i');
+      if (big && !m) for (const y of down ? [2.58, 3.05, 3.98] : [2.7, 5]) if (y < y1 - 1) F.box(e, a, b, y - .05, y + .05, .04, .16, col(FRAME), 'i');
     } });
 }
 
@@ -348,7 +350,7 @@ function furniture(kit, terrace, racks) {
   { const C = COURT, at2 = (u, d) => [C.a[0] + C.u[0]*u - C.n[0]*d, C.a[1] + C.u[1]*u - C.n[1]*d], z = C.low + .05; for (const [u, d, c, a] of [[33.5, -3.6, '#a9a69d', .2], [29.4, -3.2, '#a9a69d', -.15], [12.5, -3.8, '#8fa06a', .3], [8, -3.2, '#8fa06a', -.2]]) kit.put('picnic', [c], spot(...at2(u, d), z, [C.u[0]*Math.cos(a) - C.u[1]*Math.sin(a), C.u[1]*Math.cos(a) + C.u[0]*Math.sin(a)]), { far: 260 });
     for (const [u, d] of [[17.2, -4.2], [15.2, -3.4], [4.6, -3.4]]) { kit.put('planter', [], spot(...at2(u, d), z), { far: 400 }); kit.put('shrub', [Math.round(u) % 3], spot(...at2(u, d), z + .8, [1, 0], .95), { near: 45, far: 600 }); } for (const [u, d] of [[25.6, -5], [27.2, -5.1], [19.6, -5], [31.2, -5.1]]) kit.put('slab', [1.3, .6, .5, '#b3aea4'], spot(...at2(u, d), z, C.u), { far: 260 }); }
   for (let i = 0; i < 9; i++) kit.put('hoop', [], spot(...xy(racks, 3 + i*.95, 3), .05, racks.n), { far: 160 });
-  for (const [x, y] of [[12, 13], [17.5, 26], [23, 39], [-66, -46], [-6, -30]]) kit.put('lamp', [], spot(x, y, ground(x, y) + .045, [.92, -.39]), { far: 420 });
+  for (const [x, y] of [[-66, -46], [-6, -30]]) kit.put('lamp', [], spot(x, y, ground(x, y) + .045, [.92, -.39]), { far: 420 });
   [['WISSEN TEILEN', 0], ['BILDUNG', 2.1], ['AULA', 4.2], ['DIETER SCHWARZ STIFTUNG', 0]].forEach(([t, ph], i) => { const [x, y] = [[-29.6, -69], [-33.2, -67.5], [-36.8, -66], [-40.3, -64.5]][i]; kit.put('mast', [], spot(x, y, .045, [.92, -.39], .92), { far: 900 }); kit.put('flag', ['#2b5a93', ph, t, '#ffffff'], spot(x, y, 6.9, [.92, -.39], .92), { near: 40, far: 900 }); });      // four blue flags in front of the Aula; the second and third text cannot be read
   // bollards and signs beside the bridge stair, positions solved from Kiliansmännle's photograph
   for (const [x, y] of [[-13.11,-53.52],[-13.47,-54.61],[-14.61,-56.59],[-15.44,-58.2],[-16.13,-59.67],[-16.66,-61.01],[-17.32,-62.48],[-17.79,-63.85]]) kit.put('bollard', [], spot(x, y, .045), { far: 220 });
@@ -567,10 +569,10 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
   const trees = (p, s, grate, k = Math.floor(rnd()*3)) => { const z = ground(...p), a = rnd()*6.28, dir = [Math.cos(a), Math.sin(a)]; planted.push(p); tk.put('trunk', [], spot(...p, z, dir, s), { near: 45, far: 700 }); tk.put('crown', [k], spot(...p, z, dir, s), { near: 55, far: 6000, key: 'tree' });
     if (grate && flat.some(a => inPoly(...p, a.poly)) && !green.some(g => inPoly(...p, g))) tk.put('grate', [], spot(...p, z + .048, [Math.cos(PAVING_ANGLE), Math.sin(PAVING_ANGLE)]), { far: 110 }); };
   const pines = (x, y, h) => tk.put('pinetree', [Math.floor(rnd()*2)], spot(x, y, ground(x, y), [Math.cos(x), Math.sin(x)], h/14), { near: 70, far: 6000 }), noPine = p => !PINES.some(q => Math.hypot(p[0]-q[0], p[1]-q[1]) < 5);
-  for (const q of data.trees) { const p = q[0] === -19.59 && q[1] === -21.46 ? [-17.3, -19.5] : q; if (noPine(p)) { const big = Math.hypot(p[0] + 79.29, p[1] + 60.75) < 1; trees(p, big ? 2.7 : 1.05 + rnd()*0.5, !big); } }
+  for (const q of data.trees) { if (inCourt(q)) continue; const p = q[0] === -19.59 && q[1] === -21.46 ? [-17.3, -19.5] : q; if (noPine(p)) { const big = Math.hypot(p[0] + 79.29, p[1] + 60.75) < 1; trees(p, big ? 2.7 : 1.05 + rnd()*0.5, !big); } }
   const steps = [[-94,-122],[-72,-128],[-62,-98],[-90,-94]], flags = [[-146,-60],[-128,-60],[-124,-82],[-138,-84]], ring = [-187, -59], keep = [[44,-119],[53,-119],[53,-109],[44,-109]], lane = data.bridges.flatMap(b => resample(b.line, 2));
   for (const [cx, cy, w] of [...(data.canopy || []), [56.8, -150.2, 2.9], [117.8, -189.7, 3.7], ...yard.trees]) { const p = cx === -21.2 && cy === -57.3 ? [-19.53, -55.71] : [cx, cy], [x, y] = p;      // one trunk is placed after a photograph
-     if (GONE.some(q => Math.hypot(q[0]-x, q[1]-y) < 1.5) || !noPine(p) || inPoly(x, y, GREEN) || CEDARS.some(q => Math.hypot(q[0]-x, q[1]-y) < 3) || inPoly(x, y, steps) || inPoly(x, y, flags) || inPoly(x, y, keep) || Math.hypot(x-65, y+80) < 11 || Math.hypot(x+57.6, y+10) < 5.5) continue; const under = Math.min(...lane.map(q => Math.hypot(q[0]-x, q[1]-y))) < 6, isle = Math.hypot(x - ring[0], y - ring[1]) < 24; if (isle) continue;
+     if (inCourt(p) || GONE.some(q => Math.hypot(q[0]-x, q[1]-y) < 1.5) || !noPine(p) || inPoly(x, y, GREEN) || CEDARS.some(q => Math.hypot(q[0]-x, q[1]-y) < 3) || inPoly(x, y, steps) || inPoly(x, y, flags) || inPoly(x, y, keep) || Math.hypot(x-65, y+80) < 11 || Math.hypot(x+57.6, y+10) < 5.5) continue; const under = Math.min(...lane.map(q => Math.hypot(q[0]-x, q[1]-y))) < 6, isle = Math.hypot(x - ring[0], y - ring[1]) < 24; if (isle) continue;
     if (isle || under) tk.put('shrub', [Math.floor(rnd()*3)], spot(x, y, ground(x, y) + .05, [Math.cos(x), Math.sin(x)], 1 + rnd()*.6), { near: 45, far: 1500 }); else trees(p, Math.min(2.5, w/1.75)*(.9 + rnd()*.2)); }
   for (const [x, y] of [[-140.5,-49.5],[-139.2,-55.4],[-134.6,-52.2],[-135.6,-57.2],[-131.4,-59.2]]) trees([x, y], 1.2 + rnd()*.25);      // young trees between the letters and building I
   for (const [a, b] of [[15.5, -14.5], [15.5, 18.5], [0, -14], [0, 18], [-13, 17.5]]) trees(toXY(a, b), 0.62 + rnd()*0.12);      // evergreens at both ends of the piers

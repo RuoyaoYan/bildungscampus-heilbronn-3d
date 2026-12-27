@@ -94,7 +94,7 @@ function lump(m, [x, y, z], [a, b, c], colour, nu = 7, nv = 5, jag = 0, r = () =
   const R = Array.from({ length: (nu)*(nv+1) }, () => 1 + jag*(r()-.5)*2), P = (i, j) => { const t = (i%nu)*TAU/nu, f = Math.PI*j/nv, k = R[(i%nu)*(nv+1) + j], s = Math.sin(f); return [s*Math.cos(t), -Math.cos(f), s*Math.sin(t), k]; };
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const q = [P(i,j), P(i+1,j), P(i+1,j+1), P(i,j+1)], g = .62 + .5*(j+.5)/nv; smooth(m, q.map(p => [x + p[0]*a*p[3], y + p[1]*b*p[3], z + p[2]*c*p[3]]), q.map(p => unit([p[0]/a, p[1]/b, p[2]/c])), q.map(p => [p[0], p[1]]), colour.clone().multiplyScalar(g)); }
 }
-function cards(m, c, r, n, size, colour, rnd, squash = 1, tile = 0) {      // cut-out cards of a leaf cluster (tile 0) or pine shoots (1), lit like the lump they cover
+export function cards(m, c, r, n, size, colour, rnd, squash = 1, tile = 0) {      // cut-out cards of a leaf cluster (tile 0) or pine shoots (1), lit like the lump they cover
   for (let i = 0; i < n; i++) { const d = ball(rnd), k = r*(.7 + rnd()*.3), p = [c[0] + d[0]*k, c[1] + d[1]*k*squash, c[2] + d[2]*k], u = unit(cross(d, ball(rnd))), w = unit(cross(unit([d[0] + (rnd()-.5)*1.2, d[1] + (rnd()-.5)*1.2, d[2] + (rnd()-.5)*1.2]), u)), l = size*(.8 + rnd()*.45)/2, g = (.8 + rnd()*.35)*(.8 + .28*d[1]), q = colour.clone().multiplyScalar(g*1.2), N = unit([d[0], d[1] + .4, d[2]]);
     smooth(m, [[-1,-1],[1,-1],[1,1],[-1,1]].map(([s, t]) => p.map((v, j) => v + u[j]*l*s + w[j]*l*t)), [N, N, N, N], [[0,0],[.5,0],[.5,1],[0,1]].map(([a, b]) => [a + tile*.5, b]), q); }
 }

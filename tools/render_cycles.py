@@ -303,6 +303,7 @@ TINT = [(.105, .15, .04), (.14, .18, .045), (.085, .125, .042)]; made = {}
 def replacement(kind, k):
     if (kind, k) not in made:
         if kind == 'crown': made[kind, k] = crown(4+k, TINT[k%3])
+        elif kind == 'spread': r = np.random.default_rng(k+50); L = r.normal(size=(34, 3)); L /= np.linalg.norm(L, axis=1)[:, None]; made[kind, k] = foliage('Spread', L*np.array([3.0, 3.0, 2.5])*r.uniform(.5, 1, (34, 1))+np.array([0, 0, 6.2]), r.uniform(.9, 1.35, 34), 9000, .10, (.075, .105, .045), k+51)
         elif kind == 'pinetree': made[kind, k] = needles(json.loads((ROOT/'model/pines.json').read_text())[k%2], 8+k)
         elif kind == 'cedar': made[kind, k] = needles(json.loads((ROOT/'model/pines.json').read_text())[2+k%2], 18+k, 130, (.075, .098, .075), .28)
         elif kind == 'shrub': r = np.random.default_rng(k); made[kind, k] = foliage('Shrub', np.column_stack([r.uniform(-.65, .65, 6), r.uniform(-.65, .65, 6), r.uniform(.5, 1.2, 6)]), np.full(6, .62), 1000, .06, TINT[k%3], k)
@@ -314,7 +315,7 @@ for o in list(bpy.data.objects):
     mat = o.data.materials[0].name.split('.')[0]
     if mat == 'leaves':
         if o.data not in kinds:
-            n = len(o.data.polygons); z = max(v.co.z for v in o.data.vertices); kind = 'cedar' if 9 < z < 12.9 else 'pinetree' if z > 9 else 'crown' if z > 4 else 'shrub' if z > 1.2 else 'hedge'; kinds[o.data] = replacement(kind, sum(1 for q in kinds.values() if q.name.split('.')[0] == {'pinetree': 'Needles', 'cedar': 'Needles', 'crown': 'Crown', 'shrub': 'Shrub', 'hedge': 'Hedge'}[kind]))
+            n = len(o.data.polygons); z = max(v.co.z for v in o.data.vertices); kind = 'spread' if 8 < z < 10.8 else 'cedar' if 9 < z < 12.9 else 'pinetree' if z > 9 else 'crown' if z > 4 else 'shrub' if z > 1.2 else 'hedge'; kinds[o.data] = replacement(kind, sum(1 for q in kinds.values() if q.name.split('.')[0] == {'pinetree': 'Needles', 'cedar': 'Needles', 'crown': 'Crown', 'shrub': 'Shrub', 'hedge': 'Hedge'}[kind]))
         o.data = kinds[o.data]
     elif mat == 'plants' and 'Umland' not in o.name and not any(w in (o.parent.name if o.parent else '') for w in ('OpenSpace', 'innen')): bpy.data.objects.remove(o)      # dark cores, only needed in the viewer
 

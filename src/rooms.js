@@ -235,7 +235,7 @@ function gravityUp(kit, b, x) {
 const sketch = '没有找到室内照片，房间布局是示意';
 export const HOUSES = {
   R: { name: '图书馆', views: ['图书馆 1 楼', '图书馆 3 楼', '图书馆 5 楼（顶楼）'], shell: libraryShell, plug: libraryPlug, build: library, rot: b => rotOf(frameOf(b).u), leaves: b => { const { A, u, n } = frameOf(b), q = (s, d) => [A[0] + u[0]*s + n[0]*d, A[1] + u[1]*s + n[1]*d]; return LIV.doors.map(([a, c]) => ({ a: q(a + .04, LIV.porch[2]), b: q(c - .04, LIV.porch[2]), z: .06, h: 2.3, room: q((a + c)/2, 9) })); } },
-  M: { name: 'DHBW（M 栋）', views: ['DHBW 咖啡厅'], gate: [[2, 14, 2.2]], build: twin, edge: 2 }, N: { name: 'HHN（N 栋）', views: ['HHN 2 楼走廊'], gate: [[0, 3.4, 2.2]], build: twin, edge: 0 },
+  M: { name: 'DHBW（M 栋）', views: ['DHBW 咖啡厅'], gate: [[2, 14, 2.2]], build: twin, edge: 2 }, N: { name: 'HHN（N 栋）', views: ['HHN 2 楼走廊'], gate: [[0, 3.4, 2.2], [0, 10.3, 1.7]], build: twin, edge: 0 },
   S: { name: 'HHN（S 栋）', gate: [[2, 28.6, 2.2]], build: pair, edge: 2 }, T: { name: 'HHN（T 栋）', views: ['大讲堂（T 栋）'], gate: [[3, 33.8, 2.2]], build: pair, edge: 3 },
   L: { name: 'TUM（L 栋高楼）', views: ['XR Lab（L 栋 −1 楼）', 'TUM 顶楼会议室'], front: lightWell, gate: [[1, 18.2, 2.2, 2.5, 0, 4.1]], build: tower, edge: 1 },
   H: { name: '礼堂 Aula', views: ['Aula 门厅', 'Aula 会议层'], gate: [[2, 4.8, 2.4]], shell: hShell, build: aula, edge: 7 }, A: { name: '论坛楼 Forum', gate: A_DOORS.map(([e, s, w]) => [e, s, w, 2.45, 0, .5]), bare: true, views: ['NXTSpace（Forum 1 楼）', 'NXTSpace 活动区', 'NXTSpace FabLab（位置是推测）', 'NXTSpace 吧台和厨房', 'NXTSpace 前台和酒廊', 'Forum 屋顶庭院', 'Campus Garden'], shell: aShell, plug: aPlug, build: forum, edge: 0 },

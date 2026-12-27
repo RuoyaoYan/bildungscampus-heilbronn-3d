@@ -3,6 +3,7 @@
 import { SHAPES, block, hex, lathe, local, pipe, smooth, spot } from './parts.js';
 import { frame, sign } from './shops.js';
 import { text } from './ost.js';
+import { court } from './court.js';
 import { SIGNS } from './signs.js';
 import { ground } from './terrain.js';
 import { seeded, tone } from './inner.js';
@@ -54,7 +55,7 @@ export function photographed(kit, data) {
   { const e = frame(by('C').poly, 0), q = (s, o) => [e.a[0] + e.u[0]*s + e.n[0]*o, e.a[1] + e.u[1]*s + e.n[1]*o]; name(kit, out, q(21.6, 4.7), e.u, 'DHBW', 1.55, '5', false, 3.85, .17, true); }      // parallel to the southern front, plate to the west: camera of an evening photograph by the user solved from the building's corners and the pool
   { const u = [-.925, .381], L = 5.0, n = L + 1.75 + .1; name(kit, out, [-57.4 - u[0]*n, -66.15 - u[1]*n], u, 'AULA', 1.75, '6', true, L, .1, true); }      // narrow letters close to the plate: widths measured in the video      // parallel to the northern side of the Aula
   { const u = [.393, .9195]; name(kit, out, [-80.0, -76.2], u, 'aim', 1.45, '7'); }      // both words are visible on the aerial photograph
-  square(kit, out);
+  square(kit, out); court(kit, out, by('N'));
   // blue board on the car park
   { const e = frame(by('K').poly, 1), K = local(P, e), s = 9.6/SIGNS.BILDUNGSCAMPUS.w; block(K, .4, 10.9, 14.7, 16.5, .35, .5, .02, hex('#1d3f77')); sign(K, 'BILDUNGSCAMPUS', .85, 15.6 - s*.36, s, .5, hex('#f3f3f0'), .03); }
   // roundabout: pampas grass, dark red shrubs, asters, low grasses
