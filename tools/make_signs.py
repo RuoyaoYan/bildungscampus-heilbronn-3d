@@ -16,10 +16,10 @@ def inside(p, r):
     for a, b in zip(r, r[1:]+r[:1]):
         if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]: c = not c
     return c
-def word(parts):
+def word(parts, cap=None):      # cap: scale so that capitals are this high, as in DejaVu
     out, x = [], 0
     for text, font in parts:
-        f = TTFont(D/font); gs, cm, em = f.getGlyphSet(), f.getBestCmap(), f['head'].unitsPerEm
+        f = TTFont(D/font); gs, cm, em = f.getGlyphSet(), f.getBestCmap(), f['head'].unitsPerEm; em = f['OS/2'].sCapHeight/cap if cap else em
         for ch in text:
             g = gs[cm[ord(ch)]]; pen = Pen(gs); g.draw(pen); rings = []
             for r in pen.r:
@@ -28,6 +28,9 @@ def word(parts):
             outer = [r for r in rings if area(r) < 0]; holes = [r for r in rings if area(r) > 0]
             out += [[o[::-1]]+[h[::-1] for h in holes if inside(h[0], o)] for o in outer]; x += g.width/em
     return dict(w=round(x, 3), f=out)
-W = {'shop.box': word([('shop.', 'DejaVuSerif.ttf'), ('box', 'DejaVuSerif-Bold.ttf')]), 'care.box': word([('care.', 'DejaVuSerif.ttf'), ('box', 'DejaVuSerif-Bold.ttf')]), 'ALDI': word([('ALDI', 'DejaVuSans-Bold.ttf')]), 'SÜD': word([('SÜD', 'DejaVuSans-Bold.ttf')]), 'GGS': word([('GGS', 'DejaVuSerif.ttf')]), **{t: word([(t, 'DejaVuSans-Bold.ttf')]) for t in ('REWE', 'dm', 'TAKKO', 'STAPLES', 'Sparkasse', 'Obst & Gemüse', 'Frischetheke', 'Bäckerei', 'Getränke', 'Post · Tabak', 'Sushi', 'FORUM', 'Campus Garden', 'magic X', 'magic', 'X', 'Erotic Megastore', 'TUM', 'Foyer', 'WC', 'Snacks', '101', '102', '104', '109', '116 A', '116 B', '116 C', '117', '118', '119', 'Kosmetik', 'Pflege', 'Baby', 'Haushalt', 'Fotos', 'Bio', '1', 'NXTSpace', 'FabLab', 'Homebase', 'Digital Playground', 'Coaching', 'XR-LAB', 'L.0.10', 'L.0.13', 'L.1.10', 'L.1.11', 'L.1.12', 'L.1.20', 'L.2.41', 'L.3.41', 'L.4.41', 'L.U.12', 'L.U.13', 'Regie', 'DHBW', 'AULA', 'aim', '5', '6', '7', '12', 'N', 'LIV', '15', 'BILDUNGSCAMPUS', 'GET UP HERE!', 'GET IN HERE!', 'WE ARE OPEN!', 'GREAT', 'PRODUCT', 'THINK TANK')}}
+W = {'shop.box': word([('shop.', 'DejaVuSerif.ttf'), ('box', 'DejaVuSerif-Bold.ttf')]), 'care.box': word([('care.', 'DejaVuSerif.ttf'), ('box', 'DejaVuSerif-Bold.ttf')]), 'ALDI': word([('ALDI', 'DejaVuSans-Bold.ttf')]), 'SÜD': word([('SÜD', 'DejaVuSans-Bold.ttf')]), 'GGS': word([('GGS', 'DejaVuSerif.ttf')]), **{t: word([(t, 'DejaVuSans-Bold.ttf')]) for t in ('REWE', 'dm', 'TAKKO', 'STAPLES', 'Sparkasse', 'Obst & Gemüse', 'Frischetheke', 'Bäckerei', 'Getränke', 'Post · Tabak', 'Sushi', 'FORUM', 'Campus Garden', 'magic X', 'magic', 'X', 'Erotic Megastore', 'TUM', 'Foyer', 'WC', 'Snacks', '101', '102', '104', '109', '116 A', '116 B', '116 C', '117', '118', '119', 'Kosmetik', 'Pflege', 'Baby', 'Haushalt', 'Fotos', 'Bio', '1', 'NXTSpace', 'FabLab', 'Homebase', 'Digital Playground', 'Coaching', 'XR-LAB', 'L.0.10', 'L.0.13', 'L.1.10', 'L.1.11', 'L.1.12', 'L.1.20', 'L.2.41', 'L.3.41', 'L.4.41', 'L.U.12', 'L.U.13', 'Regie', 'BILDUNGSCAMPUS', 'GET UP HERE!', 'GET IN HERE!', 'WE ARE OPEN!', 'GREAT', 'PRODUCT', 'THINK TANK')}}
 W['Campus Garden script'] = word([('Campus Garden', pathlib.Path(__file__).resolve().parent/'fonts/Damion-Regular.ttf')])      # neon in the window of the Forum: a free script face (SIL OFL), not the original drawing
+# standing letters and house numbers of the campus: a narrow engineers' grotesque in the photographs; Barlow Semi Condensed (SIL OFL) has the same proportions of L, I, V and A
+FONTS = pathlib.Path(__file__).resolve().parent/'fonts'
+W |= {t: word([(t, FONTS/'BarlowSemiCondensed-Bold.ttf')], .73) for t in ('DHBW', 'AULA', 'aim', 'LIV', 'N')} | {t: word([(t, FONTS/'BarlowSemiCondensed-Medium.ttf')], .73) for t in ('5', '6', '7', '12', '15')}
 pathlib.Path(__file__).resolve().parent.parent.joinpath('src/signs.js').write_text('// written by tools/make_signs.py: width and faces [outline, holes…] in units of the letter size\nexport const SIGNS = '+json.dumps(W, ensure_ascii=False, separators=(',', ':'))+';\n')

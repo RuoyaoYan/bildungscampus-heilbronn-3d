@@ -16,7 +16,7 @@ import { bridge, resample, street } from './street.js';
 import { HOUSES, courtRoof, gateOf, planFrame } from './rooms.js';
 import { pits } from './labs.js';
 import { photographed } from './details.js';
-import { inCourt } from './court.js';
+import { inCourt, platform } from './court.js';
 import { Library, block, local, place, smooth, span, spot } from './parts.js';
 
 // Long horizontal windows. Each rule returns the openings of one storey as [from, to] fractions of the facade.
@@ -498,10 +498,7 @@ export function buildCampus(data, mats = makeMaterials(), opt = {}) {
     }
   }
   const ck = new Kit(), leaves = mensa(ck, canteen); root.add(ck.group(mats, 'Mensa')); const ik = new Kit(), hall = diningHall(ik, canteen), inner = ik.group(mats, 'Mensa innen'); root.add(inner);      // apart from the draped ground, which would lose the smooth shading
-  data.benches.forEach(q => { gk.get('concrete').prism(scaled(q, 0.92), [], 0.06, 0.4, col('#66686a')); const W = gk.get('wood'), t = offset([...q, q[0], q[1]], -.012).slice(1, q.length + 1), top = [t.at(-1), ...t.slice(0, -1)], c = col('#cfc9bd');      // seat of weathered boards with a chamfered rim
-    W.walls(q, 0.4, 0.468, c); W.cap(q, [], 0.4, c, -1); W.cap(top, [], 0.48, c); q.forEach((a, i) => { const j = (i+1) % q.length, b = q[j]; W.quad([a[0], .468, -a[1]], [b[0], .468, -b[1]], [top[j][0], .48, -top[j][1]], [top[i][0], .48, -top[i][1]], [0,1,0], c); });
-    const l = edges(q).sort((a, b) => b.len - a.len)[0].u, k = [-l[1], l[0]], cr = p => p[0]*k[0] + p[1]*k[1], al = p => p[0]*l[0] + p[1]*l[1], lo = Math.min(...q.map(cr)), hi = Math.max(...q.map(cr));      // joints between the boards
-    for (let v = lo + .12; v < hi - .03; v += .12) { const x = []; q.forEach((a, i) => { const b = q[(i+1) % q.length], g = cr(a) - v, h = cr(b) - v; if (g*h < 0) x.push(al(a) + (al(b) - al(a))*g/(g - h)); }); x.sort((a, b) => a - b); for (let i = 0; i + 1 < x.length; i += 2) { const P = (t, w) => [l[0]*t + k[0]*w, .4815, -(l[1]*t + k[1]*w)]; gk.get('paint').quad(P(x[i] + .01, v - .005), P(x[i+1] - .01, v - .005), P(x[i+1] - .01, v + .005), P(x[i] + .01, v + .005), [0, 1, 0], col('#4f4b45')); } } });
+  data.benches.forEach(q => platform(gk, q, edges(q).sort((a, b) => b.len - a.len)[0].n, 0.05));      // mapped platforms south of T, same make as in the other courts
   gk.parts.forEach(drape);      // lower street level and underpass
   root.add(gk.group(mats, 'Gelände'), rk.group(mats, 'Gleise'));
 
